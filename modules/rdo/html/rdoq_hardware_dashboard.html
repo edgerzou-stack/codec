@@ -400,7 +400,9 @@ hljs.highlightAll();
                 深度解析：这道阻止并行的“数据冒险 (Data Hazard)”墙是如何产生的？
               </strong>
               <p style="margin-top: 10px; margin-bottom: 5px; color: #881337; line-height: 1.6;">
-                在计算当前坐标 <code>(x,y)</code> 的上下文增量 <code>ctxInc</code> 时，系统需要构建一个周边相邻掩码 <strong><code>patternSigCtx</code></strong>。这个掩码强依赖于它的<strong>右侧邻居 (x+1,y)</strong> 和<strong>下方邻居 (x,y+1)</strong> 最终是否为非零系数。
+                在计算当前坐标 <code>(x,y)</code> 的系数级上下文增量 <code>ctxInc</code> 时，系统需要构建一个周边相邻掩码 (Local Template)。在 VVC 标准中，这个掩码不仅依赖直接邻居，而是扩大为强依赖于它的<strong>右方 2 个点</strong>、<strong>下方 2 个点</strong> 以及 <strong>右下方 1 个点</strong> 的最终量化系数绝对值。
+                <br><br>
+                不仅如此，在 <strong>CG 块级 (4x4 Sub-Block, SB)</strong> 也存在同样致命的数据冒险：当前 SB 的上下文 (ctx) 强依赖于其<strong>右侧 SB 和下方 SB 的 标志位 SBF (Coded Sub-Block Flag)</strong> 最终是否为 1。
               </p>
               <div style="text-align: center; margin: 15px 0; padding: 10px; background: #ffffff; border-radius: 8px; border: 1px solid #fecdd3;">
                 <img src="./rdoq_data_hazard_py.png" alt="Data Hazard Dependency Graphic" style="max-width: 100%; height: auto;">
