@@ -12,11 +12,11 @@ All documentation is generated and hosted statically via GitHub Pages, ensuring 
 
 You can directly access the interactive online documentation via the following links:
 
-### 1. [Top-Level Architecture Dashboard](https://edgerzou-stack.github.io/rdo-architecture/html/index.html)
+### 1. [Top-Level Architecture Dashboard](https://edgerzou-stack.github.io/codec/modules/rdo/html/index.html)
 - **Target Audience:** Architects, Project Managers, and System Engineers.
 - **Content:** An overview of the entire RDO Hardware Architecture Workflow (WF4, WF8, WF16, WF32, WF64) and high-level RDOQ budgets.
 
-### 2. [VVC RDO Transform Core Detailed Design](https://edgerzou-stack.github.io/rdo-architecture/html/vvc_rdo_transform_dashboard_interactive.html)
+### 2. [VVC RDO Transform Core Detailed Design](https://edgerzou-stack.github.io/codec/modules/rdo/html/vvc_rdo_transform_dashboard_interactive.html)
 - **Target Audience:** RTL Designers, Verification Engineers.
 - **Content:** The highly detailed design specification for the Transform Core Module.
 - **Highlights:**
@@ -25,11 +25,11 @@ You can directly access the interactive online documentation via the following l
   - Responsive dynamic hardware matrix tables (up to 32x32) perfectly scaled for the viewport.
   - Z-shaped interactive SVG hardware pipelines.
 
-### 3. [HMVP RDO Pipeline Optimization](https://edgerzou-stack.github.io/rdo-architecture/html/HMVP_RDO_Pipeline_Optimization.html)
+### 3. [HMVP RDO Pipeline Optimization](https://edgerzou-stack.github.io/codec/modules/rdo/html/HMVP_RDO_Pipeline_Optimization.html)
 - **Target Audience:** Core RDO Architects, RTL Designers.
 - **Content:** Deep architectural analysis breaking the strict algorithmic feedback loop of HMVP. Explains why "Pipelined Delayed Update" provides zero-bubble throughput and optimal BD-Rate.
 
-### 🧮 4. [RDOQ Hardware Optimization Pipeline](https://edgerzou-stack.github.io/rdo-architecture/html/rdoq_hardware_dashboard.html)
+### 🧮 4. [RDOQ Hardware Optimization Pipeline](https://edgerzou-stack.github.io/codec/modules/rdo/html/rdoq_hardware_dashboard.html)
 - **Target Audience:** RTL Designers, RDOQ Algorithm Engineers.
 - **Content:** RDOQ algorithm principles and hardware optimization strategies in a two-chapter interactive dashboard.
 - **Chapter 1 — Algorithm (three-part layout):**
@@ -39,7 +39,7 @@ You can directly access the interactive online documentation via the following l
 - **Chapter 2 — Hardware Optimization:** Pruning, Fast/Slow loop, static context, Two-Stage, Luma-Chroma bypass, 4×4 parallel decoupling
 - **Assets:** `rdoq_decision_tree.png`, `rdoq_dcost.png`, `rdoq_entropy_lut.png`, `rdoq_formula.png`, and supporting diagrams under `html/`
 
-### 5. [CABAC Intra/Inter Cost Hardware Parsing](https://edgerzou-stack.github.io/rdo-architecture/html/intra_inter_scabac_dashboard.html)
+### 5. [CABAC Intra/Inter Cost Hardware Parsing](https://edgerzou-stack.github.io/codec/modules/rdo/html/intra_inter_scabac_dashboard.html)
 - **Target Audience:** RTL Designers, Algorithm Engineers.
 - **Content:** Deep dive into HEVC Intra/Inter mode probability state machines, LUT lookups, and hardware architectures. 
 - **Highlights:**
@@ -47,7 +47,7 @@ You can directly access the interactive online documentation via the following l
   - Strict C-Model cost step-by-step verification without arbitrary assumptions.
   - Objective exploration of hardware DDR bandwidth constraints vs algorithmic DPB reference lists.
 
-### 🚰 6. [Rate Control & Virtual Buffer Architecture](https://edgerzou-stack.github.io/rdo-architecture/html/rate_control_dashboard.html)
+### 🚰 6. [Rate Control & Virtual Buffer Architecture](https://edgerzou-stack.github.io/codec/modules/rdo/html/rate_control_dashboard.html)
 - **Target Audience:** RTL Designers, Firmware Engineers, System Architects.
 - **Content:** Demystifying the rate control (RC) closed-loop system, from HRD Virtual Buffer concepts to C-Model Bit Allocation (`targetPicSize`) and Linear Regression R-Q updates.
 - **Highlights:**
