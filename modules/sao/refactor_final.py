@@ -1,6 +1,8 @@
 import re
+from pathlib import Path
 
-with open('cmodel_emc_dashboard.html', 'r', encoding='utf-8') as f:
+dashboard_path = Path(__file__).resolve().with_name('cmodel_emc_dashboard.html')
+with dashboard_path.open('r', encoding='utf-8') as f:
     html = f.read()
 
 # 1. Delete duplicate binarization text in Section 4.
@@ -61,7 +63,7 @@ html = html.replace(
     '</p><h3 style="margin-top: 30px; margin-bottom: 15px; color: #0369a1; border-left: 4px solid #0369a1; padding-left: 10px;">4.2 乘法器的终结：Range 查表切分机制</h3>\n<p style="font-size: 0.85em; margin: 0; color: #0c4a6e; line-height: 1.5;">\n                        <strong>🔥 深入灵魂的拷问：Range 怎么按概率切分？需要算乘法吗？</strong><br>'
 )
 
-with open('cmodel_emc_dashboard.html', 'w', encoding='utf-8') as f:
+with dashboard_path.open('w', encoding='utf-8') as f:
     f.write(html)
 
 print("Final HTML refactoring complete.")

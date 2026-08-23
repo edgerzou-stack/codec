@@ -1,6 +1,8 @@
 import re
+from pathlib import Path
 
-with open('cmodel_emc_dashboard.html', 'r', encoding='utf-8') as f:
+dashboard_path = Path(__file__).resolve().with_name('cmodel_emc_dashboard.html')
+with dashboard_path.open('r', encoding='utf-8') as f:
     html = f.read()
 
 # 1. Add IDs to the 4 cards in Section 3.2
@@ -49,7 +51,7 @@ html = html.replace(
     '<td style="padding: 15px;"><a href="#bina-tr" style="color: #f59e0b; text-decoration: none; font-weight: bold; border-bottom: 1px dashed #f59e0b;">截断莱斯 (TR) + EGk</a></td>'
 )
 
-with open('cmodel_emc_dashboard.html', 'w', encoding='utf-8') as f:
+with dashboard_path.open('w', encoding='utf-8') as f:
     f.write(html)
 
 print("Colors aligned and anchor links added successfully.")

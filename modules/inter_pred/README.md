@@ -1,6 +1,6 @@
 # Inter Prediction Architecture Design
 
-[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](#)
+[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](https://github.com/edgerzou-stack/codec/blob/main/LICENSE)
 
 
 
@@ -12,7 +12,7 @@ All documentation is generated and hosted statically via GitHub Pages, deliverin
 
 You can directly access the interactive online documentation via the following links:
 
-### 🎨 1. [Inter Prediction Architecture & ME/MC Pipeline](https://edgerzou-stack.github.io/inter-pred-architecture/html/inter_prediction_architecture.html)
+### 🎨 1. [Inter Prediction Architecture & ME/MC Pipeline](https://edgerzou-stack.github.io/codec/modules/inter_pred/html/inter_prediction_architecture.html)
 - **Target Audience:** Core Inter Architects, Algorithm Engineers, RTL Designers.
 - **Content:** A comprehensive analysis of multi-stage Motion Estimation, AMVR precision control, Spatial/Temporal MVP extraction, and hardware-aligned sub-pixel refinement search.
 - **Highlights:**
@@ -22,7 +22,7 @@ You can directly access the interactive online documentation via the following l
   - TMVP cross-frame MV scaling mechanism.
   - Hardware-aligned 3×3 nine-point diamond search grid.
 
-### 2. [Inter RDO Architecture: Eradicating Step-Delay](https://edgerzou-stack.github.io/codec/inter_pred/html/inter_rdo_pipeline_optimization.html)
+### 2. [Inter RDO Architecture: Eradicating Step-Delay](https://edgerzou-stack.github.io/codec/modules/inter_pred/html/inter_rdo_pipeline_optimization.html)
 - **Target Audience:** Hardware Architects, RTL Designers, Performance Engineers.
 - **Content:** A deep dive into the physical delay bottlenecks of Inter Fractional Interpolation and how to achieve concurrent RDO initialization.
 - **Highlights:**

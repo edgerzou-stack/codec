@@ -1,22 +1,41 @@
 # Inter Prediction Scripts
 
 
-[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](#)
+[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](https://github.com/edgerzou-stack/codec/blob/main/LICENSE)
 
 Welcome to the **Inter Prediction Scripts** directory. This directory holds the Python utility scripts used to generate SVG diagrams, timing Gantt charts, and RDO data flow visualizations for the Inter Prediction documentation.
 
 ## Usage
 
-These scripts are utility tools designed to be executed via standard Python 3.9+. Ensure your virtual environment is active before executing them.
+Run the scripts from the repository root with Python 3.9 or later. Install the
+pinned dependencies first:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install -r requirements.txt
+```
+
+Graphviz's `dot` executable is required by `generate_rdo_diagrams.py`, and
+Chromium or Google Chrome is required by `html_to_png.py`. See
+[`GENERATING.md`](../../../GENERATING.md) for the complete toolchain and output
+map.
 
 ## Content Index
 
 | Item | Type | Description |
 |---|---|---|
-| `create_inter_svg.py` | **File** | Core logic or execution script. |
-| `generate_rdo_diagrams.py` | **File** | Generates diagrams or HTML dashboard assets. |
-| `generate_timing_gantt.py` | **File** | Generates diagrams or HTML dashboard assets. |
-| `html_to_png.py` | **File** | Core logic or execution script. |
+| `create_inter_svg.py` | **File** | Generates `assets/cu64_inter_inference_strategy.svg`. |
+| `generate_rdo_diagrams.py` | **File** | Generates three Graphviz SVG diagrams in `assets/`. |
+| `generate_timing_gantt.py` | **File** | Generates `html/inter_rdo_timing_gantt.html`. |
+| `html_to_png.py` | **File** | Renders the timing HTML to `assets/inter_rdo_timing_gantt.png`. |
+
+```bash
+python3 modules/inter_pred/scripts/create_inter_svg.py
+python3 modules/inter_pred/scripts/generate_rdo_diagrams.py
+python3 modules/inter_pred/scripts/generate_timing_gantt.py
+python3 modules/inter_pred/scripts/html_to_png.py
+```
 
 
 ---

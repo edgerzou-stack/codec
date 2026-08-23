@@ -1,6 +1,8 @@
 import re
+from pathlib import Path
 
-with open('cmodel_emc_dashboard.html', 'r', encoding='utf-8') as f:
+dashboard_path = Path(__file__).resolve().with_name('cmodel_emc_dashboard.html')
+with dashboard_path.open('r', encoding='utf-8') as f:
     html = f.read()
 
 # 1. Remove the duplicate binarization block.
@@ -65,7 +67,7 @@ html = html.replace(
     '<h3 style="margin-top: 40px; color: var(--primary); border-left: 4px solid var(--primary); padding-left: 10px;">4.4 架构大一统：编解码的完美对称之美</h3>'
 )
 
-with open('cmodel_emc_dashboard.html', 'w', encoding='utf-8') as f:
+with dashboard_path.open('w', encoding='utf-8') as f:
     f.write(html)
 
 print("Merged Chapter 3 and 4 successfully.")

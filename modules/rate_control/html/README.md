@@ -1,13 +1,13 @@
 # Rate Control Dashboards
 
 
-[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](#)
+[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](https://github.com/edgerzou-stack/codec/blob/main/LICENSE)
 
 Welcome to the **Rate Control Dashboards** directory. This directory hosts the interactive HTML dashboards and visualization artifacts specifically designed for the Rate Control (RC) and Virtual Buffer subsystems.
 
 ## Live Document Links
 
-These HTML files are completely self-contained (HTML + JS + CSS) and require zero dependencies. You can simply double-click them in your file explorer to open them in any modern browser for a fully interactive experience.
+These dashboards are static HTML and require no local build step. The page loads version-pinned Mermaid and MathJax assets from public CDNs, so a network connection is required for full rendering. Without network access, the HTML text and locally stored SVG assets remain available, but diagrams and formulas may be degraded.
 
 ## Content Index
 

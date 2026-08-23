@@ -1,8 +1,7 @@
 import graphviz
-import os
+from pathlib import Path
 
-script_dir = os.path.dirname(os.path.abspath(__file__))
-os.chdir(script_dir)
+script_dir = Path(__file__).resolve().parent
 
 def draw_arch_flow():
     dot = graphviz.Digraph(comment='RC Arch Flow', format='svg', engine='dot')
@@ -33,8 +32,8 @@ def draw_arch_flow():
         c.edge('Update', 'HRD', label=' 扣除水位 ', style='dashed', constraint='false', dir='back')
         c.edge('Update', 'QP', label=' 修正 R-Q 模型 ', style='dashed', constraint='false', dir='back')
 
-    output_path = os.path.join(script_dir, 'rc_arch_flow')
-    dot.render(output_path, cleanup=True)
+    output_path = script_dir / 'rc_arch_flow'
+    dot.render(str(output_path), cleanup=True)
 
 def draw_bit_allocation():
     dot = graphviz.Digraph(comment='RC Bit Allocation', format='svg', engine='dot')
@@ -57,8 +56,8 @@ def draw_bit_allocation():
         c.edge('Err', 'Sum', style='dashed')
         c.edge('Sum', 'Limit', weight='10')
 
-    output_path = os.path.join(script_dir, 'rc_bit_allocation')
-    dot.render(output_path, cleanup=True)
+    output_path = script_dir / 'rc_bit_allocation'
+    dot.render(str(output_path), cleanup=True)
 
 def draw_linreg_update():
     dot = graphviz.Digraph(comment='RC LinReg Update', format='svg', engine='dot')
@@ -82,8 +81,8 @@ def draw_linreg_update():
         c.edge('Scene', 'ErrRec', label=' No ', weight='10')
         c.edge('ErrRec', 'ModelUp', weight='10')
 
-    output_path = os.path.join(script_dir, 'rc_linreg_update')
-    dot.render(output_path, cleanup=True)
+    output_path = script_dir / 'rc_linreg_update'
+    dot.render(str(output_path), cleanup=True)
 
 if __name__ == '__main__':
     draw_arch_flow()

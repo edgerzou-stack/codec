@@ -1,7 +1,7 @@
 # Intra Prediction Assets
 
 
-[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](#)
+[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](https://github.com/edgerzou-stack/codec/blob/main/LICENSE)
 
 Welcome to the **Intra Prediction Assets** directory. This directory holds the generated SVG diagrams and graphical assets illustrating the Intra Prediction spatial processing pipelines.
 

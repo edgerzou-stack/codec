@@ -1,7 +1,11 @@
 import matplotlib
+
+matplotlib.use('Agg')
+
 import matplotlib.pyplot as plt
 import matplotlib.animation as animation
 import matplotlib.patches as patches
+from pathlib import Path
 
 # Try to set Mac Chinese fonts
 matplotlib.rcParams['font.sans-serif'] = ['PingFang SC', 'Heiti TC', 'Arial Unicode MS', 'sans-serif']
@@ -78,5 +82,6 @@ def update(frame):
     return bar, text_range, text_low, text_title, text_desc
 
 ani = animation.FuncAnimation(fig, update, frames=140, interval=50, blit=True)
-ani.save('cabac_range_anim.gif', writer='pillow', fps=20)
-print("GIF generated successfully")
+output_path = Path(__file__).resolve().with_name('cabac_range_anim.gif')
+ani.save(output_path, writer='pillow', fps=20)
+print(f"GIF generated successfully: {output_path}")

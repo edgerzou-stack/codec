@@ -1,6 +1,8 @@
 import re
+from pathlib import Path
 
-with open('cmodel_emc_dashboard.html', 'r', encoding='utf-8') as f:
+dashboard_path = Path(__file__).resolve().with_name('cmodel_emc_dashboard.html')
+with dashboard_path.open('r', encoding='utf-8') as f:
     html = f.read()
 
 # 1. Remove the broken 3.5 block from inside the 3.4 box.
@@ -29,7 +31,7 @@ script_idx = html.find('<script>\n        const tutorSteps = [')
 if script_idx != -1:
     html = html[:script_idx] + new_35_block + html[script_idx:]
 
-with open('cmodel_emc_dashboard.html', 'w', encoding='utf-8') as f:
+with dashboard_path.open('w', encoding='utf-8') as f:
     f.write(html)
 
 print("Layout fixed successfully.")

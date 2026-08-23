@@ -1,7 +1,11 @@
 import matplotlib
+
+matplotlib.use('Agg')
+
 import matplotlib.pyplot as plt
 import matplotlib.animation as animation
 import matplotlib.patches as patches
+from pathlib import Path
 
 matplotlib.rcParams['font.sans-serif'] = ['PingFang SC', 'Heiti TC', 'Arial Unicode MS', 'sans-serif']
 matplotlib.rcParams['axes.unicode_minus'] = False
@@ -93,5 +97,6 @@ def update(frame):
     return boxes + texts_flag + [title, desc]
 
 ani = animation.FuncAnimation(fig, update, frames=140, interval=100, blit=True)
-ani.save('cabac_coeff_anim.gif', writer='pillow', fps=10)
-print("GIF generated successfully")
+output_path = Path(__file__).resolve().with_name('cabac_coeff_anim.gif')
+ani.save(output_path, writer='pillow', fps=10)
+print(f"GIF generated successfully: {output_path}")

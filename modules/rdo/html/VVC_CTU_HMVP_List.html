@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>一个 CTU 里 HMVP list 怎么走</title>
+  <style>
+    :root {
+      --primary: #2c3e50;
+      --secondary: #3498db;
+      --text: #333;
+      --muted: #7f8c8d;
+      --line: #dfe6e9;
+      --fill: #e8f4f8;
+      --fill-strong: #d6eaf8;
+      --warn: #fff3cd;
+      --danger: #fdecea;
+      --danger-line: #e74c3c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.55;
+      color: var(--text);
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 20px;
+      background: #ecf0f1;
+    }
+    .container {
+      background: #fff;
+      padding: 32px 36px 40px;
+      border: 1px solid var(--line);
+    }
+    h1 {
+      color: var(--primary);
+      text-align: center;
+      border-bottom: 3px solid var(--secondary);
+      padding-bottom: 12px;
+      margin: 0 0 12px;
+      font-size: 24px;
+    }
+    h2 {
+      color: var(--secondary);
+      margin: 28px 0 10px;
+      border-left: 5px solid var(--secondary);
+      padding-left: 12px;
+      font-size: 18px;
+    }
+    .lead, .hint, .meta { color: var(--muted); }
+    .lead { text-align: center; margin: 0 0 20px; }
+    .hint { font-size: 13px; }
+    .meta { font-size: 12px; margin-top: 24px; }
+    .tabs, .row, .fifo { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .tabs { margin: 16px 0; }
+    .stats { display: flex; gap: 28px; margin: 12px 0 20px; }
+    .stat strong { display: block; font-size: 20px; color: var(--primary); }
+    .stat span { font-size: 12px; color: var(--muted); }
+    button, .pill {
+      font: inherit;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--text);
+      padding: 6px 10px;
+      cursor: pointer;
+    }
+    .pill.active, button.primary { background: var(--secondary); color: #fff; border-color: var(--secondary); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(280px, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+    .map-wrap {
+      position: relative;
+      border: 2px solid var(--primary);
+      background: #fff;
+    }
+    .map-wrap.cu64 { border-color: var(--secondary); }
+    .grid16 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-rows: repeat(4, minmax(0, 1fr));
+      aspect-ratio: 1 / 1;
+    }
+    .cell {
+      min-height: 72px;
+      padding: 6px;
+      text-align: left;
+      border: 1px solid #eee;
+      background: #fff;
+      color: var(--text);
+    }
+    .cell.sel { background: var(--fill-strong); border-color: var(--secondary); }
+    .cell.allow { background: var(--fill); }
+    .z { font-size: 10px; color: var(--muted); }
+    .coord { font-size: 12px; font-weight: 700; }
+    .kind { font-size: 10px; color: var(--muted); }
+    .cu32-frame {
+      position: absolute;
+      width: 50%;
+      height: 50%;
+      border: 2px solid #95a5a6;
+      pointer-events: none;
+    }
+    .cu32-hit, .cu8-hit {
+      position: absolute;
+      border: 1px solid #95a5a6;
+      background: #fff;
+      font-size: 10px;
+      padding: 0 4px;
+      height: 18px;
+      z-index: 2;
+    }
+    .cu8-hit {
+      right: 2%;
+      bottom: 2%;
+      width: 10%;
+      min-width: 52px;
+      min-height: 36px;
+      height: auto;
+      font-size: 9px;
+    }
+    .cu8-hit.sel { background: var(--fill-strong); border-color: var(--secondary); }
+    .fifo { align-items: stretch; margin: 8px 0; }
+    .slot {
+      flex: 1;
+      min-width: 0;
+      border: 1px solid var(--line);
+      padding: 8px 6px;
+      min-height: 52px;
+      background: #f8f9fa;
+    }
+    .slot.newest { border-color: var(--secondary); background: var(--fill-strong); }
+    .slot.empty { background: #fff; color: var(--muted); }
+    .slot .k { font-size: 11px; color: var(--muted); }
+    .slot .v { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; font-weight: 700; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { background: #f8f9fa; color: var(--primary); }
+    .callout {
+      border-left: 4px solid var(--secondary);
+      background: var(--fill);
+      padding: 12px 14px;
+      margin: 12px 0;
+    }
+    .callout.warn { border-left-color: #f1c40f; background: var(--warn); }
+    .callout.danger { border-left-color: var(--danger-line); background: var(--danger); }
+    .map-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>一个 CTU 里 HMVP list 怎么走</h1>
+    <p class="lead">VVC cmodel，忽略 MTT，只看 QT。CTU = CU64(0,0)。表是 5 项 FIFO，建 merge list 读的是「进入这个 CU 时」的快照，不是刚 PK 完的子孙。</p>
+
+    <div class="tabs" id="tabs"></div>
+    <div class="stats">
+      <div class="stat"><strong>5</strong><span>HMVP FIFO 深度</span></div>
+      <div class="stat"><strong>z-scan</strong><span>兄弟传递方向</span></div>
+      <div class="stat"><strong>Restore</strong><span>祖先读表方式</span></div>
+    </div>
+
+    <div class="layout">
+      <div>
+        <div class="map-head">
+          <strong>CTU 64×64 @ (0,0) · QT z-scan</strong>
+          <button id="btn64" type="button">选 CU64(0,0) NS</button>
+        </div>
+        <div class="map-wrap" id="mapWrap">
+          <div class="grid16" id="grid16"></div>
+          <div id="overlays"></div>
+        </div>
+        <p class="hint">填色 = 当前选中 CU 建 merge list 时，HMVP 可能来自这些块。编号 z1–z16 是 QT 编码序，不是光栅序。</p>
+      </div>
+      <div id="side"></div>
+    </div>
+
+    <h2>一张表看完可见性</h2>
+    <table>
+      <thead>
+        <tr><th>读表的 CU</th><th>HMVP 从哪来</th><th>一定读不到</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>CU8(56,56)</td>
+          <td>上一 CTU；前三个 CU32；同 CU32 里更早 CU16；同 CU16 里更早 CU8</td>
+          <td>CU16(48,48) / CU32(32,32) / CU64(0,0) 这些祖先</td>
+        </tr>
+        <tr>
+          <td>CU16(48,48) NS</td>
+          <td>上一 CTU；前三个 CU32；CU16(32,32)(48,32)(32,48)</td>
+          <td>自己内部四个 CU8；CU32/CU64 祖先</td>
+        </tr>
+        <tr>
+          <td>CU32(32,32) NS</td>
+          <td>上一 CTU；CU32(0,0)(32,0)(0,32) 的 winning tree</td>
+          <td>自己内部 CU16/CU8</td>
+        </tr>
+        <tr>
+          <td>CU64(0,0) NS</td>
+          <td>只有进入本 CTU 的 S0</td>
+          <td>本 CTU 内全部块</td>
+        </tr>
+        <tr>
+          <td>下一 CTU 的 CU64 NS</td>
+          <td>本 CTU winning tree 提交后的 FIFO</td>
+          <td>本 CTU 里输掉的那条划分</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="callout warn">
+      RTL 最后一组即使按 CU8(56,56)→CU16(48,48)→CU32(32,32)→CU64(0,0) 去 PK，父块仍必须读入口快照。子块 PK 结果只能写进「给后编码兄弟用」的工作表，不能写进祖先正在用来建 merge list 的那张表。
+    </div>
+    <p class="meta">
+      来源：KHEnc_Perftest cmodel，xRefineCUTree 的 BackupHMVPCtx / RestoreHMVPCtx / AddHMVPList，以及 generateMergeCandidates_vvc 里从队尾取 HMVP。
+      图中 FIFO 内容是按「前序 CU32 都走 NS、本 CU32 的前三个 CU16 走 NS」展开的示意，用来看 Restore 边界，不是某帧真实 MV。
+      保存于 codec/modules/rdo/html/VVC_CTU_HMVP_List.html。
+    </p>
+  </div>
+
+<script>
+const PREV = ["P0", "P1", "P2"];
+const CU32 = [
+  { id: "cu32-0-0", kind: "cu32", x: 0, y: 0, size: 32, z: 0 },
+  { id: "cu32-32-0", kind: "cu32", x: 32, y: 0, size: 32, z: 1 },
+  { id: "cu32-0-32", kind: "cu32", x: 0, y: 32, size: 32, z: 2 },
+  { id: "cu32-32-32", kind: "cu32", x: 32, y: 32, size: 32, z: 3 },
+];
+const offs = [[0,0],[16,0],[0,16],[16,16]];
+const CU16 = CU32.flatMap((p) => offs.map(([dx, dy], i) => ({
+  id: `cu16-${p.x + dx}-${p.y + dy}`,
+  kind: "cu16",
+  x: p.x + dx,
+  y: p.y + dy,
+  size: 16,
+  z: p.z * 4 + i,
+})));
+const CU8_LAST = [[48,48],[56,48],[48,56],[56,56]].map(([x, y], i) => ({
+  id: `cu8-${x}-${y}`, kind: "cu8", x, y, size: 8, z: i,
+}));
+const CU64 = { id: "cu64-0-0", kind: "cu64", x: 0, y: 0, size: 64, z: 0 };
+
+const LAST_GROUP = [
+  {
+    title: "0  进入右下角 CU16(48,48)",
+    who: "cu16-48-48",
+    restore: "快照已含前三个 CU32 NS，以及本 CU32 里先走完的三个 CU16",
+    fifo: ["32(32,0)", "32(0,32)", "16(32,32)", "16(48,32)", "16(32,48)"],
+    note: "四个 CU8 还没写表。后面 CU8 PK 只改工作副本。",
+    naiveFifo: ["32(32,0)", "32(0,32)", "16(32,32)", "16(48,32)", "16(32,48)"],
+  },
+  {
+    title: "1  CU8(56,56) PK 完（最后一组的第一个）",
+    who: "cu8-56-56",
+    restore: "工作表把 8(56,56) 推到队尾；CU16 入口快照保持不动",
+    fifo: ["16(32,32)", "16(48,32)", "16(32,48)", "8(48,56)", "8(56,56)"],
+    note: "这张工作表只给同 CU16 内已经不存在的更晚兄弟用。父亲还没读它。",
+    naiveFifo: ["16(32,32)", "16(48,32)", "16(32,48)", "8(48,56)", "8(56,56)"],
+  },
+  {
+    title: "2  Restore 后 CU16(48,48) 建 merge list 并 PK",
+    who: "cu16-48-48",
+    restore: "Restore 到步骤 0 的快照，四个 CU8 全部消失",
+    fifo: ["32(32,0)", "32(0,32)", "16(32,32)", "16(48,32)", "16(32,48)"],
+    note: "cmodel 正确：CU16 merge list 没有 8(56,56)。RTL 若 live store，这里就会串进 CU8。",
+    naiveFifo: ["16(32,32)", "16(48,32)", "16(32,48)", "8(48,56)", "8(56,56)"],
+  },
+  {
+    title: "3  Restore 后 CU32(32,32) 建 merge list 并 PK",
+    who: "cu32-32-32",
+    restore: "Restore 到进入本 CU32 时：只有 S0 的尾巴 + 前三个 CU32",
+    fifo: ["P1", "P2", "32(0,0)", "32(32,0)", "32(0,32)"],
+    note: "本 CU32 内部的 CU16/CU8 全部不可见。CU32 NS 和内部 CU16 是竞争划分。",
+    naiveFifo: ["16(48,32)", "16(32,48)", "8(48,56)", "8(56,56)", "16(48,48)"],
+  },
+  {
+    title: "4  Restore 后 CU64(0,0) 建 merge list 并 PK",
+    who: "cu64-0-0",
+    restore: "Restore 到 S0 = 进入本 CTU 的表",
+    fifo: ["P0", "P1", "P2"],
+    note: "本 CTU 任何 PK 结果都不能进这块 CU64 的 merge list。这就是和 live store 差得最远的一步。",
+    naiveFifo: ["16(32,48)", "8(48,56)", "8(56,56)", "16(48,48)", "32(32,32)"],
+  },
+];
+const COMMIT_QT = ["16(32,32)", "16(48,32)", "16(32,48)", "16(48,48)", "…更早叶子被挤出"];
+const COMMIT_NS = ["P0", "P1", "P2", "64(0,0)"];
+
+function parent32(cu) {
+  const x = Math.floor(cu.x / 32) * 32;
+  const y = Math.floor(cu.y / 32) * 32;
+  return CU32.find((p) => p.x === x && p.y === y);
+}
+function labelOf(cu) {
+  if (cu.kind === "cu64") return "CU64(0,0)";
+  if (cu.kind === "cu32") return `CU32(${cu.x},${cu.y})`;
+  if (cu.kind === "cu16") return `CU16(${cu.x},${cu.y})`;
+  return `CU8(${cu.x},${cu.y})`;
+}
+function shortMv(cu) {
+  if (cu.kind === "cu64") return "64(0,0)";
+  if (cu.kind === "cu32") return `32(${cu.x},${cu.y})`;
+  if (cu.kind === "cu16") return `16(${cu.x},${cu.y})`;
+  return `8(${cu.x},${cu.y})`;
+}
+function findCu(id) {
+  if (id === CU64.id) return CU64;
+  return CU32.find((c) => c.id === id) || CU16.find((c) => c.id === id) || CU8_LAST.find((c) => c.id === id) || CU64;
+}
+function sourcesFor(cu) {
+  if (cu.kind === "cu64") {
+    return {
+      snapshot: "进入本 CTU 时 Backup 的 S0（上一 CTU 提交结果；行首则空表）",
+      allowed: ["上一 CTU 的 winning 叶子"],
+      blocked: [{ name: "本 CTU 内任意 CU8 / CU16 / CU32", reason: "都是 CU64 NS 的子孙或竞争划分，Restore 后不可见" }],
+      fifo: [...PREV],
+    };
+  }
+  if (cu.kind === "cu32") {
+    const earlier = CU32.filter((p) => p.z < cu.z);
+    const children = CU16.filter((c) => Math.floor(c.x / 32) * 32 === cu.x && Math.floor(c.y / 32) * 32 === cu.y);
+    return {
+      snapshot: `进入 ${labelOf(cu)} 时的快照 = S0 + 前序 CU32 的 winning tree`,
+      allowed: ["上一 CTU", ...earlier.map((p) => `${labelOf(p)} 的 winning 叶子`)],
+      blocked: children.map((c) => ({ name: labelOf(c), reason: "本 CU32 的子块，NS 建表前 Restore，读不到" })),
+      fifo: [...PREV, ...earlier.map(shortMv)].slice(-5),
+    };
+  }
+  if (cu.kind === "cu16") {
+    const p = parent32(cu);
+    const earlier32 = CU32.filter((q) => q.z < p.z);
+    const sibs = CU16.filter((c) => parent32(c).id === p.id && c.z < cu.z);
+    const laterSibs = CU16.filter((c) => parent32(c).id === p.id && c.z > cu.z);
+    const blocked = [
+      { name: `自身 ${labelOf(cu)} 内部的 CU8`, reason: "子孙竞争划分，Restore 后不可见" },
+      { name: labelOf(p), reason: "祖先，不是更晚的兄弟" },
+      { name: "CU64(0,0)", reason: "祖先；本 CTU 的 CU64 NS 也读不到这块 CU16" },
+      ...laterSibs.map((s) => ({ name: labelOf(s), reason: "同层但 z-scan 更晚，此时尚未 PK" })),
+    ];
+    return {
+      snapshot: `进入 ${labelOf(cu)} 时 = 前序 CU32 提交 + 同 CU32 内更早 CU16`,
+      allowed: ["上一 CTU", ...earlier32.map((q) => `${labelOf(q)} winning tree`), ...sibs.map(labelOf)],
+      blocked,
+      fifo: [...PREV, ...earlier32.map(shortMv), ...sibs.map(shortMv)].slice(-5),
+    };
+  }
+  const earlier8 = CU8_LAST.filter((c) => c.z < cu.z);
+  const later8 = CU8_LAST.filter((c) => c.z > cu.z);
+  const p16 = CU16.find((c) => c.x === 48 && c.y === 48);
+  const p32 = parent32(p16);
+  const earlier32 = CU32.filter((q) => q.z < p32.z);
+  const earlier16 = CU16.filter((c) => parent32(c).id === p32.id && c.z < p16.z);
+  return {
+    snapshot: `进入 ${labelOf(cu)} 时 = 前序 CU32/CU16 + 同 CU16 内更早 CU8`,
+    allowed: ["上一 CTU", ...earlier32.map((q) => `${labelOf(q)} winning tree`), ...earlier16.map(labelOf), ...earlier8.map(labelOf)],
+    blocked: [
+      { name: "CU16(48,48) / CU32(32,32) / CU64(0,0)", reason: "祖先。子块 PK 完不能回灌给父亲 merge list" },
+      ...later8.map((c) => ({ name: labelOf(c), reason: "同层更晚，尚未 PK" })),
+    ],
+    fifo: [...PREV, ...earlier32.map(shortMv), ...earlier16.map(shortMv), ...earlier8.map(shortMv)].slice(-5),
+  };
+}
+
+const state = { mode: "map", selectedId: "cu16-48-48", step: 0, naive: false, qtWins: true };
+
+function fifoHtml(items) {
+  const padded = [...items];
+  while (padded.length < 5) padded.unshift("—");
+  const shown = padded.slice(-5);
+  return `<div class="fifo">${shown.map((item, i) => {
+    const empty = item === "—";
+    const newest = i === 4 && !empty;
+    const k = i === 0 ? "最旧" : i === 4 ? "最新 / 先读" : `slot ${i}`;
+    return `<div class="slot${newest ? " newest" : ""}${empty ? " empty" : ""}"><div class="k">${k}</div><div class="v">${item}</div></div>`;
+  }).join("")}</div><p class="hint">FIFO 最多 5 项，从队尾往队头填 merge。Push 时若重复或已满，先挤掉一项再写入队尾。</p>`;
+}
+
+function allowedIdsFor(cu) {
+  const ids = new Set();
+  if (cu.kind === "cu16") {
+    const p = parent32(cu);
+    CU16.forEach((c) => { if (parent32(c).id === p.id && c.z < cu.z) ids.add(c.id); });
+    CU32.forEach((q) => { if (q.z < p.z) ids.add(q.id); });
+  } else if (cu.kind === "cu32") {
+    CU32.forEach((q) => { if (q.z < cu.z) ids.add(q.id); });
+  } else if (cu.kind === "cu8") {
+    CU8_LAST.forEach((c) => { if (c.z < cu.z) ids.add(c.id); });
+    const p16 = CU16.find((c) => c.x === 48 && c.y === 48);
+    const p32 = parent32(p16);
+    CU16.forEach((c) => { if (parent32(c).id === p32.id && c.z < p16.z) ids.add(c.id); });
+    CU32.forEach((q) => { if (q.z < p32.z) ids.add(q.id); });
+  }
+  return ids;
+}
+
+function select(id) {
+  state.mode = "map";
+  state.selectedId = id;
+  render();
+}
+
+function render() {
+  const group = LAST_GROUP[state.step];
+  const mapId = state.mode === "last-group" ? group.who : state.mode === "commit" ? (state.qtWins ? "cu16-48-48" : "cu64-0-0") : state.selectedId;
+  const selected = findCu(state.mode === "last-group" ? group.who : state.selectedId);
+  const info = sourcesFor(selected);
+  const allowed = state.mode === "map" ? allowedIdsFor(selected) : new Set();
+  const fifoNow = state.mode === "last-group" ? (state.naive ? group.naiveFifo : group.fifo) : info.fifo;
+
+  document.getElementById("tabs").innerHTML = [
+    ["map", "点 CTU 上看谁能进谁的表"],
+    ["last-group", "右下角 CU8→CU16→CU32→CU64"],
+    ["commit", "CTU 决选后提交给下一 CTU"],
+  ].map(([id, label]) => `<button class="pill${state.mode === id ? " active" : ""}" data-mode="${id}">${label}</button>`).join("");
+  document.querySelectorAll("#tabs [data-mode]").forEach((el) => {
+    el.onclick = () => { state.mode = el.dataset.mode; render(); };
+  });
+
+  document.getElementById("mapWrap").className = "map-wrap" + (findCu(mapId).kind === "cu64" ? " cu64" : "");
+  document.getElementById("btn64").className = mapId === CU64.id ? "primary" : "";
+  document.getElementById("btn64").onclick = () => select(CU64.id);
+
+  document.getElementById("grid16").innerHTML = CU16.map((cell) => {
+    const cls = [
+      "cell",
+      mapId === cell.id ? "sel" : "",
+      allowed.has(cell.id) ? "allow" : "",
+    ].filter(Boolean).join(" ");
+    const last = state.mode !== "map" && cell.x >= 32 && cell.y >= 32 ? " · 右下 CU32" : "";
+    return `<button class="${cls}" data-id="${cell.id}" style="grid-column:${cell.x / 16 + 1};grid-row:${cell.y / 16 + 1}">
+      <div class="z">z${cell.z + 1}${last}</div>
+      <div class="coord">(${cell.x},${cell.y})</div>
+      <div class="kind">CU16</div>
+    </button>`;
+  }).join("");
+  document.querySelectorAll("#grid16 [data-id]").forEach((el) => {
+    el.onclick = () => select(el.dataset.id);
+  });
+
+  document.getElementById("overlays").innerHTML =
+    CU32.map((p) => `<div class="cu32-frame" style="left:${(p.x / 64) * 100}%;top:${(p.y / 64) * 100}%;border-color:${mapId === p.id ? "#3498db" : "#95a5a6"}"></div>`).join("") +
+    `<button class="cu8-hit${mapId === "cu8-56-56" ? " sel" : ""}" id="cu8hit">CU8<br>(56,56)</button>` +
+    CU32.map((p) => `<button class="cu32-hit" data-id="${p.id}" style="left:${(p.x / 64) * 100}%;top:${(p.y / 64) * 100}%">CU32 (${p.x},${p.y})</button>`).join("");
+  document.getElementById("cu8hit").onclick = () => select("cu8-56-56");
+  document.querySelectorAll(".cu32-hit").forEach((el) => {
+    el.onclick = () => select(el.dataset.id);
+  });
+
+  let side = "";
+  if (state.mode === "map") {
+    side = `<h2>${labelOf(selected)} 建 merge list</h2>
+      <p class="hint">${info.snapshot}</p>
+      ${fifoHtml(info.fifo)}
+      <strong>可以出现在 HMVP 里</strong>
+      ${info.allowed.map((a) => `<p>${a}</p>`).join("")}
+      <strong>读不到</strong>
+      ${info.blocked.map((b) => `<p class="hint">${b.name} — ${b.reason}</p>`).join("")}`;
+  } else if (state.mode === "last-group") {
+    const danger = state.naive && state.step >= 2;
+    side = `<h2>最后一组实际 PK 序</h2>
+      <p>CU8(56,56) → CU16(48,48) → CU32(32,32) → CU64(0,0)</p>
+      <p class="hint">这条顺序和 cmodel 递归「先子后父」一致。会错的是 store，不是 PK 先后。</p>
+      <div class="row">
+        <button id="prev" ${state.step <= 0 ? "disabled" : ""}>上一步</button>
+        <button id="next" class="primary" ${state.step >= LAST_GROUP.length - 1 ? "disabled" : ""}>下一步</button>
+        <button class="pill${state.naive ? " active" : ""}" id="naive">${state.naive ? "正在看 RTL live store（错）" : "对照 RTL live store"}</button>
+      </div>
+      <p><strong>${group.title}</strong></p>
+      <p class="hint">${group.restore}</p>
+      ${fifoHtml(fifoNow)}
+      <div class="callout ${danger ? "danger" : ""}">${danger
+        ? `Live store 会让 ${labelOf(findCu(group.who))} 读到子孙 MV。cmodel 正确表是：${group.fifo.join(" , ")}`
+        : group.note}</div>`;
+  } else {
+    side = `<h2>决选之后才提交</h2>
+      <p class="hint">上面四步只是 RDO 探索。真正留给下一个 CTU 的表，是 winning tree 再 Restore(S0) + AddHMVPList 一次。</p>
+      <div class="row">
+        <button class="pill${state.qtWins ? " active" : ""}" id="qt">QT 赢（叶子含 CU16(48,48)）</button>
+        <button class="pill${state.qtWins ? "" : " active"}" id="ns">CU64 NS 赢</button>
+      </div>
+      ${fifoHtml(state.qtWins ? COMMIT_QT : COMMIT_NS)}
+      <p>${state.qtWins
+        ? "CU16(48,48) 在 winning tree 上，所以它的 MV 会进下一 CTU 的 CU64 merge list。本 CTU 的 CU64(0,0) 已经输了，不会再为它建一次真正使用的 merge list。"
+        : "码流里只有 CU64(0,0)。CU16(48,48) 不是编码单元，它的 PK MV 丢弃，不会提交。"}</p>`;
+  }
+  document.getElementById("side").innerHTML = side;
+  const prev = document.getElementById("prev");
+  const next = document.getElementById("next");
+  const naive = document.getElementById("naive");
+  if (prev) prev.onclick = () => { state.step = Math.max(0, state.step - 1); render(); };
+  if (next) next.onclick = () => { state.step = Math.min(LAST_GROUP.length - 1, state.step + 1); render(); };
+  if (naive) naive.onclick = () => { state.naive = !state.naive; render(); };
+  const qt = document.getElementById("qt");
+  const ns = document.getElementById("ns");
+  if (qt) qt.onclick = () => { state.qtWins = true; render(); };
+  if (ns) ns.onclick = () => { state.qtWins = false; render(); };
+}
+
+render();
+</script>
+</body>
+</html>

@@ -1,6 +1,8 @@
 import re
+from pathlib import Path
 
-with open('cmodel_emc_dashboard.html', 'r', encoding='utf-8') as f:
+dashboard_path = Path(__file__).resolve().with_name('cmodel_emc_dashboard.html')
+with dashboard_path.open('r', encoding='utf-8') as f:
     html = f.read()
 
 # 1. Update Section 4 HTML (Range)
@@ -91,7 +93,7 @@ js_coeff_auto = """
 # Insert after coeff container declaration
 html = html.replace("const coeffContainer = document.getElementById('coeffArrayContainer');", "const coeffContainer = document.getElementById('coeffArrayContainer');\n" + js_coeff_auto)
 
-with open('cmodel_emc_dashboard.html', 'w', encoding='utf-8') as f:
+with dashboard_path.open('w', encoding='utf-8') as f:
     f.write(html)
 
 print("HTML Auto-play modification successful.")

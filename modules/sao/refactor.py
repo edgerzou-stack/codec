@@ -1,6 +1,8 @@
 import re
+from pathlib import Path
 
-with open('cmodel_emc_dashboard.html', 'r', encoding='utf-8') as f:
+dashboard_path = Path(__file__).resolve().with_name('cmodel_emc_dashboard.html')
+with dashboard_path.open('r', encoding='utf-8') as f:
     content = f.read()
 
 # Split by <h2> tags. We need to be careful with regex.
@@ -90,7 +92,7 @@ new_body = (
 # Reassemble
 new_content = header + toc_sec + new_body + footer
 
-with open('cmodel_emc_dashboard.html', 'w', encoding='utf-8') as f:
+with dashboard_path.open('w', encoding='utf-8') as f:
     f.write(new_content)
 
 print("Refactoring complete.")

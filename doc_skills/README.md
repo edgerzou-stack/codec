@@ -1,6 +1,6 @@
 # Doc Skills — 硬件交互式文档生成与部署
 
-[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](#)
+[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](https://github.com/edgerzou-stack/codec/blob/main/LICENSE)
 
 
 
@@ -72,11 +72,11 @@ Welcome to the **Doc Skills** repository.
 |------|------|
 | **架构总览** | [index.html](https://edgerzou-stack.github.io/codec/modules/rdo/html/index.html) |
 | CABAC Intra/Inter 解析 (静态 SVG) | [intra_inter_scabac_dashboard.html](https://edgerzou-stack.github.io/codec/modules/rdo/html/intra_inter_scabac_dashboard.html) |
-| **码率控制 (RC) 架构与算法演进** | [rate_control_dashboard.html](https://edgerzou-stack.github.io/codec/modules/rdo/html/rate_control_dashboard.html) |
+| **码率控制 (RC) 架构与算法演进** | [rate_control_dashboard.html](https://edgerzou-stack.github.io/codec/modules/rate_control/html/rate_control_dashboard.html) |
 | **RDOQ 算法 + 硬件优化** | [rdoq_hardware_dashboard.html](https://edgerzou-stack.github.io/codec/modules/rdo/html/rdoq_hardware_dashboard.html) |
 | **流水线顺序与气泡** | [pipeline_comparison_static.html](https://edgerzou-stack.github.io/codec/modules/rdo/html/pipeline_comparison_static.html) |
 
-🔗 **源码仓：** [edgerzou-stack/rdo-architecture](https://github.com/edgerzou-stack/rdo-architecture)
+🔗 **源码目录：** [`modules/rdo`](../modules/rdo/README.md)
 
 ---
 

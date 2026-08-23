@@ -1,7 +1,7 @@
 # Intra Prediction Scripts
 
 
-[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](#)
+[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](https://github.com/edgerzou-stack/codec/blob/main/LICENSE)
 
 Welcome to the **Intra Prediction Scripts** directory. This directory contains scripts responsible for generating architectural block diagrams (e.g., spatial prediction filtering flow) for the Intra Prediction module.
 

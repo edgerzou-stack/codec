@@ -1,8 +1,8 @@
 import re
+from pathlib import Path
 
-filepath = 'intra_inter_scabac_dashboard.html'
-with open(filepath, 'r') as f:
-    content = f.read()
+filepath = Path(__file__).resolve().with_name('intra_inter_scabac_dashboard.html')
+content = filepath.read_text(encoding='utf-8')
 
 # Replace block 1: MPM Tree
 pattern1 = re.compile(r'<div class="mermaid">\s*graph TD\s*Start\[获取左侧模式.*?</div>', re.DOTALL)
@@ -34,7 +34,6 @@ pattern6 = re.compile(r'<div class="mermaid"[^>]*>\s*graph LR\s*subgraph Externa
 replacement6 = '<div style="text-align: center; margin: 20px 0; background: white; padding: 15px; border-radius: 8px;"><img src="soc_ddr_arch.svg" alt="SoC DDR Arch" style="max-width: 100%; height: auto;"></div>'
 content = pattern6.sub(replacement6, content)
 
-with open(filepath, 'w') as f:
-    f.write(content)
+filepath.write_text(content, encoding='utf-8')
 
 print("Replaced all Mermaid blocks with SVG images.")

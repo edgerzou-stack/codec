@@ -1,6 +1,6 @@
 # HEVC CABAC EMC Dashboard
 
-[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](#)
+[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](https://github.com/edgerzou-stack/codec/blob/main/LICENSE)
 
 
 
@@ -12,7 +12,7 @@ All documentation is generated and hosted statically via GitHub Pages, ensuring 
 
 You can directly access the interactive online documentation via the following link:
 
-### [HEVC CABAC EMC Hardware Interactive Sandbox](https://edgerzou-stack.github.io/hevc-cabac-emc-dashboard/index.html)
+### [HEVC CABAC EMC Hardware Interactive Sandbox](https://edgerzou-stack.github.io/codec/modules/cabac/index.html)
 - **Target Audience:** RTL Designers, Algorithm Engineers, and Video Codec Researchers.
 - **Content:** An interactive breakdown of the Entropy Coding Module (EMC) scheduling, the CABAC compression engine, and the bitstream decryption mechanics.
 - **Highlights:**
@@ -24,10 +24,10 @@ You can directly access the interactive online documentation via the following l
 
 ## Local Deployment
 
-Since this platform is a pure single-file frontend application (HTML + Vanilla JS + Native CSS), it requires **zero dependencies and zero build configuration**!
+This dashboard is a static single-page frontend and requires no local build step. It loads version-pinned Mermaid and MathJax assets from a public CDN, so a network connection is required for full diagram and formula rendering.
 
 1. `git clone` this repository.
-2. Double-click `index.html` in any modern browser to explore the interactive simulations.
+2. Double-click `index.html` in any modern browser to explore the interactive simulations. When offline, locally stored content remains available, but CDN-backed diagrams and formulas may be degraded.
 
 ---
 *Created and maintained by edgerzou-stack.*
