@@ -1,7 +1,7 @@
 # Video Codec Hardware Modules
 
 
-[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](#)
+[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](https://github.com/edgerzou-stack/codec/blob/main/LICENSE)
 
 Welcome to the **Video Codec Hardware Modules** directory. This directory serves as the root container for all the core hardware micro-architecture modules comprising the video codec ecosystem.
 

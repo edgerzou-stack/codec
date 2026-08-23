@@ -1,7 +1,10 @@
+import matplotlib
+
+matplotlib.use('Agg')
+
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
-import numpy as np
-import os
+from pathlib import Path
 
 # Set Chinese font for Mac
 plt.rcParams['font.sans-serif'] = ['Arial Unicode MS', 'PingFang SC', 'Heiti TC', 'SimHei', 'sans-serif']
@@ -73,7 +76,7 @@ def draw_vvc_data_hazard():
     plt.axis('off')
     plt.tight_layout()
     
-    output_path = '/Users/zouzhengting/Workplace/codec/modules/rdo/html/rdoq_data_hazard_py.png'
+    output_path = Path(__file__).resolve().parent / 'modules' / 'rdo' / 'html' / 'rdoq_data_hazard_py.png'
     plt.savefig(output_path, bbox_inches='tight', dpi=300)
     plt.close()
     print(f"Successfully generated and saved to {output_path}")

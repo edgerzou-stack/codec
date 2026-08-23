@@ -1,13 +1,13 @@
 # Inter Prediction Dashboards
 
 
-[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](#)
+[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](https://github.com/edgerzou-stack/codec/blob/main/LICENSE)
 
 Welcome to the **Inter Prediction Dashboards** directory. This directory contains interactive HTML documentation and analysis reports detailing the Inter Prediction architecture, including Motion Estimation/Compensation pipelines and RDO optimization strategies.
 
 ## Live Document Links
 
-These HTML files are completely self-contained (HTML + JS + CSS) and require zero dependencies. You can simply double-click them in your file explorer to open them in any modern browser for a fully interactive experience.
+These dashboards are static HTML and require no local build step. Some pages load version-pinned Mermaid or other browser assets from public CDNs, so a network connection is required for full rendering. Without network access, the HTML text and locally stored assets remain available, but interactive diagrams may be degraded.
 
 ## Content Index
 

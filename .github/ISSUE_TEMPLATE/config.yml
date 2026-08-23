@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全漏洞报告
+    url: https://github.com/edgerzou-stack/codec/security/advisories/new
+    about: 请通过私有渠道报告尚未公开的安全漏洞。

@@ -1,19 +1,22 @@
 # RDO Core Dashboards
 
 
-[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](#)
+[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](https://github.com/edgerzou-stack/codec/blob/main/LICENSE)
 
 Welcome to the **RDO Core Dashboards** directory. This directory hosts the comprehensive suite of HTML dashboards for the Transform Core and Rate-Distortion Optimization (RDO) pipelines. It includes visualizations for MPM trees, MVD flows, and pipeline comparison animations.
 
 ## Live Document Links
 
-These HTML files are completely self-contained (HTML + JS + CSS) and require zero dependencies. You can simply double-click them in your file explorer to open them in any modern browser for a fully interactive experience.
+These dashboards are static HTML and require no local build step. Some pages load version-pinned Mermaid, MathJax, Highlight.js, Plotly, or Google Fonts assets from public CDNs, so a network connection is required for full rendering. Without network access, the HTML text and locally stored assets remain available, but diagrams, formulas, syntax highlighting, charts, or web fonts may be degraded.
+
+The Rate Control dashboard has a single canonical source at [`../../rate_control/html/rate_control_dashboard.html`](../../rate_control/html/rate_control_dashboard.html).
 
 ## Content Index
 
 | Item | Type | Description |
 |---|---|---|
 | `HMVP_RDO_Pipeline_Optimization.html` | **File** | Interactive web-based dashboard visualization. |
+| `VVC_CTU_HMVP_List.html` | **File** | Interactive CTU map of HMVP FIFO snapshot / Restore / commit. |
 | `dpb_arch.svg` | **File** | Scalable Vector Graphics architectural diagram. |
 | `generate_diagrams.py` | **File** | Generates diagrams or HTML dashboard assets. |
 | `generate_rc_diagrams.py` | **File** | Generates diagrams or HTML dashboard assets. |
@@ -21,10 +24,8 @@ These HTML files are completely self-contained (HTML + JS + CSS) and require zer
 | `inter_mode_tree.svg` | **File** | Scalable Vector Graphics architectural diagram. |
 | `intra_flow.svg` | **File** | Scalable Vector Graphics architectural diagram. |
 | `intra_inter_scabac_dashboard.html` | **File** | Interactive web-based dashboard visualization. |
-| `mammoth_test.html` | **File** | Interactive web-based dashboard visualization. |
 | `mpm_tree.svg` | **File** | Scalable Vector Graphics architectural diagram. |
 | `mvd_flow.svg` | **File** | Scalable Vector Graphics architectural diagram. |
-| `orig_dashboard_before_opt.html` | **File** | Interactive web-based dashboard visualization. |
 | `pipeline_combined.html` | **File** | Interactive web-based dashboard visualization. |
 | `pipeline_comparison_animation.html` | **File** | Interactive web-based dashboard visualization. |
 | `pipeline_comparison_static.html` | **File** | Interactive web-based dashboard visualization. |
@@ -32,7 +33,6 @@ These HTML files are completely self-contained (HTML + JS + CSS) and require zer
 | `pipeline_interactive.html` | **File** | Interactive web-based dashboard visualization. |
 | `pipeline_interleaved.html` | **File** | Interactive web-based dashboard visualization. |
 | `pipeline_optimized.html` | **File** | Interactive web-based dashboard visualization. |
-| `rate_control_dashboard.html` | **File** | Interactive web-based dashboard visualization. |
 | `rc_arch_flow.svg` | **File** | Scalable Vector Graphics architectural diagram. |
 | `rc_arch_numeric_flow.svg` | **File** | Scalable Vector Graphics architectural diagram. |
 | `rc_bit_allocation.svg` | **File** | Scalable Vector Graphics architectural diagram. |

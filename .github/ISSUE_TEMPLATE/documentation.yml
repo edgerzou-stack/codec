@@ -1,0 +1,34 @@
+name: 文档改进建议
+description: 建议新增、澄清或重构架构文档。
+title: "[Docs] "
+labels:
+  - documentation
+body:
+  - type: input
+    id: scope
+    attributes:
+      label: 涉及模块
+      placeholder: CABAC / RDO / Inter Prediction
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: 当前不足
+      description: 请说明现有文档哪里不清楚、不完整或容易误解。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议改进
+      description: 可附参考资料、示意图草案或期望的章节结构。
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已确认建议引用的资料可以合法公开和重新分发。
+          required: true

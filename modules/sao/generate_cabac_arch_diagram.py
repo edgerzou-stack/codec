@@ -1,4 +1,5 @@
 import graphviz
+from pathlib import Path
 
 dot = graphviz.Digraph(comment='CABAC Encoder/Decoder Architecture', format='svg')
 dot.attr(rankdir='TB', size='10,12', fontname='Inter')
@@ -37,4 +38,6 @@ with dot.subgraph(name='cluster_decoder') as dec:
 
 dot.edge('BITS_D', 'ARITH', label='提供纯数据', style='dashed')
 
-dot.render('cabac_arch_diagram', cleanup=True)
+output_path = Path(__file__).resolve().with_name('cabac_arch_diagram')
+dot.render(str(output_path), cleanup=True)
+print(f"Generated {output_path}.svg")

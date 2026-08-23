@@ -1,6 +1,6 @@
 # C-Model Deblock Architecture Design
 
-[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](#)
+[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](https://github.com/edgerzou-stack/codec/blob/main/LICENSE)
 
 
 
@@ -12,7 +12,7 @@ All documentation is generated and hosted statically via GitHub Pages, ensuring 
 
 You can directly access the interactive online documentation via the following link:
 
-### 1. [C-Model Deblock Architecture Dashboard](https://edgerzou-stack.github.io/cmodel-deblock-doc/cmodel_deblock_dashboard.html)
+### 1. [C-Model Deblock Architecture Dashboard](https://edgerzou-stack.github.io/codec/modules/deblock/cmodel_deblock_dashboard.html)
 - **Target Audience:** Algorithm Engineers, Software Developers, and Hardware Architects.
 - **Content:** An overview of the entire C-Model Deblocking (去块滤波) architecture, primarily focusing on HEVC/VVC standards as implemented in the Video Codec codebase.
 - **Highlights:**

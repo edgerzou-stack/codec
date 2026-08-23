@@ -1,6 +1,6 @@
 # Rate Control Architecture Dashboard
 
-[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](#)
+[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](https://github.com/edgerzou-stack/codec/blob/main/LICENSE)
 
 
 
@@ -12,7 +12,7 @@ All documentation is generated and hosted statically via GitHub Pages, ensuring 
 
 You can directly access the interactive online documentation via the following link:
 
-### 1. [Rate Control & Virtual Buffer Architecture](https://edgerzou-stack.github.io/rate-control-dashboard/html/rate_control_dashboard.html)
+### 1. [Rate Control & Virtual Buffer Architecture](https://edgerzou-stack.github.io/codec/modules/rate_control/html/rate_control_dashboard.html)
 - **Target Audience:** RTL Designers, Firmware Engineers, System Architects.
 - **Content:** Demystifying the rate control (RC) closed-loop system, from HRD Virtual Buffer concepts to C-Model Bit Allocation (`targetPicSize`) and Linear Regression R-Q updates.
 - **Highlights:**

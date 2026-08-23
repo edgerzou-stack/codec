@@ -1,4 +1,5 @@
 import graphviz
+from pathlib import Path
 
 dot = graphviz.Digraph('RC_State_Machine', format='svg')
 dot.attr(rankdir='TB', splines='polyline', fontname='Helvetica', nodesep='0.6', ranksep='0.8', pad='0.3')
@@ -29,5 +30,6 @@ dot.edge('Actual', 'After', label=' 汇报执行结果\n(actualBitCnt) ')
 dot.edge('After', 'Buf', label=' 真实扣账水位更新 ', style='dashed', constraint='false', color='#ef4444', fontcolor='#ef4444')
 dot.edge('After', 'Quant', label=' 修正 R-Q 线性模型斜率\n(linReg.weight) ', style='dashed', constraint='false', color='#ef4444', fontcolor='#ef4444')
 
-dot.render('html/rc_arch_flow', cleanup=True)
-print("SVG generated successfully.")
+output_path = Path(__file__).resolve().parent / 'html' / 'rc_arch_flow'
+dot.render(str(output_path), cleanup=True)
+print(f"SVG generated successfully: {output_path}.svg")

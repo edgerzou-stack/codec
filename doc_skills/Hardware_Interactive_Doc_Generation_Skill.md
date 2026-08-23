@@ -722,7 +722,6 @@ textExp.innerHTML = `
 硬件和底层算法中经常包含各种对数（$-log_2(P)$）、指数和定点化计算公式。
 必须在 HTML 的 `<head>` 中动态或静态注入 MathJax 库：
 ```html
-<script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
-<script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js"></script>
 ```
 随后，在页面中大量使用 `\\[ ... \\]` 来进行 Block 级的硬核公式渲染，使用 `\\( ... \\)` 进行 Inline 级渲染。确保定点精度（如 15-bit $2^{15}=32768$）在公式下方附带严格注释。

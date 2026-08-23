@@ -6,4 +6,5 @@
 !skills/*.md
 !*.png
 !*.svg
+!*.xlsx
 !*.py

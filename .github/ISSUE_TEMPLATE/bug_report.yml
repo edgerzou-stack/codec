@@ -1,0 +1,53 @@
+name: 文档或生成问题
+description: 报告页面错误、破图、生成失败或仓库质量问题。
+title: "[Bug] "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: 感谢报告问题。安全漏洞请使用 Security Advisory，不要在此公开。
+  - type: input
+    id: location
+    attributes:
+      label: 页面或文件
+      description: 请提供仓库路径或公开页面 URL。
+      placeholder: modules/rdo/html/index.html
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: 问题描述
+      description: 说明实际结果、预期结果以及影响。
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开……
+        2. 点击……
+        3. 观察到……
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 环境
+      description: 浏览器、操作系统、Python 或 Graphviz 版本（按需填写）。
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 日志或截图
+      description: 可拖入截图；粘贴日志时请移除个人路径、令牌和其他敏感信息。
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已搜索现有 Issue，未发现重复报告。
+          required: true
+        - label: 此报告不包含未公开的安全漏洞或敏感信息。
+          required: true

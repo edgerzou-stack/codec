@@ -1,6 +1,6 @@
 # VVC RDO Architecture Design
 
-[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](#)
+[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](https://github.com/edgerzou-stack/codec/blob/main/LICENSE)
 
 
 
@@ -29,6 +29,10 @@ You can directly access the interactive online documentation via the following l
 - **Target Audience:** Core RDO Architects, RTL Designers.
 - **Content:** Deep architectural analysis breaking the strict algorithmic feedback loop of HMVP. Explains why "Pipelined Delayed Update" provides zero-bubble throughput and optimal BD-Rate.
 
+### 3b. [VVC CTU HMVP List](html/VVC_CTU_HMVP_List.html)
+- **Target Audience:** Core RDO Architects, RTL Designers, C-model / RTL alignment.
+- **Content:** Interactive 64×64 CTU map of HMVP FIFO visibility: sibling z-scan vs ancestor Restore, last-group `CU8(56,56)→CU16(48,48)→CU32(32,32)→CU64(0,0)` PK order, and winning-tree commit to the next CTU.
+
 ### 🧮 4. [RDOQ Hardware Optimization Pipeline](https://edgerzou-stack.github.io/codec/modules/rdo/html/rdoq_hardware_dashboard.html)
 - **Target Audience:** RTL Designers, RDOQ Algorithm Engineers.
 - **Content:** RDOQ algorithm principles and hardware optimization strategies in a two-chapter interactive dashboard.
@@ -47,7 +51,7 @@ You can directly access the interactive online documentation via the following l
   - Strict C-Model cost step-by-step verification without arbitrary assumptions.
   - Objective exploration of hardware DDR bandwidth constraints vs algorithmic DPB reference lists.
 
-### 🚰 6. [Rate Control & Virtual Buffer Architecture](https://edgerzou-stack.github.io/codec/modules/rdo/html/rate_control_dashboard.html)
+### 🚰 6. [Rate Control & Virtual Buffer Architecture](https://edgerzou-stack.github.io/codec/modules/rate_control/html/rate_control_dashboard.html)
 - **Target Audience:** RTL Designers, Firmware Engineers, System Architects.
 - **Content:** Demystifying the rate control (RC) closed-loop system, from HRD Virtual Buffer concepts to C-Model Bit Allocation (`targetPicSize`) and Linear Regression R-Q updates.
 - **Highlights:**
@@ -59,7 +63,7 @@ You can directly access the interactive online documentation via the following l
 ## Repository Philosophy
 
 This repository is designed to be **clean and purely web-facing**. We embrace the following principles:
-- **Only Track HTML:** We exclusively track `.html` output files in Git to keep the repository extremely clean. All intermediate Excel, Word, or Markdown scripts remain on the local machine.
+- **Track reproducible sources and outputs:** Published HTML, local assets, and the scripts or source data needed to reproduce them are versioned together. Browser pages may still require network access for explicitly documented, version-pinned CDN resources.
 - **Zero Horizontal Scrolling:** All diagrams and tables are designed using a strict 100% relative width or dynamic dimensional sizing rule to ensure 0-drag readability across any display.
 - **Hardware UI/UX:** We bring modern Web UI principles (glassmorphism, dark mode, high-contrast alerts) into Hardware Specification viewing.
 

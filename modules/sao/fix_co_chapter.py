@@ -1,6 +1,8 @@
 import re
+from pathlib import Path
 
-with open('cmodel_emc_dashboard.html', 'r', encoding='utf-8') as f:
+dashboard_path = Path(__file__).resolve().with_name('cmodel_emc_dashboard.html')
+with dashboard_path.open('r', encoding='utf-8') as f:
     html = f.read()
 
 # 1. Fix the unclosed div at the end of the Coeff section (before Chapter 4)
@@ -15,7 +17,7 @@ html = html.replace(
     'grid-template-columns: repeat(2, 1fr); gap: 20px; margin-bottom: 30px;'
 )
 
-with open('cmodel_emc_dashboard.html', 'w', encoding='utf-8') as f:
+with dashboard_path.open('w', encoding='utf-8') as f:
     f.write(html)
 
 print("Layouts fixed successfully.")

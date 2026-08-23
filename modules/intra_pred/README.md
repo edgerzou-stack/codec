@@ -1,6 +1,6 @@
 # Intra Prediction Architecture Design
 
-[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](#)
+[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](https://github.com/edgerzou-stack/codec/blob/main/LICENSE)
 
 
 
@@ -12,7 +12,7 @@ All documentation is generated and hosted statically via GitHub Pages, deliverin
 
 You can directly access the interactive online documentation via the following link:
 
-### 🎨 1. [Intra Prediction Architecture & MD/RDO Decoupling](https://edgerzou-stack.github.io/intra-pred-architecture/)
+### 🎨 1. [Intra Prediction Architecture & MD/RDO Decoupling](https://edgerzou-stack.github.io/codec/modules/intra_pred/index.html)
 - **Target Audience:** Core Intra Architects, Algorithm Engineers, RTL Designers.
 - **Content:** A comprehensive analysis of Luma/Chroma decision loops, Rough Mode Decision (MD) vs. Rate-Distortion Optimization (RDO) pipeline decoupling, and advanced hardware bottleneck resolutions.
 - **Highlights:**
