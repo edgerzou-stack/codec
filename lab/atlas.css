@@ -40,11 +40,22 @@ article .chain{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(117
 .demo,.demo button,.demo p{font-size:14px}.demo p{color:#415e66}
 summary{cursor:pointer;font-size:15px;font-weight:650;color:#075f5c;line-height:1.6;padding:6px 0}
 .stripe{display:grid;gap:3px;overflow:auto}
-article .stripe>div{display:grid;grid-template-columns:minmax(92px,1fr) repeat(var(--ticks),minmax(19px,1fr));gap:3px;align-items:center;margin:0}
+article .stripe>div{display:grid;grid-template-columns:minmax(92px,1fr) repeat(var(--ticks),minmax(0,1fr));gap:3px;align-items:center;margin:0}
 .stripe b{font-size:12px;line-height:1.3}
-[data-job]{background:#dae6e8;font:600 13px/2 monospace;text-align:center;color:#153447;border-radius:4px}
-[data-job=A]{background:#89e2c8}[data-job=B]{background:#f5ca82}[data-job=C]{background:#a7c6fc}[data-job=D]{background:#dfbcf6}[data-job=E]{background:#c2dd90}[data-job=F]{background:#ffab92}
-.held{outline:1px dashed #ad472a;outline-offset:-2px}.here{box-shadow:0 0 0 2px #173546}
+
+.stripe span,.stripe button,.explain strong{min-width:0;padding:5px 2px;font:600 12px/1.45 ui-monospace,monospace;text-align:center;border-radius:5px;overflow-wrap:anywhere}
+[data-state=work]{background:#d5e8fa;color:#17456e}
+[data-state=hold]{background:#ffe4a8;color:#74400b}
+[data-state=bubble]{background:repeating-linear-gradient(135deg,#ffebe5 0 5px,#ffdbd2 5px 10px);color:#8d2a17}
+[data-state=out]{background:#a8edd8;color:#064539}
+[data-state=idle]{background:#e1eae9;color:#527077}
+.stripe .here{box-shadow:inset 0 0 0 2px #173546}
+.stripe button.here{color:white;background:#173546}
+article .marks{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px}
+.marks button{padding:5px 9px}
+article .explain{background:white;border-radius:9px;padding:9px;font-size:14px}
+article .explain>div{display:grid;grid-template-columns:44px 1fr;align-items:start;gap:8px;margin:5px 0;overflow-wrap:anywhere}
+.unit em{overflow-wrap:anywhere}
 .localControls{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 0}.localControls input{min-width:100px;flex:1;accent-color:#097b6a}
 .localControls output{font:600 14px monospace}
 .localControls button:first-child,.chosen{background:#125849;color:white}

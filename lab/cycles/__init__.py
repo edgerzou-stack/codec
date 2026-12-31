@@ -1,0 +1,31 @@
+"""One checked numeric example per diagram in chapter order."""
+def bind(book, pages):
+    for n,cases in pages.items():
+        lesson=book[str(n)]
+        paths=[path for section in lesson['sections'] for path in section['paths']]
+        assert len(paths)==len(cases),(n,len(paths),len(cases))
+        assert len({c['title'] for c in cases})==len(cases)
+        for path,c in zip(paths,cases):
+            nodes=path[::2]
+            ends=[-1]*len(nodes)
+            assert c['note'] and c['title']
+            events=c['events']
+            events.sort(key=lambda row:row[0])
+            covered=0
+            for a,b,i,value,detail,state in events:
+                assert all(type(x)==int for x in (a,b,i)) and 0<=a<b and 0<=i<len(nodes),(n,c['title'],a,b,i)
+                assert ends[i]<=a and str(value) and detail,(n,c['title'],i,ends[i],a)
+                assert a<=covered,(n,c["title"],covered,a)
+                covered=max(b,covered)
+                ends[i]=b
+                assert state in ('work','hold','bubble','out')
+            assert min(ends)>0 and any(row[-1]=='out' for row in events),(n,c['title'],ends)
+            c['nodes']=nodes
+        lesson['cycles']=cases
+
+
+def attach(book):
+    from . import schedule,core,entropy,front
+    for pages in (schedule.build(book),core.build(),entropy.build(),front.build()):
+        bind(book,pages)
+    assert sum(len(item['cycles']) for item in book.values())==181

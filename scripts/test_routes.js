@@ -1,19 +1,41 @@
 const assert=require('node:assert/strict');
-const {elasticTrace}=require('../lab/reader.js');
-for(let n=3;n<=7;n++){
-  for(const gate of [false,true]){
-    const frames=elasticTrace(n,gate);
-    assert.equal(frames.length,n+7+(gate?2:0));
-    for(const [t,f] of frames.entries()){
-      const valid=f.slots.filter(Boolean);
-      assert.equal(f.issued,valid.length+f.sent.length);
-      assert.equal([...f.sent,...valid.reverse()].join(''),'ABCDEF'.slice(0,f.issued));
-      if(t+1<frames.length){
-        for(let i=0;i<n;i++){
-          if(!f.ready[i])assert.equal(f.slots[i],frames[t+1].slots[i]);
-        }
-      }
+const {readFileSync}=require('node:fs');
+const {cycleView}=require('../lab/reader.js');
+const book=JSON.parse(readFileSync(require.resolve('../index.html'),'utf8').split('id="corpus" type="application/json">')[1].split('</script>')[0]);
+let routes=0,events=0,waits=0,bubbles=0;
+const patterns=new Set();
+for(const page of Object.values(book)){
+  const paths=page.sections.flatMap(s=>s.paths);
+  assert.equal(paths.length,page.cycles.length);
+  page.cycles.forEach((model,i)=>{
+    const names=paths[i].filter((_,j)=>j%2===0);
+    assert.deepEqual(model.nodes,names);
+    const view=cycleView(model.events,names.length);
+    assert.ok(view.outputs.length);
+    assert.ok(view.at(view.last+1).every(x=>!x));
+    for(const row of model.events){
+      const [a,b,node]=row;
+      assert.equal(view.at(a)[node],row);
+      assert.equal(view.at(b-1)[node],row);
+      assert.notEqual(view.at(b)[node],row);
     }
-    assert.equal(frames.at(-1).sent.join(''),'ABCDEF');
-  }
+    patterns.add(JSON.stringify(model.events));
+    routes++;
+    events+=model.events.length;
+    waits+=Number(model.events.some(e=>e[5]==='hold'));
+    bubbles+=Number(model.events.some(e=>e[5]==='bubble'));
+  });
 }
+assert.equal(routes,181);
+assert.equal(patterns.size,routes);
+const at=(p,r,t)=>cycleView(book[p].cycles[r-1].events,book[p].cycles[r-1].nodes.length).at(t);
+assert.equal(at(5,2,383)[3][5],'bubble');
+assert.equal(at(5,2,384)[3][5],'out');
+assert.equal(at(13,2,71)[1][3],'108<109');
+assert.equal(at(13,2,71)[2][5],'hold');
+assert.equal(at(13,2,72)[2][3],'发 #5');
+assert.equal(at(14,3,316)[3][3],'317');
+assert.equal(at(17,3,495)[1][3],'384');
+assert.equal(at(18,2,159)[3][5],'bubble');
+assert.equal(at(18,2,160)[3][3],'#8');
+console.log({routes,events,waits,bubbles});

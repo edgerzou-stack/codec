@@ -80,12 +80,22 @@ try{
         report.scenes+=all('.scope').length;
         if(all('article iframe,article img').length)throw Error('imported legacy material');
         for(const block of all('.lessonText'))if(!block.querySelector('.pathFigure'))throw Error('missing route '+id);
-        const d=select('.demo');
-        d.open=true;
-        await new Promise(r=>setTimeout(r,20));
-        if(!d.querySelector('.held'))throw Error('hold '+id);
-        d.querySelector('input').click();
-        if(d.querySelector('.held'))throw Error('unexpected hold '+id);
+        all('.demo').forEach((d,i)=>{
+          d.open=true;
+          const m=chapter.cycles[i],buttons=d.querySelectorAll('.marks button');
+          if(!d.querySelector('summary').textContent.includes(m.title))throw Error('binding '+id);
+          if(buttons.length===3){
+            buttons[1].click();
+            if(!d.querySelector('.explain [data-state=hold],.explain [data-state=bubble]'))throw Error('gap '+id);
+          }
+          buttons[buttons.length-1].click();
+          if(!d.querySelector('.explain [data-state=out]'))throw Error('result '+id);
+          const slider=d.querySelector('input');
+          slider.value=0;slider.dispatchEvent(new Event('input'));
+          d.querySelector('[aria-label=下拍]').click();
+          if(+slider.value!==Math.min(1,+slider.max))throw Error('step '+id);
+          d.open=i===0;
+        });
         for(const ctl of all('.scope .localControls input')){
           ctl.value=ctl.max;ctl.dispatchEvent(new Event('input'));
           if(ctl.closest('.scope').innerText.includes('undefined'))throw Error('scene '+id);
@@ -116,6 +126,7 @@ try{
       }
       return report;
     })()`);
+    assert.equal(tested.routes,181);
     assert.equal(tested.maps,14);
     assert.equal(tested.intervals,477);
     assert.equal(tested.flows,1644);
@@ -134,6 +145,7 @@ try{
       await new Promise(r=>setTimeout(r,180));
       await inspect('jump(page===13?96:4)');
       if(id===20||id===22)await inspect("$('special').scrollIntoView()");
+      if(id===13)await inspect("const demo13=all('.demo')[1];demo13.open=true;demo13.querySelectorAll('.marks button')[1].click();demo13.closest('figure').scrollIntoView()");
       if(id===1)await inspect("select('.lessonText').scrollIntoView();select('.demo').open=true");
       await new Promise(r=>setTimeout(r,100));
       const snap=await send('Page.captureScreenshot',{format:'png'});

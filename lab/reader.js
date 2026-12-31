@@ -1,26 +1,19 @@
 'use strict';
-// Ready propagates towards the input. Each transfer samples the pre-edge state.
-function elasticTrace(length,blocked){
-  const ids=['A','B','C','D','E','F'];
-  let slots=Array(length).fill(null),issued=0;
-  const sent=[],frames=[];
-  for(let t=0;t<length+12;t++){
-    const ready=slots.map(()=>true);
-    let accept=!blocked || t<length+1 || t>=length+3;
-    for(let i=length-1;i>=0;i--){
-      accept=ready[i]=!slots[i] || accept;
-    }
-    const final=slots[length-1];
-    frames.push({slots,ready,sent:sent.slice(),issued});
-    if(sent.length===ids.length) break;
-    if(final && ready[length-1]) sent.push(final);
-    const incoming=ready[0] && issued<ids.length ? ids[issued++] : null;
-    slots=slots.map((s,i)=>ready[i]?(i?slots[i-1]:incoming):s);
+function cycleView(events,count){
+  const lanes=Array.from({length:count},()=>[]);
+  const edges=new Set(), waits=new Set(), outputs=new Set();
+  for(const e of events){
+    lanes[e[2]].push(e);
+    edges.add(e[0]);edges.add(e[1]);
+    if(['hold','bubble'].includes(e[5]) && !(lanes[e[2]].at(-2)?.[1]===e[0] && lanes[e[2]].at(-2)[5]===e[5]))waits.add(e[0]);
+    if(e[5]==='out')outputs.add(e[0]);
   }
-  if(sent.join('')!==ids.join('')) throw Error('transaction lost');
-  return frames;
+  const sorted=set=>[...set].sort((a,b)=>a-b);
+  const boundaries=sorted(edges),last=boundaries.pop()-1;
+  return {last,boundaries,waits:sorted(waits),outputs:sorted(outputs),
+    at:t=>lanes.map(row=>row.find(e=>e[0]<=t && t<e[1]))};
 }
-if(typeof module!=='undefined')module.exports={elasticTrace};
+if(typeof module!=='undefined')module.exports={cycleView};
 let localStop=()=>{};
 function clockPanel(panel,last,paint,ms=460,stride=1){
   let index=0,interval=null;
@@ -46,55 +39,63 @@ function clockPanel(panel,last,paint,ms=460,stride=1){
     if(interval)return halt();
     stop();localStop();localStop=halt;
     if(index===last)render(0);
-    interval=setInterval(()=>render(index+stride),ms);
+    interval=setInterval(()=>render(typeof stride==='function'?stride(index):index+stride),ms);
     start.textContent='Ⅱ 暂停';
   };
   return {go,halt,get time(){return index}};
 }
-function pathFigure(route,number){
+function pathFigure(route,number,model,expanded){
   const figure=document.createElement('figure');
   figure.className='pathFigure';
-  const names=route.filter((x,i)=>i%2===0), edges=route.filter((x,i)=>i%2);
+  const names=model.nodes,edges=route.filter((x,i)=>i%2);
+  const view=cycleView(model.events,names.length);
+  const states={work:'运算',hold:'等待',bubble:'气泡',out:'输出'};
   figure.innerHTML='<figcaption><b>图 '+number+'　'+esc(names[0])+' → '+esc(names.at(-1))+'</b><span>局部数据流</span></figcaption>'+
     '<div class="chain">'+names.map((name,i)=>'<div class="unit"><small>'+two(i+1)+'</small><b>'+esc(name)+'</b><span>'+(edges[i]?esc(edges[i])+' →':'本段输出')+'</span><em></em></div>').join('')+'</div>'+
-    '<details class="demo"><summary>逐拍推演　·　查看连续输入与反压</summary><p>仅演示这条路径的握手。将每个框抽象为一个可保持的单拍寄存器，依次发送六笔独立请求 A–F。反馈依赖、内部计算延迟和分支条件不在此模型内。色块表示拍初的槽位，虚线边框表示本拍不能前进。</p>'+
-    '<label><input type="checkbox" checked> 第二笔抵达出口时暂停接收两拍</label><div class="stripe"></div><div class="feedback"></div></details>';
-  const demo=figure.querySelector('details'),box=demo.querySelector('input');
-  const cells=[...figure.querySelectorAll('em')];
-  let player;
-  function init(){
-    if(player)player.halt();
-    demo.querySelector('.localControls')?.remove();
-    const frames=elasticTrace(names.length,box.checked);
-    const stripe=demo.querySelector('.stripe');
-    stripe.style.setProperty('--ticks',frames.length);
-    stripe.innerHTML=names.map((s,i)=>'<div><b>'+esc(s)+'</b>'+frames.map((f,t)=>
-      '<span title="T='+t+'" data-job="'+(f.slots[i]||'')+'" class="'+(f.ready[i]?'':'held')+'">'+(f.slots[i]||'·')+'</span>').join('')+'</div>').join('');
-    player=clockPanel(demo,frames.length-1,t=>{
-      const f=frames[t];
-      cells.forEach((el,i)=>{
-        el.textContent=f.slots[i]||'空';
-        el.dataset.job=f.slots[i]||'';
-        el.classList.toggle('held',!f.ready[i]);
-      });
-      stripe.querySelectorAll('span').forEach((el,i)=>el.classList.toggle('here',i%frames.length===t));
-      const stalled=f.ready.filter(v=>!v).length;
-      demo.querySelector('.feedback').textContent='已收 '+f.issued+'　·　在途 '+f.slots.filter(Boolean).length+'　·　已交付 '+(f.sent.join(' ')||'无')+
-        (stalled?'　·　保持 '+stalled+' 级':'');
+    '<details class="demo"><summary>逐拍推演　·　'+esc(model.title)+'</summary><p>'+
+    (chapter.time?'图示时序与推导':'教学算例 · 局部时钟')+'　'+esc(model.note)+'</p>'+
+    '<div class="cycleControls"></div><div class="marks"></div><div class="stripe"></div><div class="explain" aria-live="polite"></div></details>';
+  const demo=figure.querySelector('details'),cells=[...figure.querySelectorAll('em')];
+  const stripe=demo.querySelector('.stripe'),marks=demo.querySelector('.marks');
+  const next=(times,t)=>times.find(x=>x>t)??times[0];
+  const player=clockPanel(demo.querySelector('.cycleControls'),view.last,t=>{
+    const count=Math.min(view.last+1,innerWidth<670?3:5);
+    const left=Math.max(0,Math.min(view.last-count+1,t-Math.floor(count/2)));
+    const ticks=Array.from({length:count},(_,j)=>left+j);
+    const frames=ticks.map(view.at),now=frames[t-left];
+    stripe.style.setProperty('--ticks',count);
+    stripe.innerHTML='<div><b>时钟</b>'+ticks.map(x=>'<button data-time="'+x+'" class="'+(x===t?'here':'')+'">T'+x+'</button>').join('')+'</div>'+
+      names.map((name,i)=>'<div><b>'+esc(name)+'</b>'+frames.map((f,j)=>
+        '<span data-state="'+(f[i]?.[5]||'idle')+'" class="'+(ticks[j]===t?'here':'')+'">'+esc(f[i]?.[3]??'·')+'</span>').join('')+'</div>').join('');
+    cells.forEach((el,i)=>{
+      el.textContent=now[i]?.[3]??'—';
+      el.dataset.state=now[i]?.[5]||'idle';
     });
-    player.go(names.length+1);
+    const lines=now.map((e,i)=>e?'<div><strong data-state="'+e[5]+'">'+states[e[5]]+'</strong><span><b>'+esc(names[i])+' · '+esc(e[3])+'</b>　'+esc(e[4])+
+      (e[1]-e[0]>1?'　［第 '+(t-e[0]+1)+' / '+(e[1]-e[0])+' 拍］':'')+'</span></div>':'').join('');
+    const upcoming=model.events.find(e=>e[0]>t);
+    demo.querySelector('.explain').innerHTML=lines||(upcoming?
+      '当前无节点更新。再过 '+(upcoming[0]-t)+' 拍，'+esc(names[upcoming[2]])+' 将在 T'+upcoming[0]+' 处理 '+esc(upcoming[3])+'。':'本次推演结束。');
+  },650,t=>Math.min(t+Math.ceil((view.last+1)/90),view.boundaries.find(x=>x>t)??view.last));
+  stripe.onclick=ev=>{if(ev.target.dataset.time)player.go(+ev.target.dataset.time)};
+  for(const [label,times] of [['下一变化',view.boundaries],['等待 / 气泡',view.waits],['查看输出',view.outputs]]){
+    if(!times.length){marks.append('未标注停顿');continue}
+    const btn=document.createElement('button');
+    btn.textContent=label;
+    btn.onclick=()=>player.go(next(times,player.time));
+    marks.append(btn);
   }
-  demo.ontoggle=()=>{
-    if(demo.open && !player)init();
-    if(!demo.open)player?.halt();
-  };
-  box.onchange=init;
+  if(view.last>=90)marks.append('长区间加速播放，±1 精确单步');
+  demo.ontoggle=()=>{if(!demo.open)player.halt()};
+  demo.open=expanded;
+  player.go(view.boundaries[0]);
   return figure;
 }
 function chapterBody(){
   const article=select('article');
   article.replaceChildren();
   $('toc').replaceChildren();
+  let routeIndex=0;
   chapter.sections.forEach(({name,ref,html,paths},index)=>{
     const section=document.createElement('section');
     section.className='lessonText';
@@ -104,7 +105,7 @@ function chapterBody(){
     content.innerHTML=html;
     const lead=content.querySelector(':scope > p:first-child');
     if(lead)section.append(lead);
-    paths.forEach((path,i)=>section.append(pathFigure(path,(index+1)+'–'+(i+1))));
+    paths.forEach((path,i)=>section.append(pathFigure(path,(index+1)+'–'+(i+1),chapter.cycles[routeIndex++],i===0 && (index===0 || location.hash.endsWith('-s'+(index+1))))));
     section.append(content);
     article.append(section);
     const a=document.createElement('a');

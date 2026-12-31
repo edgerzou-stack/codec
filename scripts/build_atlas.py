@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LAB = ROOT / 'lab'
 sys.path.insert(0, str(LAB))
 from timing import timeline, chapters
+from cycles import attach
 
 def build():
     data = {}
@@ -37,6 +38,7 @@ def build():
                 assert 0<=a<len(item['nodes']) and 0<=b<len(item['nodes'])
             for a,token,desc in item['trace']:
                 assert 0<=a<len(item['nodes']) and token and desc
+    attach(data)
     print('Atlas',len(data),totals)
     payload=json.dumps(data,ensure_ascii=False,sort_keys=True).replace('<','\\u003c')
     return (LAB/'atlas.tpl').read_text().replace('<!--css-->',(LAB/'atlas.css').read_text()).replace('<!--js-->',(LAB/'reader.js').read_text()+'\n'+(LAB/'observations.js').read_text()+'\n'+(LAB/'atlas.js').read_text()).replace('<!--data-->',payload)
