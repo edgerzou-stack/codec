@@ -164,8 +164,9 @@ function openPage(){
     location.replace('experiments.html#'+hash);return;
   }
   localStop();
-  const cycle=hash.match(/-t(\d+)$/);
-  const [number,sub]=hash.slice(1).replace(/-(view|t\d+)$/,'').split('-s');
+  const example=hash.match(/^(p[0-9]+-e[0-9]+)(?:-t[0-9]+)?$/);
+  const cycle=!example && hash.match(/-t(\d+)$/);
+  const [number,sub]=hash.slice(1).replace(/-(view|t\d+|e\d+(-t\d+)?)$/,'').split('-s');
   page=Number(number);
   if(!book[page])page=19;
   stop();chapter=book[page];directory();
@@ -186,7 +187,8 @@ function openPage(){
   $('source').href=chapter.file;
   const next=order[(order.indexOf(page)+1)%order.length];
   $('nextPage').href='#p'+next;$('nextPage').textContent=book[next].title+' →';
-  if(cycle)$('hardware').scrollIntoView();
+  if(example && $(example[1]))$(example[1]).scrollIntoView();
+  else if(cycle)$('hardware').scrollIntoView();
   else if(hash.endsWith('-view'))$('special').scrollIntoView();
   else if(sub && $('lesson-'+sub))$('lesson-'+sub).scrollIntoView();
   else scrollTo(0,0);

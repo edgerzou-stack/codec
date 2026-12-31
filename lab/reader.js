@@ -49,16 +49,18 @@ function clockPanel(panel,last,paint,ms=460,stride=1,origin=0){
 function pathFigure(route,number,model,key){
   const figure=document.createElement('figure');
   figure.className='pathFigure';
+  const caseID='p'+key.replace('/','-e');
+  figure.id=caseID;
   const names=model.nodes,edges=route.filter((x,i)=>i%2);
   const view=cycleView(model.events,names.length);
   const states={work:'运算',hold:'等待',bubble:'气泡',out:'输出'};
-  figure.innerHTML='<figcaption><b>例 '+number+'　'+esc(model.title)+'</b></figcaption>'+
+  figure.innerHTML='<figcaption><b>例 '+number+'　'+esc(model.title)+'</b><a class="exampleLink" href="#'+caseID+'">定位此例</a></figcaption>'+
     '<h3>'+esc(model.question)+'</h3><p class="derivation">'+esc(model.solution)+'</p>'+
     '<details class="demo" open><summary>逐拍推演　·　'+esc(model.title)+'</summary><p>'+
     (chapter.time?'图示时序与推导':'教学算例 · 局部时钟')+'　'+esc(model.note)+'</p>'+
-    '<div class="cycleControls"></div><div class="marks"></div><div class="workArea"></div>'+
+    '<div class="cycleControls"></div><div class="marks"></div><div class="workArea" data-case="'+key+'"></div>'+
     (key==='19/1'?'<small>横向为 x，纵向为 y，格内标注访问时钟。</small>':'')+
-    '<div class="explain" aria-live="polite"></div><details class="samples"><summary>查看相邻时钟与接口</summary><div class="stripe"></div></details></details>';
+    '<span class="stageLabel">本拍硬件动作</span><div class="explain" aria-live="polite"></div><details class="samples"><summary>查看相邻时钟与接口</summary><div class="stripe"></div></details></details>';
   const demo=figure.querySelector('details');
   const draw=workedView(figure.querySelector('.workArea'),key,model,view,t=>player.go(t));
   const stripe=demo.querySelector('.stripe'),marks=demo.querySelector('.marks');
@@ -73,6 +75,7 @@ function pathFigure(route,number,model,key){
       names.map((name,i)=>'<div><b>'+esc(name)+(edges[i]?'<br>→ '+esc(edges[i]):'')+'</b>'+frames.map((f,j)=>
         '<span data-state="'+(f[i]?.[5]||'idle')+'" class="'+(ticks[j]===t?'here':'')+'">'+esc(f[i]?.[3]??'·')+'</span>').join('')+'</div>').join('');
     draw(t);
+    figure.querySelector('.exampleLink').href='#'+caseID+'-t'+t;
     const lines=now.map((e,i)=>e?'<div><strong data-state="'+e[5]+'">'+states[e[5]]+'</strong><span><b>'+esc(names[i])+' · '+esc(e[3])+'</b>　'+esc(e[4])+
       (e[1]-e[0]>1?'　［第 '+(t-e[0]+1)+' / '+(e[1]-e[0])+' 拍］':'')+'</span></div>':'').join('');
     const upcoming=model.events.find(e=>e[0]>t);
@@ -90,7 +93,8 @@ function pathFigure(route,number,model,key){
   if(view.last>=90)marks.append('长区间加速播放，±1 精确单步');
   demo.ontoggle=()=>{if(!demo.open)player.halt()};
 
-  player.go(view.boundaries[0]);
+  const deep=location.hash.match(/^#(p[0-9]+-e[0-9]+)-t([0-9]+)$/);
+  player.go(deep && deep[1]===caseID?Number(deep[2]):view.boundaries[0]);
   return figure;
 }
 function chapterBody(){

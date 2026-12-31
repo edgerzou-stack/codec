@@ -129,6 +129,8 @@ try{
         for(const block of all('.lessonText'))if(!block.querySelector('.pathFigure'))throw Error('missing route '+id);
         all('.demo').forEach((d,i)=>{
           d.open=true;
+          const drawing=d.querySelector('[data-case]');
+          if(!drawing||drawing.dataset.case!==id+'/'+i||!drawing.children.length)throw Error('illustration '+id+'/'+i);
           const m=chapter.cycles[i],buttons=d.querySelectorAll('.marks button');
           const figure=d.closest('figure');
           if(!d.open||figure.querySelector('h3').textContent!==m.question||figure.querySelector('.derivation').textContent!==m.solution)throw Error('worked example '+id);
@@ -182,6 +184,11 @@ try{
     assert.equal(tested.scenes,16);
     console.log('Atlas',width,tested);
   }
+  await inspect("location.hash='p13-e1-t71'");
+  await new Promise(r=>setTimeout(r,180));
+  assert.equal(await inspect("page===13 && $('p13-e1').querySelector('input').value==='71' && $('p13-e1').querySelector('.algorithm').textContent.includes('108')"),true);
+  await inspect("$('p13-e1').querySelector('[data-at=\"72\"]').click()");
+  assert.equal(await inspect("$('p13-e1').querySelector('.algorithm').textContent.includes('已放行')"),true);
   await inspect("location.hash='p20-view'");
   await new Promise(r=>setTimeout(r,150));
   assert.equal(await inspect("page===20 && Math.abs($('special').getBoundingClientRect().top)<30"),true);
@@ -198,7 +205,9 @@ try{
       if(id===13)await inspect("const demo13=all('.demo')[1];demo13.open=true;demo13.querySelectorAll('.marks button')[1].click();demo13.closest('figure').scrollIntoView()");
       if(id===6)await inspect("all('.pathFigure')[3].scrollIntoView();all('.demo')[3].querySelector('.marks button:last-child').click()");
       if(id===1)await inspect("select('.lessonText').scrollIntoView();select('.demo').open=true");
-      await new Promise(r=>setTimeout(r,100));
+      const selectedCase={19:'19-e4-t4',13:'13-e1-t71',20:'20-e17-t2',22:'22-e3-t3',4:'4-e4-t3',15:'15-e0-t10',1:'1-e10-t3'}[id];
+      if(selectedCase)await inspect('location.hash="p'+selectedCase+'"');
+      await new Promise(r=>setTimeout(r,200));
       const snap=await send('Page.captureScreenshot',{format:'png'});
       writeFileSync(new URL('../build/atlas-'+id+'.png',import.meta.url),Buffer.from(snap.data,'base64'));
     }

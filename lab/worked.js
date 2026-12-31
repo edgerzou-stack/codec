@@ -117,14 +117,11 @@ function workedView(container,key,model,view,playerAt){
       row.classList.toggle('best',seen&&cost===(sao?-90:112));
     });
   }
-  // Preserve the timing and concurrency of the particular trace, including
-  // multiple issues in a cycle and back-pressure on an individual resource.
-  container.className='occupancy';
-  const length=view.last+1;
-  container.innerHTML=model.nodes.map((name,i)=>'<div><b>'+esc(name)+'</b><div class="duration">'+
-    events.filter(e=>e[2]===i).map(([a,b,_,val,why,s])=>
-      '<span data-t="'+a+'" data-state="'+s+'" title="'+esc('T'+a+'…'+(b-1)+' '+why)+'" style="left:'+100*a/length+'%;width:'+100*(b-a)/length+'%">'+
-      (length<=8||(b-a)*12>=length?esc(val):'')+'</span>').join('')+'<i></i></div></div>').join('');
-  container.onclick=e=>{if(e.target.dataset.t)playerAt(+e.target.dataset.t)};
-  return t=>container.style.setProperty('--cursor',(t+.5)/length*100+'%');
+  const chapterNumber=Number(key.split('/')[0]);
+  const factory=[1,11,19,21].includes(chapterNumber)?entropyViews:
+    [2,3,4,6,7,22].includes(chapterNumber)?frontViews:
+    [8,9,10,20].includes(chapterNumber)?coreViews:scheduleViews;
+  const draw=factory(container,key,model,view,playerAt);
+  if(typeof draw!=='function')throw Error('缺少专用图 '+key);
+  return draw;
 }
