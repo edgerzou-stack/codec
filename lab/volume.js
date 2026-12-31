@@ -7,7 +7,7 @@ for(const id of order){
   const host=document.createElement('div');
   host.className='lessonHost';
   host.id='p'+id;
-  host.setAttribute('aria-label',book[id].title);
+  host.setAttribute('aria-label',course[id][0]);
   volume.append(host);
   const root=host.attachShadow({mode:'open'});
   root.adoptedStyleSheets=[sheet];
@@ -59,6 +59,8 @@ function locate(){
   const ex=suffix.match(/^e(\d+)(?:-t(\d+))?(?:-(a|b|horizontal|ref))?$/);
   if(ex){
     const fid='p'+id+'-e'+ex[1];
+    const more=c.$(fid)?.closest('.practice');
+    if(more)more.open=true;
     if(ex[2]!=null)c.$(fid)?.seekScene(ex[3],+ex[2]);
     target=c.$(fid);
   }

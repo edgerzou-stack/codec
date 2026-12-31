@@ -19,7 +19,7 @@ function directory(){
   const q=$('find').value.trim().toLowerCase();
   select('nav').innerHTML=Object.entries(groups).map(([name,ids])=>{
     const list=ids.filter(i=>textIndex[i].includes(q));
-    return list.length?'<h3>'+name+'</h3>'+list.map(i=>'<a class="'+(i===page?'on':'')+'" href="#p'+i+'">'+two(order.indexOf(i)+1)+'　'+esc(book[i].title)+'</a>').join(''):'';
+    return list.length?'<h3>'+name+'</h3>'+list.map(i=>'<a class="'+(i===page?'on':'')+'" href="#p'+i+'">'+two(order.indexOf(i)+1)+'　'+esc(course[i][0])+'</a>').join(''):'';
   }).join('')||'无匹配章节';
   select('nav').insertAdjacentHTML('beforeend','<h3>配套实验</h3><a href="#basics">14 个交互实验</a><a href="#library">旧版文档库</a>');
 }

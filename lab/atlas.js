@@ -140,9 +140,11 @@ function updateTime(){
   $('caption').innerHTML='<b>'+active.length+' 条活动轨道</b>'+esc(active.join('　')||(tick===limit?'全部区间结束':'该拍无活动条带'));
 }
   $('eyebrow').textContent='CODEC LAB　/　'+two(order.indexOf(page)+1)+'　/　'+chapter.file.split('/')[1].toUpperCase();
-  select('h1').textContent=chapter.title;
+  select('h1').textContent=course[page][0];
   $('diagram').scrollLeft=0;
-  for(const key of ['intro','example','check']) $(key).textContent=chapter[key];
+  $('intro').textContent=course[page][1];
+  $('engineering').textContent=chapter.intro;
+  for(const key of ['example','check']) $(key).textContent=chapter[key];
   $('kind').textContent=chapter.time?'原始流水时序 · 周期':'硬件数据流 · 教学轨迹';
   if(chapter.time)timeline();else map();
   $('seek').max=limit;
@@ -154,7 +156,7 @@ function updateTime(){
 
   $('source').href=chapter.file;
   const next=order[(order.indexOf(page)+1)%order.length];
-  $('nextPage').href='#p'+next;$('nextPage').textContent=book[next].title+' →';
+  $('nextPage').href='#p'+next;$('nextPage').textContent=course[next][0]+' →';
 
 if(page===order.at(-1)){
   $('nextPage').href='#basics';

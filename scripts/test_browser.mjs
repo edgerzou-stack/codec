@@ -25,7 +25,7 @@ chrome.stdio[4].on('data',s=>{
 function call(method,params={},sessionId){
   const id=++seq;
   return new Promise((resolve,reject)=>{
-    const timer=setTimeout(()=>reject(Error(method+' timeout')),15000);
+    const timer=setTimeout(()=>reject(Error(method+' timeout')),30000);
     pending.set(id,m=>{
       clearTimeout(timer);
       pending.delete(id);
@@ -70,6 +70,49 @@ try{
   await new Promise(r=>setTimeout(r,160));
   assert.ok(await inspect("chapters.get(6).$('p6-e0').dataset.scene==='b'&&chapters.get(6).$('p6-e0').dataset.tick==='1'"));
   assert.deepEqual(errors,[]);
+  for(const width of [375,1440]){
+    await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:width<500});
+    const summary=await inspect(`(()=>{
+      const issues=new Set();
+      let count=0;
+      for(const id of order){
+        const c=chapters.get(id);
+        if(!(c.$('reader').compareDocumentPosition(c.$('hardware'))&4))throw Error('order '+id);
+        c.all('.lessonText').forEach((section,i)=>{
+          const panel=section.querySelector('.tutorial'),draw=panel.querySelector('.drawing');
+          const buttons=panel.querySelectorAll('li button');
+          if(!panel.querySelector('.mapping')||!panel.querySelector('.outcome')||buttons.length<3)throw Error('lesson '+id);
+          for(const button of buttons){
+            button.click();
+            const svg=draw.querySelector('svg');
+            if(!svg||button.getAttribute('aria-current')!=='step'||!svg.clientWidth)throw Error('draw '+id+'/'+i);
+            const v=svg.viewBox.baseVal;
+            for(const el of svg.querySelectorAll('text')){
+              const b=el.getBBox();
+              if(b.x<-2||b.y<-3||b.x+b.width>v.width+2||b.y+b.height>v.height+3)
+                issues.add(id+'/'+i+' '+el.textContent);
+            }
+            count++;
+          }
+          buttons[0].click();
+        });
+      }
+      return {count,issues:[...issues]};
+    })()`);
+    console.log('Teaching',width,JSON.stringify(summary));
+    assert.equal(summary.count,434);
+    assert.deepEqual(summary.issues,[]);
+    await inspect("location.hash='p6-s1';chapters.get(6).$('lesson-1').scrollIntoView()");
+    await new Promise(r=>setTimeout(r,150));
+    await inspect("chapters.get(6).select('.walkControls button').click()");
+    await new Promise(r=>setTimeout(r,3400));
+    assert.ok(await inspect("chapters.get(6).select('.walkControls output').textContent==='2 / 3'"));
+    await inspect("chapters.get(6).select('.walkControls button').click()");
+    if(process.env.TEACH_CAPTURE){
+      const shot=await send('Page.captureScreenshot',{format:'png'});
+      writeFileSync(new URL('../build/lesson-'+width+'.png',import.meta.url),Buffer.from(shot.data,'base64'));
+    }
+  }
   for(const width of [390,850,1320]){
     await send('Emulation.setDeviceMetricsOverride',{width,height:960,deviceScaleFactor:1,mobile:width<500});
     for(const first of [1,12]){
@@ -84,7 +127,7 @@ try{
           const slider=select('.hwControls input');
           for(const [i,[data,active,why]] of model.frames.entries()){
             slider.value=i;slider.dispatchEvent(new Event('input'));
-            if(!select('.reason').textContent.includes(why))throw Error('caption '+id);
+            if(!select('#hardware .reason').textContent.includes(why))throw Error('caption '+id);
             const drawn=all('.net.live').map(g=>+g.dataset.i);
             if(drawn.length!==active.length||active.some(j=>!drawn.includes(j)))throw Error('signals '+id);
             for(const [j,v] of Object.entries(data)){
@@ -112,10 +155,10 @@ try{
   }
   await inspect("location.hash='p15-t16'");
   await new Promise(r=>setTimeout(r,200));
-  assert.ok(await inspect("page===15 && chapters.get(page).select('.reason b').textContent==='T16' && Math.abs(chapters.get(page).$('hardware').getBoundingClientRect().top)<30"));
+  assert.ok(await inspect("page===15 && chapters.get(page).select('#hardware .reason b').textContent==='T16' && Math.abs(chapters.get(page).$('hardware').getBoundingClientRect().top)<30"));
   await inspect("chapters.get(page).select('.hwControls button').click()");
   await new Promise(r=>setTimeout(r,1700));
-  assert.ok(await inspect("chapters.get(page).select('.reason b').textContent==='T17' && !!chapters.get(page).select('.hwControls.running')"));
+  assert.ok(await inspect("chapters.get(page).select('#hardware .reason b').textContent==='T17' && !!chapters.get(page).select('.hwControls.running')"));
   await inspect("chapters.get(page).select('.hwControls button').click()");
   assert.ok(await inspect("!chapters.get(page).select('.hwControls.running')"));
   for(const width of [375,1440]){
@@ -150,7 +193,11 @@ try{
         report.routes+=all('.pathFigure').length;
         report.scenes+=all('.scope').length;
         if(all('article iframe,article img').length)throw Error('imported legacy material');
-        for(const block of all('.lessonText'))if(!block.querySelector('.pathFigure'))throw Error('missing route '+id);
+        for(const block of all('.lessonText')){
+          const practice=block.querySelector('.practice');
+          practice.open=true;
+          if(!practice.querySelector('.pathFigure'))throw Error('missing route '+id);
+        }
         all('.pathFigure').forEach((f,i)=>{
           if(!chapter.cycles[i].runs)f.querySelectorAll('.calcPick button')[2].click();
         });

@@ -48,7 +48,7 @@ def build():
         return '\n'.join((LAB/(name+'.js')).read_text() for name in names)
 
     # One copy of the algorithms, distinct chapter controls and SVG namespaces.
-    scripts=[sources('book','calccore','calcfront','calcentropy','calcschedule',
+    scripts=[sources('teachPixels','teachSyntax','teachMatrix','teachOrder','teachRate','teaching','book','calccore','calcfront','calcentropy','calcschedule',
                      'replaycore','replayfront','replayentropy','replayschedule','calculator',
                      'scheduleviews','coreviews','frontviews','entropyviews','worked'),
              'function mountChapter(root,page){',
