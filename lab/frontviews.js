@@ -48,7 +48,7 @@ function frontViews(container,key,model,view,playerAt){
       range(6,i=>line(127+70*i,47,127+70*i,74));
       row(22,79,70,dest.map((v,i)=>i===0||i===7||t>=2?v:'?'),i=>i===0||i===7?idle:t>=3+(i>3)?write:wait);
       line(301,3,301,124);
-      caption(t===1?'共用旧快照，P 侧加权和 784、398、808':t>=3?(t===3?'P 侧三点先写，Q 侧仍取旧样本':'Q 侧三点写回，两端保留'):'边界两侧各四点，最外两点旁路');
+      caption(t===1?'共用旧快照，P 侧由近到远 808、398、784':t===2?'Q 侧 832、422、856 右移 3、2、3 位':t>=3?(t===3?'P 侧三点先写，Q 侧仍取旧样本':'Q 侧三点写回，两端保留'):'边界两侧各四点，最外两点旁路');
     },
     '2/5'(){
       rect(55,12,184,134,idle);
@@ -71,7 +71,7 @@ function frontViews(container,key,model,view,playerAt){
     },
     '3/2'(){
       const n=clamp(t-5,17);
-      range(17,i=>range(33,j=>dot(33+j*10,11+i*9,i<n?accent:i===n?ink:'#c5d8df',3)));
+      range(17,i=>range(33,j=>dot(33+j*10,11+i*9,i<n?accent:i===n&&t>=5?ink:'#c5d8df',3)));
       dot(193,83,'#d38b00',4);if(t>=23)dot(203,74,'#d33e25',5);
       label(472,42,'33 × 17 个中心');
       label(472,80,n+' 排 × 33 = '+33*n);
@@ -101,8 +101,8 @@ function frontViews(container,key,model,view,playerAt){
       range(7,i=>{line(94+i*66,90,94+i*66,103);label(94+i*66,121,i)});
       line(94,95,490,95);dot(292,95,'#ac5533');dot(490,95);
       line(292,38,490,38,'#ac5533');label(391,27,'旧预测 3 · 差 3');
-      if(t>=3){dot(424,95);line(424,71,490,71,accent,3);label(457,62,'差 1')}
-      caption(t<3?'代价 112 胜过 120，等待槽 8 提交':'纵向都是 1，差分只剩横向 6−5');
+      if(t>=3)dot(424,95);if(t>=4){line(424,71,490,71,accent,3);label(457,62,'差 1')}
+      caption(t<3?'代价 112 胜过 120，等待槽 8 提交':t===3?'槽 8 提交新预测 (5,1)':'纵向都是 1，差分只剩横向 6−5');
     },
     '3/7'(){
       const scores=[20,24,23,25,20,22,28,26,30];
@@ -120,7 +120,7 @@ function frontViews(container,key,model,view,playerAt){
         rect(x,14,w,h);rect(x,14,w,h*p/size,write);label(x+w/2,46,['Y','Cb','Cr'][i]+' '+p+'/'+size);
       });
       label(407,122,'头通路 106 bit');
-      caption(t===193?'完成标志跨级寄存，整块等待':t>=194?'整块读许可有效，进入重建':'32 B × '+n+' = '+n*32+' B');
+      caption(t===198?'100 + 2×6 = 112，胜过 120':t===193?'完成标志跨级寄存，整块等待':t>=194?'整块读许可有效，进入重建':'32 B × '+n+' = '+n*32+' B');
     },
     '3/9'(){
       ['2,0','4,0','2,2','4,2'].forEach((v,i)=>cell(35+i%2*110,21+Math.floor(i/2)*64,107,'ABCD'[i]+'  '+v,t===3||t===1+(i>>1)?write:read,60));
@@ -128,10 +128,10 @@ function frontViews(container,key,model,view,playerAt){
       caption('同一 CU64 的四区向量 · 上半、下半、全块分别求均值');
     },
     '4/0'(){
-      cell(174,8,84,108,t>=1?write:idle);cell(36,92,85,98,t===0?write:read);
+      cell(174,8,84,t>=2?108:'上邻',t>=2?write:idle);cell(36,92,85,t>=1?98:'左邻',t>=1?write:idle);
       cell(174,92,84,110,wait);line(121,108,174,108);line(216,40,216,92);
-      label(421,64,'水平　110 − 98 = '+(t>=3?12:'?'));
-      label(421,111,'垂直　110 − 108 = '+(t>=4?2:'?'));
+      label(421,64,t<2?'水平投影待锁存':'水平　110 − 98 = '+(t>=3?12:'?'));
+      label(421,111,t<3?'垂直投影待锁存':'垂直　110 − 108 = '+(t>=4?2:'?'));
       caption(t<2?'正交参考边分别读入':'预测锁存 '+(t===2?98:108)+'，沿同列或同行投影');
     },
     '4/2'(){
@@ -168,7 +168,7 @@ function frontViews(container,key,model,view,playerAt){
     '4/5'(){
       row(52,15,125,[6,4,2,2].map(e=>t>=2?e+'² = '+e*e:e),()=>read);
       line(110,50,234,93);line(235,50,234,93);line(360,50,234,93);line(485,50,234,93);
-      cell(155,95,153,t>=2?'D = 60':'归约中',read);cell(345,95,144,t>=6?'2 × 8':'等 #3',t>=6?write:wait);
+      cell(155,95,153,t>=3?'D = 60':t===2?'36 + 16 + 4 + 4':'等重建',read);cell(345,95,144,t>=6?'2 × 8':'等 #3',t>=6?write:wait);
       caption(t>=6?'同号会合，J = 60 + 16 = 76':'标签 #3 · 失真与码率分支分开锁存');
     },
     '4/6'(){
@@ -187,7 +187,7 @@ function frontViews(container,key,model,view,playerAt){
         label(270,63+i*48,t>=5+6*i?'J '+v:'方向 '+[10,26][i]);
       });
       if(t>=11)line(311,104,357,63);
-      cell(360,44,170,t>=11?'DM 继承 26':'待亮度方向',t>=11?write:wait);
+      cell(360,44,170,t>=12?'DM 继承 26':'待亮度方向',t>=12?write:wait);
       bar(360,95,170,(t-11)/3);
       caption(t===15?'色度 DM 29 胜过独立项 31':'色度等亮度决选后再用三拍');
     },
@@ -195,16 +195,16 @@ function frontViews(container,key,model,view,playerAt){
       const js=[38,31,40,36,29];
       js.forEach((v,i)=>{
         const x=52+i*111,valid=t>=[1,3,5,7,15][i];
-        rect(x,130-v*2.6,58,v*2.6,!valid?idle:v===Math.min(...js.slice(0,t>=15?5:Math.floor((t+1)/2)>4?4:Math.floor((t+1)/2)))?write:read);
+        rect(x,valid?130-v*2.6:124,58,valid?v*2.6:6,!valid?idle:v===Math.min(...js.slice(0,t>=15?5:Math.floor((t+1)/2)>4?4:Math.floor((t+1)/2)))?write:read);
         label(x+29,151,['平面','DC','水平','垂直','DM'][i]);
-        label(x+29,121-v*2.6,valid?v:'?');
+        label(x+29,valid?121-v*2.6:110,valid?v:'?');
       });
       caption(t>=15?'最小寄存器改写为 29':t>=8?'DC 31 等待 DM 返回':'代价每两拍返回一次');
     },
     '6/2'(){
       cell(123,6,138,t>=3?'上邻 26':'等上邻',t>=3?write:wait);
       cell(17,50,98,'左邻 10',read);cell(123,50,138,'CU32',idle,69);
-      [10,26,0,1,9,27].forEach((v,i)=>cell(305+(i%3)*80,23+50*(i>>1),76,t>=4?v:'—',t===5?write:idle));
+      [10,26,0,1,9,27].forEach((v,i)=>cell(305+(i%3)*80,23+50*Math.floor(i/3),76,t>=4?v:'—',t===5?write:idle));
       caption(t===5?'MPM 列表冻结供搜索':'先取两条参考方向，再填充其余四槽');
     },
     '6/4'(){
@@ -212,15 +212,15 @@ function frontViews(container,key,model,view,playerAt){
         const valid=t>=(i<2?1:3);
         cell(63+i%2*95,18+(i>>1)*64,91,valid?v:'?',valid?read:wait,60);
       });
-      label(402,38,t>=3?'400 ÷ 4 = 100':'首行均值 98');
+      label(402,38,t>=3?'400 ÷ 4 = 100':t===0?'等待首行':'首行均值 98');
       label(402,83,t>=3?'0.5 × 100 + 50':'等第二行');
       if(t===4)cell(325,102,151,'色度 100',write);
       caption('4:2:0 · 亮度四点合成一个色度位置');
     },
     '6/5'(){
       range(8,i=>range(8,j=>rect(88+j*19,6+i*19,17,17,i===1&&t>=2?(t>=5?write:wait):i<2||i<4&&t>=5?read:idle,1)));
-      label(400,30,'第一条　102 − 96 = 6');
-      label(400,73,t>=2?'重建　96 + 4 = 100':'重建未到');
+      if(t>=1)label(400,30,'第一条　102 − 96 = 6');
+      label(400,73,t>=3?'重建　96 + 4 = 100':t===2?'恢复残差 4':'重建未到');
       label(400,115,t===6?'第二条　103 − 100 = 3':'等待内部参考');
       caption(t===4?'旁路占用，八点保持':'每条 8×2，前一条末行供下一条使用');
     },
@@ -228,8 +228,8 @@ function frontViews(container,key,model,view,playerAt){
       range(4,i=>{
         const y=8+i*38;
         label(61,y+21,'行 '+(7+i));
-        range(8,j=>rect(119+j*32,y,29,33,j!==4?idle:i===3?wait:i===0&&t>=2||i===2&&t>=1?write:read));
-        label(479,y+21,[t>=2?'452 B → 104':'','','580 B → 96','当前点'][i]);
+        range(8,j=>rect(119+j*32,y,29,33,j!==4?idle:i===3?wait:i===0&&t>=3||i===2&&t>=2?write:i===0&&t===2||i===2&&t===1?read:idle));
+        label(479,y+21,[t>=3?'452 B → 104':t===2?'452 B':'','',t>=2?'580 B → 96':t===1?'580 B':'','当前点'][i]);
       });
       caption('列 4 固定 · '+(t>=5?'远参考预测 104':t===4?'近参考预测 96':'每跨一行地址差 64 B'));
     },
@@ -273,10 +273,10 @@ function frontViews(container,key,model,view,playerAt){
       [16,32,16].forEach((h,i)=>{
         const y=[6,44,120][i];
         rect(95,y,152,h*2.3,t>=3+i?write:idle);
-        if(t>=1+i)rect(95,y,76,h*2.3,read);
+        if(t>=1+i&&t<3+i)rect(95,y,76,h*2.3,read);
         label(405,y+h*1.15+4,'64×'+h+(t>=2+i?'　方向 '+[10,26,10][i]:''));
       });
-      caption(t>=6?'残差覆盖全部 4096 点':'蓝色半宽仅示意采样比例，整段共用方向');
+      caption(t>=6?'残差覆盖全部 4096 点':'蓝色半宽示意采样比例，绿色为整段残差');
     },
     '7/0'(){
       [t?140:120,t<3?200:t===3?280:180].forEach((n,i)=>{
@@ -299,7 +299,7 @@ function frontViews(container,key,model,view,playerAt){
       const n=clamp(t-1,16),bits=Math.min(6,n)*1900+Math.max(0,n-6)*3087;
       range(16,i=>rect(48+32*i,i<6?57:17,28,i<6?63:103,i<n?(i<6?read:write):idle));
       bar(48,133,512,bits/45000);line(480,128,480,156,'#953a16');
-      caption(t<18?n+' 块 · 累计 '+bits+' bit，红线目标 38000':t===18?'等计数器锁存':t===19?'42270 bit 扣回水位至 60.30%':'下帧目标 37757 bit');
+      caption(t<18?n+' 块 · 累计 '+bits+' bit，红线目标 38000':t===18?'等计数器锁存':t===19?'42270 bit 扣回水位至 60.30%':'补 5 个百分点至约 65.3033%，下取整得 37757 bit');
     },
     '7/3'(){
       const n=t===0?80:t===1?68:38;
@@ -326,7 +326,7 @@ function frontViews(container,key,model,view,playerAt){
       [120,128].forEach((mu,i)=>{
         const x=35+i*285,k=t-i*16;
         range(16,j=>rect(x+j*15,48,12,39,k>j?read:idle));
-        label(x+120,32,'均值 '+mu+' · 平方和 '+[3690496,4718592][i]);
+        if(k>=0)label(x+120,32,'均值 '+mu+(k>=16?' · 平方和 '+[3690496,4718592][i]:' · 累加 '+k*16+' 点'));
         if(k>=17)label(x+120,113,'方差 '+[16,2048][i]);
         if(k>=19)label(x+120,143,'QP '+[19,33][i]);
       });
@@ -336,12 +336,12 @@ function frontViews(container,key,model,view,playerAt){
       line(68,84,535,84);
       [19,25,33].forEach((v,i)=>{
         const x=300+(v-25)*26;
-        dot(x,84,i===1?ink:accent);label(x,114,'QP '+v);
+        if(t>=[4,0,5][i]){dot(x,84,i===1?ink:accent);label(x,114,'QP '+v)}
       });
       if(t>=3)line(144,68,300,68,accent,6);
       if(t>=4)line(300,68,508,68,'#bf6a11',6);
       label(300,33,t?'参考方差 128，基准 QP25':'120 + (184−120)/8');
-      caption(t<5?'16/128 = 2⁻³　　2048/128 = 2⁴':'增益 2 · 两路偏移 −6、+8');
+      caption(['帧均值 184，旧参考 120','更新一次，两个块共享参考','16/128 = 2⁻³','2 × (−3) = −6　　2048/128 = 2⁴','25 − 6 = 19　　2 × 4 = +8','25 + 8 = 33'][t]);
     },
     '7/7'(){
       [16,12].forEach((d,i)=>{
@@ -370,8 +370,8 @@ function frontViews(container,key,model,view,playerAt){
       values.forEach((n,i)=>{
         const x=82+i*133;rect(x-26,142-n*.11,52,n*.11,read);label(x,131-n*.11,n);
       });
-      if(t>=2){line(50,81,540,81,accent,3);label(290,68,'平滑值 550')}
-      caption(t>=5?'12 + 6 log₂(6.239) ≈ 28':t>=3?'550⁰·⁴ ≈ 12.478':'复杂度突变 · 历史分子和权重同时减半');
+      if(t>=2){line(50,81,540,81,accent,3);label(260,68,'(200/2 + 1000) ÷ (2/2 + 1) = 550')}
+      caption(t>=5?'12 + 6 log₂(6.239) ≈ 28':t>=4?'550⁰·⁴ ≈ 12.478':t===3?'计算 550⁰·⁴ · 第 1 拍':'前三根仅为已收敛历史的末尾，旧权重为 2');
     },
     '7/12'(){
       [799,800].forEach((v,i)=>{
@@ -428,6 +428,7 @@ function frontViews(container,key,model,view,playerAt){
         const x=64+i*118;
         for(let j=0;j<2;j++)line(x-35+j*35,109-v[j]*9,x+j*35,109-v[j+1]*9,t>=1+i?accent:idle,3);
         if(t>=i+1)v.forEach((n,j)=>dot(x+(j-1)*35,109-n*9,j===1?'#c36315':ink));
+        if(t>=i+2)label(x,20,'符号和 '+(i-2),14);
         if(t>=i+3)label(x,135,'类 '+[1,2,0,3,4][i]);
       });
       caption('橙点为中心 5，左右符号和从 −2 到 +2');
@@ -452,7 +453,7 @@ function frontViews(container,key,model,view,playerAt){
           bar(137,14+34*i,280,t>=2+i?-d/150:0);
           if(t>=2+i)label(493,28+34*i,'ΔD '+d);
         });
-        caption(t>=2?'偏移 +3 的总代价为 −144 + 40 = −104':'谷底 16 点 · 误差和 48');
+        caption(['谷底 16 点 · 误差和 48','48 ÷ 16 = 3','+3　−144 + 40 = −104','+2　−128 + 30 = −98','+1　−80 + 20 = −60','零偏移基线 0，最小为 +3 的 −104'][t]);
       }else{
         row(50,46,125,[-150,-20,-90,-60],()=>read);
         caption(t===6?'独立方向算例 · 四类合计 −320':'方向费 2 × 10，最终 −300');

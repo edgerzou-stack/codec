@@ -51,3 +51,63 @@ for(const [n,chapter] of Object.entries(book)){
 console.log({count,total,unchanged,warnings});
 assert.deepEqual(unchanged,[]);
 assert.equal(count,164);
+
+// Check visible results against the worked arithmetic, independently of event labels.
+function example(n,i,factory){
+  const m=book[n].cycles[i],v=cycleView(m.events,m.nodes.length);
+  const el={firstChild:{innerHTML:''},innerHTML:''};
+  const draw=factory(el,n+'/'+i,m,v,()=>{});
+  return {at:t=>v.at(t),frame(t){
+    draw(t);
+    return (el.firstChild.innerHTML||el.innerHTML).replace(/<title>.*?<\/title>/g,'').replace(/<[^>]*>/g,' ');
+  }};
+}
+for(const [n,widths] of [
+  [12,[32,16,16,16,16,8,8,8,8,16,16]],
+  [18,[8,8,16,16,16,16,32,16,8,8,16]]
+]){
+  const gate=example(n,1,schedule);
+  let input=0,output=0;
+  widths.forEach((d,k)=>{
+    const latency=3*d+13,start=Math.max(input,output-latency);
+    for(let t=input;t<start+d;t++){
+      const [, ,grant,read]=gate.at(t);
+      assert.equal(grant[3],t<start?'等'+(start-t):String(start));
+      assert.equal(read[5],t<start?'bubble':'out');
+      if(t>=start)assert.equal(read[3],'#'+(k+1));
+      assert.ok(gate.frame(t).includes('首写 '+(Math.min(t,start)+latency)+' '));
+    }
+    input=start+d;
+    output=input+latency;
+  });
+  assert.equal(output,293);
+}
+const drain=example(13,2,schedule);
+let input=0,output=0;
+for(const d of [8,16,16,16,8,8,16,16,16,8,32]){
+  const latency=3*d+13,start=Math.max(input,output-latency);
+  input=start+d;
+  output=input+latency;
+  assert.deepEqual(drain.at(start)[0].slice(0,2),[start,input]);
+  assert.deepEqual(drain.at(output-1)[2].slice(0,2),[start+latency,output]);
+}
+assert.equal(output,317);
+for(const [t,pending] of [[208,2],[212,1],[315,1],[316,0]])
+  assert.ok(drain.frame(t).includes('未决 '+pending));
+const tail=example(17,1,schedule);
+assert.match(tail.frame(128),/等 8 拍后再写 16 组/);
+for(let t=168;t<175;t++){
+  assert.match(tail.frame(t),/保留 14 \+ 21 = 35/);
+  assert.equal(tail.at(t)[3][3],'保留35');
+}
+assert.match(tail.frame(175),/35 \+ 22 = 57/);
+assert.equal(tail.at(175)[3][5],'out');
+assert.equal(example(17,0,schedule).at(80)[1][5],'bubble');
+for(const [n,i,fn,t,value] of [
+  [1,1,entropy,4,'240 × 2 = 480'],[4,0,front,1,' 98 '],[4,0,front,2,' 108 '],
+  [4,0,front,3,'110 − 98 = 12'],[4,0,front,4,'110 − 108 = 2'],
+  [20,13,core,8,'行存 1/16'],[20,13,core,136,'量化 64/64']
+]){
+  const demo=example(n,i,fn);
+  assert.ok(!demo.frame(t-1).includes(value)&&demo.frame(t).includes(value),value+' T'+t);
+}

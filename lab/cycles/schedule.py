@@ -51,7 +51,7 @@ def shapes(tracks,n):
     g=groups[n-13]
     calc=case('发射比较器 · 序列一' if n==13 else '面积译码 · 序列二','原图读写边界。发射前组合计算 d=面积/8、L=3d+13，比较上笔输入结束 I 和末写 O−L。')
     compare=case('第 5 项为何要等到 T72' if n==13 else '两次大转小，累计空 48 拍','按相邻延迟下降量计入口等待，写口只允许一项。')
-    drain=case('11 个输入如何配对返回' if n==13 else 'T208 停读后还有多少结果','输出采用左闭右开区间。末拍计数，区间右端才算完成。')
+    drain=case('序列二的 11 个输入如何配对返回' if n==13 else 'T208 停读后还有多少结果','输出采用左闭右开区间。末拍计数，区间右端才算完成。')
     loss=tail=0
     for k,(p,s,d,l,a,b) in enumerate(g,1):
         calc['events'] += [e(p,s+d,0,f'#{k}·{8*d}',f'任务 {k}，面积 {8*d}'),
@@ -59,8 +59,9 @@ def shapes(tracks,n):
             e(s,s+d,2,f'L{l} S{s}',f'max({p},{tail}−{l})={s}'),
             e(s,s+d,3,f'#{k} @ {s}',f'每拍 8 点，预约写 [{a},{b})','out')]
         if p<s:
-            calc['events'] += [e(p,s,2,f'等{s-p}',f'现在读会在 T{p+l} 撞上末写 {tail}','hold'),
-                e(p,s,3,'无读','入口未获许可','bubble')]
+            for tick in range(p,s):
+                calc['events'].append(e(tick,tick+1,2,f'等{s-tick}',f'若 T{tick} 读，T{tick+l} 就要写，早于前项释放边界 T{tail}','hold'))
+            calc['events'].append(e(p,s,3,'无读','入口未获许可','bubble'))
         if n==14:
             loss+=s-p
             compare['events'] += [e(p,s+d,0,k,f'第 {k} 项，{8*d} 点'),
@@ -68,17 +69,21 @@ def shapes(tracks,n):
                 e(s,s+d,2,loss,f'新增 {s-p} 拍，累计 {loss}')]
             if s>p:
                 compare['events'] += [e(p,s,2,'+24','61−37=24，入口延期','hold'),e(p,s,3,'停发','小块不能抢写','bubble')]
+        tail=b
+    # Both final sections inspect sequence two. Keep its input and return IDs paired.
+    tail=0
+    for k,(p,s,d,l,a,b) in enumerate(groups[1],1):
         if n==13:
             drain['events'] += [e(s,s+d,0,k,f'第 {k} 项连续读 {d} 拍'),e(s,s+1,1,s,f'记录 #{k} 的发射时刻')]
             if p<s:
-                drain['events'].append(e(p,s,0,'空24拍','下一项首写不能早于 109','bubble'))
+                drain['events'].append(e(p,s,0,'空24拍',f'第 {k} 项首写不能早于 T{tail}，T{tail}−{l}={s} 才可发射','bubble'))
         if tail and tail<a:
             drain['events'].append(e(tail,a,2,f'空{a-tail}',f'第 {k} 项要到 {s}+{l}={a} 才能写','bubble'))
         drain['events'].append(e(a,b,2,k,f'#{k} 从 T{s} 到首写延迟 {l} 拍，T{b} 完成'))
         tail=b
     if n==13:
         for tick in range(48,72):
-            compare['events'].append(e(tick,tick+1,1,f'{tick+37}<109',f'{tick}+37={tick+37}，距离写口释放还差 {72-tick} 拍','hold'))
+            compare['events'].append(e(tick,tick+1,1,f'{tick+37}<109',f'{tick}+37={tick+37}，距入口许可还差 {72-tick} 拍','hold'))
         compare['events'] += [e(0,32,0,'#1…3','8+8+16=32 拍，第四项即将进入'),e(32,109,0,'#4→109','32+61+16=109'),
             e(48,72,2,'#5','保持 64 点任务','hold'),
             e(48,72,3,'空24拍','本项未进入运算核','bubble'),e(72,73,1,'109=109','72+37 刚好衔接'),
@@ -143,8 +148,9 @@ def candidates(tracks,n):
         tag=t['name'].split(' (')[0].replace(' Part','·')
         if s>p:
             gap+=s-p
-            count['events'] += [e(p,s,1 if n==15 else 2,f'等{s-p}',f'{tag} 暂缓，累计冻结 {gap} 拍','hold'),
-                e(p,s,2 if n==15 else 0,'空档','入口无握手，有效计数不增加','bubble')]
+            for tick in range(p,s):
+                count['events'].append(e(tick,tick+1,1 if n==15 else 2,f'等{s-tick}',f'{tag} 暂缓，拍末累计冻结 {gap-s+tick+1} 拍','hold'))
+            count['events'].append(e(p,s,2 if n==15 else 0,'空档','入口无握手，有效计数不增加','bubble'))
         count['events'].append(e(s,r,0,tag,f'#{k} 输入 {r-s} 组'))
         for tick in range(s,r):
             busy+=1
@@ -165,16 +171,16 @@ def candidates(tracks,n):
     assert (busy,gap,b)==((160,32,232) if n==15 else (384,112,536))
     sums['events'].append(e(last-1,last,3 if n==15 else 4,min(costs,key=costs.get),f'比较 {list(costs.values())}，取最小值','out'))
     if n==17:
-        sums['events'] += [e(128,152,0,'等 C3','C3 P1 尚未写完，P2 推迟到 152','hold'),
+        sums['events'] += [e(80,88,0,'等 C0','原图入口停 8 拍，C0 尾段在 T88 发射','hold'),e(80,88,1,'空8拍','旧任务继续返回','bubble'),e(128,152,0,'等 C3','C3 P1 尚未写完，P2 推迟到 152','hold'),
             e(128,152,1,'空24拍','无新 TT 任务发往变换核','bubble'),e(160,168,1,'在途','C3 P2 已发完，152+16=168 返回')]
         tail=case('C3 从 P0 到 P2 的 3 次返回',note+' 假设 P2 需 P1 返回完毕。',e(0,24,0,'C0…2','前三项 P0 各读 8 拍'),
             e(32,47,0,'在途','C3 P0 在 T40 开始写，T48 完成'),
             e(48,112,0,'001','保存 C3 P0，入口先处理其他候选'),
-            e(160,168,2,'P2 在途','末次输入完成，首组尚差 8 拍'),
+            e(160,168,2,'P2 在途','T160 输入结束，T168 首组返回'),
             e(24,32,0,'C3·0','读 64 点'),
             e(47,48,0,'001','P0 返回，示例代价 14'),e(112,128,1,'C3·1','发 128 点'),
-            e(128,152,1,'等24','P1 在 [136,152) 写回','hold'),e(128,152,2,'空24拍','尾段等待前段','bubble'),
-            e(152,160,2,'C3·2','P1 已返回，发末段 64 点'),e(168,176,3,57,'末拍合计 14+21+22=57','out'))
+            e(128,136,1,'等首写','P1 已读完，尚需等到 T136 才出首组','hold'),e(136,152,1,'收 P1','每拍返回一组，T151 末锁存 14+21=35','hold'),e(128,152,2,'空24拍','尾段等待前段','bubble'),
+            e(152,160,2,'C3·2','P1 已返回，发末段 64 点'),e(168,175,3,'保留35','P2 返回中，未收齐八组，部分和 14+21=35 不变'),e(175,176,3,57,'第八组到达，14+21+22=57','out'))
         return [sums,tail,count]
     sums['events'] += [e(16,24,0,'等 H1','H0 正在返回，H1 尚未获准','hold'),
         e(56,64,0,'等 H2','H1 输出尚未完成','hold'),e(72,80,0,'等 V2','V1 输出尚未完成','hold'),
@@ -211,7 +217,7 @@ def parallel(tracks):
         book['events'].append(e(a,a+1,2,t['name'][:2],f'首写命中 {a}，预约 [{a},{b})'))
         book['events'].append(e(a,b,3,a,f'{t["name"]} 首写 [{a},{b})','out'))
         hit['events'] += [e(a,a+1,0,t['name'][:2],f'首写 T{a}'),e(a,a+1,1,(1<<(i+1))-1,f'锁存第 {i+1} 个首写时刻')]
-    hit['events'] += [e(37,41,2,'TT·BT·QT','三路末项同时开始'),e(41,45,2,'QT','TT 和 BT 已结束，QT 尚余 4 拍'),
+    hit['events'] += [e(37,41,2,'TT·BT·QT','三路末项同时开始'),e(41,45,2,'QT','T41 起仅余 QT，写完 [41,45) 的四组'),
         e(44,45,3,'41/41/45','最晚边界 37+8=45','out')]
     return [read,book,hit]
 

@@ -15,22 +15,22 @@ function coreViews(container,key,model,view,playerAt){
   const dot=(x,y,c=teal)=>'<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>';
   const path=(d,c=blue)=>'<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="2"/>';
   const foot=v=>box(4,157,552,36,1)+text(280,175,v,ink,16);
-  const queue=(x,y,s)=>row(x,y,48,32,s.padStart(5,'·').split(''),i=>i===4?2:0);
-  const pair=(x,y,a,b,on)=>text(x,y,a)+text(x,y+44,b)+line(x+38,y,x+100,y+44,on?teal:blue)+line(x+38,y+44,x+100,y,on?teal:blue)+text(x+115,y,'Σ',teal)+text(x+115,y+44,'Δ',rust);
+  const queue=(x,y,s)=>row(x,y,48,32,s.padStart(5,'·').split(''),i=>s&&i===4?2:0);
+  const pair=(x,y,a,b,on)=>text(x,y,a)+text(x,y+44,b)+line(x+38,y,x+100,y,on?teal:blue)+line(x+38,y+44,x+100,y+44,on?rust:blue)+line(x+38,y,x+100,y+44,on?teal:blue)+line(x+38,y+44,x+100,y,on?teal:blue)+text(x+115,y,'Σ',teal)+text(x+115,y+44,'Δ',rust);
   const pictures={
     '8/0':t=>text(100,20,'CU0 代价决选')+row(10,42,92,38,[83,71],j=>t>=1?(j?2:4):0)+
       path('M148 82V116H248')+chip(248,93,125,46,t>=40?'(4,1)':t===39?'写 (4,1)':'旧队尾',t>=40?2:3)+
       text(310,65,'历史寄存器')+line(373,116,410,116)+chip(410,93,137,46,t<16?'CU1 未发':t<40?'等 '+(40-t)+' 拍':'CU1 读表',t<16?0:t<40?4:2)+
-      foot(t<16?'先比较两项代价，第二项更低':t<40?'读口缺少新版本，CU0 将在 T39 写入':'T40 读新队尾，实际等了 24 拍'),
+      foot(t<1?'输入两个候选':t<16?'比较进行中，等 T39 写回':t<40?'读口缺少新版本，CU0 将在 T39 写入':'T40 读新队尾，实际等了 24 拍'),
     '8/1':t=>each(6,i=>line(70+i*78,30,70+i*78,113,'#d3e1e1')+text(70+i*78,132,7+i))+
       text(27,32,'−3')+text(27,102,'−2')+dot(460,32)+text(510,32,'目标')+
-      each(2,i=>t<i?'':dot(i?70:304,102,blue)+path('M'+(i?70:304)+' 102L460 32',i?rust:teal)+text(i?145:270,82,i?'MVP1':'MVP0'))+
+      each(2,i=>t<i?'':dot(i?70:304,102,blue)+path('M'+(i?70:304)+' 102L460 32',i?rust:teal)+text(i?145:270,109,i?'MVP1':'MVP0'))+
       foot(t<2?'固定终点 (12,−3)，改变预测向量':t===2?'第一路差分 (2,−1)':t===3?'第一路 2+1=3，第二路差分 (5,−1)':'3 < 6，选第一个预测器'),
     '8/2':t=>text(109,21,'原坐标 (20,10)')+row(26,49,83,46,[40,60],i=>t===i?1:0)+
       line(193,70,350,46)+text(268,31,'+(12,−3)')+text(442,21,'参考行 y=7')+
       row(358,49,83,46,[38,61],i=>t>=2+i?2:0)+each(2,i=>text(398+83*i,116,'x='+(32+i)))+
       foot(t<3?'地址加法器定位参考点':t===3?'SAD 寄存器 ← |40−38| = 2':'SAD 寄存器 ← 2 + |60−61| = 3'),
-    '8/3':t=>text(280,18,'同一索引 0，改变参考列')+row(28,42,72,38,['·','·',38,61,'·',32,64],i=>i===2||i===3?(t>=2?1:0):i>4&&t>=3?2:0)+
+    '8/3':t=>text(280,18,'同一索引 0，改变参考列')+row(28,42,72,38,['·','·',38,61,'·',32,64],i=>i===2||i===3?(t>=3?1:0):i>4&&t>=4?2:0)+
       each(7,i=>text(63+i*72,102,20+i))+text(205,134,t>=2?'旧 MV +2':'',blue)+text(437,134,t>=3?'新 MV +5':'',teal)+
       foot(t<4?'原样本为 40、60':t===4?'取第 22、23 列，SAD = 2 + 1 = 3':'取第 25、26 列，SAD = 8 + 4 = 12'),
     '8/6':t=>each(2,i=>text(87,37+i*68,'CU'+i+' · 基准 6')+chip(171,17+i*68,104,40,t>=1+i*4?(i?'−1 → 5':'+2 → 8'):'待细化',t>=1+i*4?1:0)+
@@ -46,7 +46,7 @@ function coreViews(container,key,model,view,playerAt){
       foot(t<4?'先存根，再保存 H 和 G 的入口':t===4?'末子尚未释放，恢复口停一拍':'先恢复 G，最后恢复根'),
     '9/3':t=>each(4,i=>chip(18+i%2*71,8+Math.floor(i/2)*71,68,68,'abcd'[i],t>i?2:t===i?3:0))+
       text(364,37,'子树工作表 · 左旧右新')+queue(244,64,'BCDEFabcd'.slice(Math.min(4,t),Math.min(4,t)+5))+
-      text(364,125,t<4?'提交 '+('abcd'[t]):'四个叶子完成',teal)+foot(t<2?'每次追加都淘汰最旧项':'读出端最新可见 '+('abcd'[Math.min(3,t-2)])),
+      text(364,125,t<4?'决选 '+('abcd'[t]):'四个叶子完成',teal)+foot(t<2?'每次追加都淘汰最旧项':t===3?'d 旁路看到 c，读出端仍为 b':'读出端最新可见 '+('abcd'[Math.min(3,t-2)])),
     '9/4':t=>text(280,16,'根选择 QT · 胜者重放')+row(36,34,70,32,[...'ABCDEFG'],i=>t===i+1?3:t>i+1?2:0)+
       queue(20,97,'012ABCDEFG'.slice(0,3+Math.max(0,t-1)).slice(-5))+text(282,113,t<9?'×':'→',rust)+queue(310,97,t<9?'012':'CDEFG')+
       foot(t<9?'左侧本地累积，右侧已提交表仍冻结':'发布 CDEFG，下一树从 G 试选'),
@@ -57,15 +57,16 @@ function coreViews(container,key,model,view,playerAt){
       foot(t<2?'窗口均为 2048 拍，基线分别扣去 1941 与 1617':t===2?'107 < 304，亮度只能走基础路径':'431 − 4 × 93 = 59，色度全部准入'),
     '10/4':t=>{
       const done=Math.max(0,Math.min(4,Math.floor((t-1)/1216)));
+      const reserved=Math.min(4,1+Math.floor(t/1216));
       const costs=[923,891,909,880];
       return each(4,i=>chip(19+i*134,20,122,40,done>i?costs[i]:'#'+i,done>i?2:done===i?3:0))+
         text(280,87,'共享引擎 · '+(done<4?'候选 '+done+' 已服务 '+Math.max(0,t-1216*done)+' / 1216':'全部完成'))+
-        box(30,118,500,16)+box(30,118,500*Math.min(4864,Math.max(0,t-1))/5547,16,2)+
-        foot('最小代价 '+(done?Math.min(...costs.slice(0,done)):'待返回')+'　｜　预算扣满 '+done+' 项后剩 '+(5547-1216*done));
+        box(30,118,500,16)+box(30,118,500*Math.min(4864,t)/5547,16,2)+
+        foot('最小代价 '+(done?Math.min(...costs.slice(0,done)):'待返回')+'　｜　已预留 '+reserved+' 项，余 '+(5547-1216*reserved));
     },
-    '10/5':t=>chip(25,27,127,40,t<2?'417':'396',1)+chip(214,16,130,45,'增强 93 拍',4)+text(279,83,'× 只余 14 拍',rust)+
+    '10/5':t=>chip(25,27,127,40,t<1?'待旁路':t<2?'417':'396',1)+chip(214,16,130,45,'增强 93 拍',4)+text(279,83,'× 只余 14 拍',rust)+
       path('M90 67V123H471V81',teal)+text(267,139,'基础代价旁送',teal)+chip(402,38,140,43,'min = '+(t<3?410:396),2)+
-      foot(t<2?'增强未获准，基础项仍然有效':t===2?'417 > 410，维持记录':'396 < 410，替换最小值'),
+      foot(t<2?'增强未获准，基础项仍然有效':t===2?'417 > 410，维持记录':t===3?'输出 410，同时 396 < 410，更新记录':'输出最终胜者 396'),
     '20/0':t=>matrix(22,5,243,144,16,8,(x,y)=>y<t?1:t===y?3:0)+each(8,i=>text(330,14+i*18,i+1<=t?'16':'·',i+2<=t?teal:blue))+
       text(450,54,'已存 '+Math.max(0,Math.min(8,t-1))+'/8')+text(450,101,t>=10?'Σ = 128':'等行和',rust)+foot(t>=11?'量化器输出 128 ÷ 8 = 16':'16 点行和写入直流列，满列才发射'),
     '20/1':t=>each(2,i=>matrix(24+i*274,32,234,112,16,8,()=>t>=i+3?(i?3:2):0)+
@@ -90,15 +91,15 @@ function coreViews(container,key,model,view,playerAt){
       foot(t<7?'逆行输入已到 '+Math.min(4,Math.max(0,t-2))+' 项':'(64 + 166 + 192 + 144) ÷ 256 ≈ 2.21'),
     '20/9':t=>each(2,i=>text(45,36+i*72,'行 '+i)+row(92,15+i*72,56,41,Array.from({length:8},(_,j)=>8*i+j),
       j=>t>=3+2*i+Math.floor(j/4)?2:t===2+2*i+Math.floor(j/4)?3:0))+
-      foot(t<4?'输入锁存行 '+Math.floor(t/2)+'，计算两组频率':'图中数字是写地址，绿色为已写'),
-    '20/10':t=>row(30,12,110,34,[50,t<4?'38+?':47],i=>t>=4&&i?2:1)+
-      text(412,28,t<4?'缺色度':t<6?'第二项胜出':'读地址解锁',t<4?rust:teal)+
+      foot(t===0?'等待锁存首行':t<=4?'锁存行 '+Math.floor((t-1)/2)+'，保持第 '+(2-t%2)+' 拍':'图中数字是写地址，绿色为已写'),
+    '20/10':t=>row(30,12,110,34,[50,t<1?'·':t<4?'38+?':47],i=>t>=5&&i?2:1)+
+      text(412,28,t<1?'首项已齐':t<4?'缺色度':t===4?'等待决选':t<6?'第二项胜出':'读地址解锁',t<4?rust:teal)+
       each(3,i=>chip(40+[0,120,360][i],59,[116,236,116][i],83,['x=0','x=4 … 11','x=12'][i],i===0?(t<6?3:2):i===1&&t>=6?1:0))+
       foot(t<4?'代价尚不能比较，保持首段':'38 + 9 = 47，优于 50'),
     '20/11':t=>flow(t,7,3),
     '20/12':t=>flow(t,54,4),
-    '20/13':t=>matrix(14,10,302,134,32,16,(x,y)=>x>=16?4:t>=73+4*x?2:t>=69+4*x?3:t>=5+4*y?1:0)+
-      text(437,26,'右半频带丢弃',rust)+text(437,72,'行存 '+Math.max(0,Math.min(16,Math.floor((t-1)/4)))+'/16')+
+    '20/13':t=>matrix(14,10,302,134,32,16,(x,y)=>x>=16?4:16*x+y<4*(t-72)?2:16*x+y<4*(t-68)?3:16*y+x<4*(t-4)?1:0)+
+      text(437,26,'右半频带丢弃',rust)+text(437,72,'行存 '+Math.max(0,Math.min(16,Math.floor((t-4)/4)))+'/16')+
       text(437,118,'量化 '+Math.max(0,Math.min(64,t-72))+'/64 拍',teal)+foot('只保留左侧 16 × 16 个系数，转置后按列读取'),
     '20/14':t=>planes(t,[[8,8,16,11],[8,8,16,14],[4,16,16,63]],88),
     '20/15':t=>text(98,24,'上一级')+text(276,24,'输出寄存器')+text(460,24,'下游')+
@@ -143,7 +144,7 @@ function coreViews(container,key,model,view,playerAt){
       return box(x,23,w,114,t>=i+3?2:0)+text(x+w/2,45,t>=i?'DC '+(1-i):'·')+
         text(x+w/2,77,t>=i+3?['0 … 7','8 … 23','24 … 31'][i]:'局部坐标')+text(x+w/2,112,t>=i+4?'重建 '+(101-i):'',teal);
     })+foot('局部镜像对加段起址，残差再加 100'),
-    '20/26':t=>each(2,i=>matrix(15+i*262,7+(i?0:36),i?72:144,i?144:72,i?8:16,i?16:8,()=>t===i+2?3:t>=i?1:0)+
+    '20/26':t=>each(2,i=>matrix(15+i*262,7+(i?0:36),i?72:144,i?144:72,i?16:32,i?32:16,()=>t===i+2?3:t>=i?1:0)+
       text(213+i*238,41,'标签 '+(11+2*i))+text(213+i*238,79,t>=i+3?'逆列 '+(16<<i):'待配置')+
       text(213+i*238,117,t>=i+4?(i?'8/4 PPC':'4/8 PPC'):'·',teal))+foot('面积相同，逆列与逆行矩阵按形状交换'),
     '20/27':t=>row(22,20,65,39,[0,1,2,3,4,5,6,7],i=>i===2?3:i===5&&t?2:0)+
@@ -155,7 +156,7 @@ function coreViews(container,key,model,view,playerAt){
     return text(280,24,title+' · 预算 '+total+' 拍')+box(30,56,500,28)+
       box(30,56,500*used/total,28,1)+line(30+500*base/total,47,30+500*base/total,92,rust)+
       text(151,112,'已服务 '+used+' / '+base)+text(403,112,'增强需 '+need+' 拍')+
-      foot(t<base+2?'核对基线所占容量':free<need?'仅余 '+free+' 拍，全部旁路':'余 '+free+' 拍，预留后还剩 '+(free-need)+' 拍');
+      foot(t<base+2?'核对基线所占容量':free<=need?'仅余 '+free+' 拍，全部旁路':'余 '+free+' 拍，预留后还剩 '+(free-need)+' 拍');
   }
   function planes(t,config,total){
     let start=2;
@@ -174,7 +175,7 @@ function coreViews(container,key,model,view,playerAt){
       const n=i===2?8:4,start=i===2?8+gap:i*4,count=Math.min(n,Math.max(0,t-6-start+1));
       return text(91+185*i,21,['Ch0','Ch1','Y'][i])+matrix(22+i*185,44,138,79,n,4,(x,y)=>y*n+x<count*4?i===2?1:2:0)+
         text(91+185*i,139,count+' / '+n+' 组');
-    })+foot(t<6?'第 3 轨尚未开始':('原坐标 '+clock+'　'+(t>=14&&t<14+gap?'空档 '+(t-13)+' / '+gap:'每拍送 4 点')));
+    })+foot(t<6?'第 3 轨尚未开始':('原坐标 '+clock+'　'+(t>=14&&t<14+gap?'空档 '+(t-13)+' / '+gap:t>=22+gap?'第 3 轨已送完':'第 3 轨每拍送 4 点')));
   }
   const draw=pictures[key];
   if(!draw)throw Error('missing core example '+key);

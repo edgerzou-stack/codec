@@ -59,7 +59,7 @@ function pathFigure(route,number,model,key){
     '<details class="demo" open><summary>逐拍推演　·　'+esc(model.title)+'</summary><p>'+
     (chapter.time?'图示时序与推导':'教学算例 · 局部时钟')+'　'+esc(model.note)+'</p>'+
     '<div class="cycleControls"></div><div class="marks"></div><div class="workArea" data-case="'+key+'"></div>'+
-    (key==='19/1'?'<small>横向为 x，纵向为 y，格内标注访问时钟。</small>':'')+
+    (key==='19/1'?'<small>横向为 x，纵向为 y，蓝色为当前访问，绿色为已处理。格内标访问拍，非零点判决后改显输入与输出等级。</small>':'')+
     '<span class="stageLabel">本拍硬件动作</span><div class="explain" aria-live="polite"></div><details class="samples"><summary>查看相邻时钟与接口</summary><div class="stripe"></div></details></details>';
   const demo=figure.querySelector('details');
   const draw=workedView(figure.querySelector('.workArea'),key,model,view,t=>player.go(t));

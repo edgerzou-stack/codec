@@ -20,25 +20,35 @@ function scheduleViews(container,key,model,view,playerAt){
       text(310,145,'S = max('+I+', '+O+' − '+L+') = '+S,19)+
       text(310,183,t<I?'前项仍占读口':t<S?'保持队首，距许可还差 '+(S-t)+' 拍':'T'+S+' 已放行，等待 '+(S-I)+' 拍',17,t<S?orange:teal);
   };
+  // Resolve the current queue head, including cycles spent waiting before S.
+  function currentGate(t){
+    const [previous,back,grant,read]=view.at(t);
+    const item=model.events.find(e=>e[2]===3 && e[5]==='out' && e[1]>t);
+    const O=Number(previous[3]),L=O-Number(back[3]);
+    return gate(t,previous[0],O,L,'任务 '+item[3])+
+      text(310,220,grant[5]==='hold'?'读口空闲，旧任务继续推进':
+        '读取第 '+(t-read[0]+1)+' / '+(read[1]-read[0])+' 组，此组在 T'+(t+L)+' 写回');
+  }
   const cases={
     '5/0':t=>series(4,i=>{
       const x=22+i%2*92,y=4+Math.floor(i/2)*102;
       return grid(x,y,8,10,j=>i*64+j===t?gold:i*64+j<t?green:gray)+text(x+40,y+95,'子 '+(i+1),14);
-    })+arrow(205,96,258,96)+dial(315,97,Math.floor((t+1)/64),4,'子块完成数')+
-      tile(395,58,209,53,t<128?'CU16 等第 2 项':'CU16 已获许可',t<128?gold:green)+text(500,145,'子块内位置 '+t%64),
+    })+arrow(205,96,258,96)+dial(315,97,Math.floor((t+1)/64),4,'拍末完成数')+
+      tile(395,58,209,53,t===127?'拍末齐，T128 启动':t<128?'CU16 等第 2 项':'CU16 已获许可',t<128?gold:green)+text(500,145,'子块内位置 '+t%64),
     '5/1':t=>series(4,i=>tile(17+124*(i%2),17+61*Math.floor(i/2),114,51,'CU8 #'+(i+1),t>=64*(i+1)?green:gray))+
-      text(133,173,'完成码 '+((1<<Math.min(4,Math.floor(t/64)))-1).toString(2).padStart(4,'0'))+
-      dial(330,80,Math.min(256,Math.max(0,t-128)),256,'父块已算点数')+arrow(386,80,443,80)+
+      text(133,173,'拍初完成码 '+((1<<Math.min(4,Math.floor(t/64)))-1).toString(2).padStart(4,'0'))+
+      dial(330,80,Math.min(256,Math.max(0,t-128)),256,'拍初已算点数')+arrow(386,80,443,80)+
       tile(450,55,155,48,t>=384?'第 5 块运行':'区域锁定',t>=384?green:gold)+text(527,138,t<256?'子块未齐':t<384?'再等 '+(384-t)+' 拍':'五项已齐'),
     '5/2':t=>[8,16,32,64].map((s,i)=>{
       const n=64/s,x=11+i*153,count=Math.floor((t+1)/(s*s));
       return text(x+68,20,'CU'+s)+grid(x,32,n,136/n,j=>j<count?green:j===count?blue:gray)+text(x+68,194,count+'/'+n*n+' 块');
-    }).join('')+text(310,226,t===4095?'min(89,73,91,86) = 73 → 版本 1':'四路各覆盖 '+(t+1)+' / 4096 点',17,teal),
+    }).join('')+text(310,226,t===4095?'min(89,73,91,86) = 73 → 版本 1':'拍末各路覆盖 '+(t+1)+' / 4096 点',17,teal),
     '12/0':t=>grid(14,15,16,10,i=>i<8*(t+1)?green:gray)+text(94,199,'QT 256 点')+
       series(128,i=>rect(446+i%16*10,51+Math.floor(i/16)*10,9,9,i<8*(t-79)?blue:gray))+
       text(526,161,'BT 128 点')+text(310,41,'读 32 → 延迟 109')+text(310,81,'首写 109 + 32')+
-      text(310,118,'释放 T141',20,teal)+text(310,164,t<32?'QT 取数':t<80?'BT 等 '+(80-t)+' 拍':'BT 于 T80 放行',18,orange)+text(310,199,'141 − 61 = 80'),
-    '12/1':t=>t<96?gate(t,32,141,61,'BT 首项'):gate(t,144,205,37,'TT 首项'),
+      text(310,118,'释放 T141',20,teal)+text(310,164,t<32?'QT 取数':t<80?'BT 等 '+(80-t)+' 拍':'BT 于 T80 放行',18,orange)+text(310,199,'141 − 61 = 80')+
+      text(310,229,'当前读 '+(view.at(t)[1]?.[3]??'结束')+'　当前写 '+(view.at(t)[3]?.[3]??'填充中'),15),
+    '12/1':currentGate,
     '12/2':t=>{
       const a=counter(t,0,109),gap=counter(t,237,261),writes=t+1-a-gap;
       return dial(92,74,a,109,'首项填充 / 109','#4887ad')+dial(310,74,writes,160,'有效写 / 160')+dial(528,74,gap,24,'断流 / 24',orange)+
@@ -49,27 +59,28 @@ function scheduleViews(container,key,model,view,playerAt){
       return series(11,i=>{
         const [a,b]=tasks[i],d=b-a;
         return rect(9+55*i,141-d*3,47,d*3,t<a?gray:t<b?gold:green)+text(33+55*i,131-d*3,d)+text(33+55*i,163,'#'+(i+1),14);
-      })+text(310,21,'各块读取拍数 d　·　橙色为当前选中输入')+text(310,196,'第 3 项　T16 + (3×16+13) = T77，晚于 T53 共 24 拍',16,teal);
+      })+text(310,21,'各块读取拍数 d　·　橙色为当前选中输入')+text(310,196,'第 3 项　T16 + (3×16+13) = T77，晚于 T53 共 24 拍',16,teal)+text(310,226,'本拍 '+view.at(t)[0][3]+'　'+view.at(t)[2][4],15);
     },
     '13/1':t=>gate(t,48,109,37,'第 5 项与第 4 项'),
     '13/2':t=>{
       const reads=model.events.filter(e=>e[2]===1),writes=model.events.filter(e=>e[2]===2&&e[5]==='work');
       const issued=reads.filter(e=>e[0]<=t).length,done=writes.filter(e=>e[1]<=t+1).length;
       return text(310,26,'任务表　·　蓝色在途，绿色已写完')+series(11,i=>tile(10+55*i,51,49,46,i+1,i<done?green:i<issued?blue:gray))+
-        text(310,139,'已发 '+issued+' − 返回 '+done+' = 未决 '+(issued-done),20)+text(310,182,t<184?'末项 T152 开读，T184 停读':'输入关闭，拍末还剩 '+(292-t)+' 拍',16,teal);
+        text(310,139,'拍末已发 '+issued+' − 返回 '+done+' = 未决 '+(issued-done),20)+text(310,182,t<208?'序列二　末项 T176 开读，T208 停读':'输入关闭，拍末还剩 '+(316-t)+' 拍',16,teal);
     },
     '14/0':t=>series(64,i=>rect(10+i%16*11,68+Math.floor(i/16)*15,10,14,t<56?gray:t<80?gold:i<8*(t-79)?green:gray))+text(97,197,'64 个位置')+
-      text(388,33,'16×8 → 16×4　面积减半',18)+text(388,76,'延迟 61 → 37，缩短 24 拍')+
+      text(388,33,'第 4 → 5 项　面积减半',18)+text(388,76,'延迟 61 → 37，缩短 24 拍')+
       text(388,119,'若 T'+Math.min(80,Math.max(56,t))+' 发，预计 T'+(Math.min(80,Math.max(56,t))+37)+' 写')+
-      tile(233,148,310,45,t<56?'前项还在读':t<80?'不能早于 117，等 '+(80-t)+' 拍':'T80 + 37 = T117，已放行',t<80?gold:green),
+      tile(233,148,310,45,t<56?'前四项依次读取':t<80?'不能早于 117，等 '+(80-t)+' 拍':'T80 + 37 = T117，已放行',t<80?gold:green)+
+      text(310,228,'本拍 '+view.at(t)[0][3]+'　'+view.at(t)[2][4],15),
     '14/1':t=>[['甲',[8,8,16,16,8,8,16,16,16,16,32]],['乙',[8,16,16,16,8,8,16,16,16,8,32]]].map(([name,ds],j)=>{
       let start=0;
       return text(24,58+85*j,name)+ds.map((v,i)=>{
         const wait=Math.max(0,(ds[i-1]-v)*3||0),s=start+wait;start=s+v;
         return tile(51+i*51,33+85*j,46,40,v,t<s-wait?gray:t<s?gold:t<start?blue:green)+(wait?text(74+i*51,24+85*j,'+24',14,orange):'');
       }).join('');
-    }).join('')+text(310,194,'每格标读取拍数　·　16 → 8 每次插入 3×8 拍',16),
-    '14/2':t=>dial(98,80,counter(t,208,213),5,'第 10 项余写')+dial(308,80,counter(t,213,285),72,'等第 11 项',orange)+dial(518,80,counter(t,285,317),32,'末块写回')+text(310,195,t<208?'输入还未全部结束':'排空 '+(t-207)+' / 109 拍　·　5 + 72 + 32'),
+    }).join('')+text(310,194,'每格标读取拍数　·　16 → 8 每次插入 3×8 拍',16)+text(310,225,'拍末乙累计停顿 '+(counter(t,56,80)+counter(t,144,168))+' 拍，甲 '+counter(t,48,72)+' 拍'),
+    '14/2':t=>dial(98,80,counter(t,208,213),5,'第 10 项余写')+dial(308,80,counter(t,213,285),72,'等第 11 项',orange)+dial(518,80,counter(t,285,317),32,'末块写回')+text(310,195,t<208?'末项尚未读完　'+(view.at(t)[2]?.[4]??'首项填充'):'排空 '+(t-207)+' / 109 拍　·　5 + 72 + 32'),
     '15/0':t=>grid(15,15,8,22,i=>Math.floor(i/8)===t?gold:i<8*t?green:gray)+
       series(8,i=>tile(211,15+i*22,60,21,t>i?'16':'·',t>i?blue:gray))+
       arrow(279,99,327,99)+dial(388,99,counter(t,2,10)*16,128,'行和入列')+
@@ -78,7 +89,7 @@ function scheduleViews(container,key,model,view,playerAt){
       const terms=[11+i,13+i,15+i],ready=[23+i*8,63+i*16,87+i*16];
       return text(50,61+i*84,'TT_'+d)+terms.map((x,j)=>tile(103+j*110,30+i*84,80,48,t>=ready[j]?x:'P'+j,t>=ready[j]?green:gray)).join('')+
         arrow(413,54+i*84,464,54+i*84)+tile(470,30+i*84,125,48,'Σ '+sum(terms.filter((_,j)=>t>=ready[j])),i===0&&t>=103?green:blue);
-    }).join('')+text(310,198,t>=103?'39 < 42，横向胜出':'交错返回，按方向保留部分和'),
+    }).join('')+text(310,198,t>=103?'39 < 42，横向胜出':'交错返回，按方向在拍末累加'),
     '15/2':t=>{
       const gaps=[16,56,72,120].map(a=>counter(t,a,a+8));
       return text(310,21,'四次入口冻结　·　每次 8 拍')+gaps.map((n,i)=>tile(54+i*131,40,116,35,n+' / 8',n===8?gold:gray)).join('')+
@@ -100,11 +111,11 @@ function scheduleViews(container,key,model,view,playerAt){
       const ready=[23+i*8,i===3?151:71+i*16,i===3?175:111+i*8],y=10+i*47;
       return text(35,y+23,'C'+i)+terms.map((x,j)=>tile(72+119*j,y,112,37,t>=ready[j]?x:'P'+j,t>=ready[j]?blue:gray)).join('')+
         arrow(427,y+18,481,y+18)+tile(488,y,108,37,'Σ '+sum(terms.filter((_,j)=>t>=ready[j])),i===0&&t>=175?green:gray);
-    }).join('')+text(310,217,t<175?'以 C 和 P 为地址写分段表':'最小值 44，选 C0'),
+    }).join('')+text(310,217,t<175?'按候选和分段寻址，拍末更新部分和':'最小值 44，选 C0'),
     '17/1':t=>[14,21,22].map((cost,i)=>{
       const a=[40,136,168][i],b=[48,152,176][i];
       return dial(103+207*i,71,counter(t,a,b),b-a,'P'+i+' 返回组数')+text(103+207*i,171,t>=b-1?'代价 '+cost:'未提交');
-    }).join('')+text(310,205,t>=175?'35 + 22 = 57':t>=151?'保留 14 + 21 = 35，等待 P2 完成':t>=128?'P2 等 P1 再写 '+(152-t)+' 组':'C3 单独建账，其他候选不得覆盖'),
+    }).join('')+text(310,205,t>=175?'35 + 22 = 57':t>=151?'保留 14 + 21 = 35，等待 P2 完成':t>=136?'拍末还剩 '+(151-t)+' 组，P2 要到 T152 才能读':t>=128?'P1 尚未首写，等 '+(136-t)+' 拍后再写 16 组':'C3 单独建账，其他候选不得覆盖'),
     '17/2':t=>{
       const gaps=[[80,88],[128,152],[160,184],[296,320],[336,368]],lost=gaps.map(([a,b])=>counter(t,a,b));
       return text(310,22,'冻结原因按下一项标签分账')+['C0·P2','C3·P2','BT·C0','BT·C3','QT·C0'].map((s,i)=>text(64+123*i,61,s)+tile(11+123*i,75,107,37,lost[i]+' 拍',lost[i]?gold:gray)).join('')+
@@ -121,11 +132,11 @@ function scheduleViews(container,key,model,view,playerAt){
         }).join('');
       }).join('')+text(310,209,'格内为序号和读拍数　·　已读完 '+reads.filter(e=>t+1>=e[1]).length+' 项');
     },
-    '18/1':t=>t<176?gate(t,112,221,61,'QT → BT_H'):gate(t,176,237,37,'BT_H → TT_H'),
+    '18/1':currentGate,
     '18/2':t=>{
       const writes=model.events.filter(e=>e[2]===1),done=writes.filter(e=>e[0]<=t).length;
       return text(310,32,'分段返回位　·　低位在右')+series(11,i=>tile(10+55*i,56,49,49,t===294?0:Number(10-i<done),t!==294&&10-i<done?green:gray))+
-        text(310,147,'有效掩码 0x'+(t===294?'000':((1<<done)-1).toString(16).toUpperCase().padStart(3,'0')),20)+
+        text(310,147,'拍末有效掩码 0x'+(t===294?'000':((1<<done)-1).toString(16).toUpperCase().padStart(3,'0')),20)+
         text(310,190,t===294?'读者确认，释放条目':t===293?'决选读取全部五个分支':done===11?'写齐，等决选读取':'还缺 '+(11-done)+' 项');
     }
   };
@@ -135,7 +146,7 @@ function scheduleViews(container,key,model,view,playerAt){
   const focus={
     '5/0':[63,128,192],'5/1':[128,256,383,384],'5/2':[64,1024,4095],
     '12/0':[32,79,80,141],'12/1':[80,144,168],'12/2':[109,237,261,292],
-    '13/0':[16,48,72],'13/1':[48,71,72,109],'13/2':[152,184,261,292],
+    '13/0':[16,48,72],'13/1':[48,71,72,109],'13/2':[56,80,144,168,208,213,285,316],
     '14/0':[40,56,80],'14/1':[56,144,168,316],'14/2':[208,213,285,316],
     '15/0':[2,10,16],'15/1':[23,63,87,103],'15/2':[16,192,200,231],
     '16/0':[8,27,33],'16/1':[19,25,37],'16/2':[37,41,44],

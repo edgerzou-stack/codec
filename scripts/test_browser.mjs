@@ -142,6 +142,20 @@ try{
           buttons[buttons.length-1].click();
           if(!d.querySelector('.explain [data-state=out]'))throw Error('result '+id);
           const slider=d.querySelector('input');
+          if(innerWidth===1440 && '1/5 1/6 2/3 3/0 4/1 6/3 7/10 8/4 8/5 9/0 10/2 11/9 19/1 20/2 20/20 21/7 22/4'.split(' ').includes(drawing.dataset.case)){
+            slider.value=slider.max;slider.dispatchEvent(new Event("input"));
+            const final=drawing.innerHTML;
+            for(let t=0;t<=+slider.max;t++){
+              slider.value=t;
+              slider.dispatchEvent(new Event('input'));
+              if(/undefined|NaN|Infinity/.test(drawing.textContent))throw Error('value '+drawing.dataset.case+' T'+t);
+              const details=d.querySelector('.explain').textContent;
+              for(const [a,b,, ,detail] of m.events){
+                if(a<=t&&t<b&&!details.includes(detail))throw Error('event '+drawing.dataset.case+' T'+t+' '+detail);
+              }
+            }
+            if(final!==drawing.innerHTML)throw Error('replay '+drawing.dataset.case);
+          }
           slider.value=0;slider.dispatchEvent(new Event('input'));
           d.querySelector('[aria-label=下拍]').click();
           if(+slider.value!==Math.min(1,+slider.max))throw Error('step '+id);
@@ -196,7 +210,7 @@ try{
   await new Promise(r=>setTimeout(r,150));
   assert.equal(await inspect("page===11 && Math.abs($('lesson-3').getBoundingClientRect().top)<35"),true);
   if(process.env.LAB_CAPTURE){
-    for(const id of [19,13,6,20,1,22,4,15]){
+    for(const id of [19,13,6,20,1,22,4,15,17,7]){
       await inspect('location.hash="p'+id+'"');
       await new Promise(r=>setTimeout(r,180));
       await inspect('jump(page===13?96:4)');
@@ -205,7 +219,7 @@ try{
       if(id===13)await inspect("const demo13=all('.demo')[1];demo13.open=true;demo13.querySelectorAll('.marks button')[1].click();demo13.closest('figure').scrollIntoView()");
       if(id===6)await inspect("all('.pathFigure')[3].scrollIntoView();all('.demo')[3].querySelector('.marks button:last-child').click()");
       if(id===1)await inspect("select('.lessonText').scrollIntoView();select('.demo').open=true");
-      const selectedCase={19:'19-e4-t4',13:'13-e1-t71',20:'20-e17-t2',22:'22-e3-t3',4:'4-e4-t3',15:'15-e0-t10',1:'1-e10-t3'}[id];
+      const selectedCase={19:'19-e4-t4',13:'13-e2-t208',17:'17-e1-t168',7:'7-e10-t7',20:'20-e17-t2',22:'22-e3-t3',4:'4-e4-t3',15:'15-e0-t10',1:'1-e10-t3'}[id];
       if(selectedCase)await inspect('location.hash="p'+selectedCase+'"');
       await new Promise(r=>setTimeout(r,200));
       const snap=await send('Page.captureScreenshot',{format:'png'});
