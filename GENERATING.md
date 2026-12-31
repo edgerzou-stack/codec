@@ -53,3 +53,12 @@ git status --short
 git diff --check
 git diff --stat
 ```
+
+## 离线实验首页
+
+修改 lab/ 下的模板、样式、模型或视图后执行 `python3 scripts/build_lab.py`，
+再用 `python3 scripts/build_lab.py --check` 比较生成结果。旧页标题按路径排序，
+更名或增减时同步核对 scripts/build_lab.py 中的映射。运行
+`node scripts/test_lab.js` 检查代价与流水。直接打开 index.html，
+搜索 HMVP 应有两项。默认播放至第七拍应输出 1、0、0、2，修改 λ 到 12
+应回到第零拍且最优等级变为零。

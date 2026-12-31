@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Codec Lab · 视频编码架构实验室</title>
+<style>*{box-sizing:border-box}
+body{margin:auto;max-width:1050px;padding:0 5%;background:#f5f5ee;color:#142d32;font:16px/1.7 system-ui}
+header,footer{padding:24px 0;border-bottom:1px solid #bccac3;display:flex;justify-content:space-between;margin-bottom:48px}
+a{color:inherit;text-decoration:none}
+small{display:block;color:#08695b;font:bold 13px/1.6 monospace;letter-spacing:1px}
+h1{font-size:clamp(30px,5vw,54px);letter-spacing:-.04em;margin:12px 0}
+h2{font-size:21px;margin:0 0 14px}
+p{max-width:760px;color:#486065}
+.grid,#pipe{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:24px 0}
+article,.grid a,details{padding:clamp(14px,2vw,24px);background:white;border:1px solid #dce2db;border-radius:16px}
+article+article{background:#12383c;color:white}
+article+article :is(p,small),strong{color:#baf7d8}
+strong{font-size:40px}
+label{display:block;margin-top:12px}
+input{width:100%;accent-color:#007762;padding:10px;font:inherit}
+input[type=range]{padding:0}
+table{width:100%;font:14px/2.3 monospace;text-align:center;border-collapse:collapse}
+.win{color:#142d32;background:#baf7d8}
+details{margin-bottom:20px}
+summary,button{cursor:pointer;font-weight:bold}
+button{background:#e6ede9;border:none;color:#12383c;padding:10px;border-radius:9px}
+#play,.busy,.grid a:hover{background:#baf7d8}
+#pipe{grid-template-columns:repeat(4,1fr)}
+#pipe button{line-height:2}
+#pipe [aria-pressed=true]{outline:2px solid #087566}
+#library{padding-top:50px}
+footer{font-size:13px}
+@media(max-width:720px){.grid{grid-template-columns:1fr}#pipe{grid-template-columns:1fr 1fr}table{font-size:12px}}
+</style>
+<header><b>▥　CODEC LAB</b><a href="#library">旧版资料 ↓</a></header>
+<main>
+<small>实验 01　 /　 率失真优化　 ·　 RDOQ</small>
+<h1>这个系数，值得保留吗？</h1>
+<p>量化把系数映射到有限的等级。把它舍成零能少写几个比特，却会增大重建误差。拖动 λ，观察哪一刻节省的码率足以抵消失真。</p>
+<section class="grid">
+<article id="controls"><h2>输入条件</h2></article>
+<article><small>最优等级　 /　 LEVEL</small><strong id="result"></strong>
+<table><thead><tr><th>等级</th><th>失真 D</th><th>码长 R</th><th>J = D + λR</th></tr></thead><tbody id="costs"></tbody></table>
+<p id="tip"></p></article>
+</section>
+<details open><summary>如何复算这笔代价</summary>
+<p>取步长 Δ = 2^((QP−4)/6)，只比较 0、⌊|x|/Δ⌋ 和它的下一个整数，恢复原符号后计算 D = (x−等级 × Δ)²。重复候选只算一次，同分优先小幅值。</p>
+<p>假定非零概率为 p。零的码长为 −log₂(1−p)，非零为 −log₂p + 1 个符号位 + ⌊log₂|等级|⌋ + 1 个幅值位。这里用幅值的二进制长度估价，未计边界信息。</p>
+<p>试一试默认的 x = 5、Δ = 4、p = ½。等级 1 的失真比零少 24，却多花 2 bit。把 λ 调到 12，两者打平。这里的 λ 表示每 bit 可接受的失真。</p></details>
+<article><small>微架构　 /　 4 STAGES</small><h2>跟踪四个系数穿过流水线</h2>
+<p>输入顺序为 x、−3、0、9。每拍最多接收一个系数，候选并行计算，无反压。点击阶段查看该拍寄存器中的数据。</p>
+<div id="pipe"></div><p id="probe"></p>
+<button id="play">播放</button> <button id="step">单步</button> <button id="reset">复位</button>　<output id="cycle"></output>
+<p id="out"></p></article>
+<p>模型边界　这是独立标量教学模型。概率固定，未模拟扫描位置、CABAC 状态反馈或标准整数变换。周期来自假定的四级流水，未做 RTL 或综合验证。</p>
+<section id="library"><small>原始资料　 /　 07 MODULES</small><h2>旧版文档库</h2>
+<input type="search" id="query" placeholder="搜索模块、标题或文件名，如 HMVP" aria-label="检索旧文档"><p id="count"></p>
+<div class="grid" id="links"><a href="modules/cabac/index.html"><small>熵编码 / CABAC</small>CABAC 与 EMC 架构 ↗</a>
+<a href="modules/deblock/cmodel_deblock_dashboard.html"><small>去块滤波 / DEBLOCK</small>去块滤波 C 模型 ↗</a>
+<a href="modules/inter_pred/html/inter_prediction_architecture.html"><small>帧间预测 / INTER_PRED</small>帧间预测架构 ↗</a>
+<a href="modules/inter_pred/html/inter_rdo_pipeline_optimization.html"><small>帧间预测 / INTER_PRED</small>插值与并发流水 ↗</a>
+<a href="modules/inter_pred/html/inter_rdo_timing_gantt.html"><small>帧间预测 / INTER_PRED</small>帧间 RDO 甘特图 ↗</a>
+<a href="modules/intra_pred/index.html"><small>帧内预测 / INTRA_PRED</small>帧内预测架构 ↗</a>
+<a href="modules/rate_control/html/rate_control_dashboard.html"><small>码率控制 / RATE_CONTROL</small>码率控制与缓冲 ↗</a>
+<a href="modules/rdo/html/HMVP_RDO_Pipeline_Optimization.html"><small>率失真优化 / RDO</small>HMVP 流水线优化 ↗</a>
+<a href="modules/rdo/html/VVC_CTU_HMVP_List.html"><small>率失真优化 / RDO</small>CTU 内的 HMVP 列表 ↗</a>
+<a href="modules/rdo/html/index.html"><small>率失真优化 / RDO</small>RDO 架构总览 ↗</a>
+<a href="modules/rdo/html/intra_inter_scabac_dashboard.html"><small>率失真优化 / RDO</small>帧内与帧间 SCABAC ↗</a>
+<a href="modules/rdo/html/pipeline_combined.html"><small>率失真优化 / RDO</small>流水线 · 组合 ↗</a>
+<a href="modules/rdo/html/pipeline_comparison_animation.html"><small>率失真优化 / RDO</small>流水线 · 动画对比 ↗</a>
+<a href="modules/rdo/html/pipeline_comparison_static.html"><small>率失真优化 / RDO</small>流水线 · 静态对比 ↗</a>
+<a href="modules/rdo/html/pipeline_final.html"><small>率失真优化 / RDO</small>流水线 · 定稿 ↗</a>
+<a href="modules/rdo/html/pipeline_interactive.html"><small>率失真优化 / RDO</small>流水线 · 交互 ↗</a>
+<a href="modules/rdo/html/pipeline_interleaved.html"><small>率失真优化 / RDO</small>流水线 · 交织 ↗</a>
+<a href="modules/rdo/html/pipeline_optimized.html"><small>率失真优化 / RDO</small>流水线 · 优化 ↗</a>
+<a href="modules/rdo/html/rdoq_hardware_dashboard.html"><small>率失真优化 / RDO</small>RDOQ 硬件架构 ↗</a>
+<a href="modules/rdo/html/vvc_rdo_transform_dashboard_interactive.html"><small>率失真优化 / RDO</small>VVC 变换核心 ↗</a>
+<a href="modules/sao/cmodel_emc_dashboard.html"><small>样点自适应偏移 / SAO</small>EMC 熵编码（SAO 目录） ↗</a>
+<a href="modules/sao/cmodel_sao_dashboard.html"><small>样点自适应偏移 / SAO</small>SAO C 模型 ↗</a></div></section>
+<footer>Codec Lab　·　CC BY-NC 4.0　·　新版实验可离线使用，部分旧页依赖网络。</footer>
+</main><script>function evaluate(x, qp, lambda, p) {
+  const delta = 2 ** ((qp - 4) / 6);
+  const base = Math.floor(Math.abs(x) / delta);
+  const rows = [...new Set([0, base, base + 1])].map(m => {
+    const level = Math.sign(x || 1) * m || 0;
+    const d = (x - level * delta) ** 2;
+    const r = m ? -Math.log2(p) + 2 + Math.floor(Math.log2(m)) : -Math.log2(1-p);
+    return {level, d, r, j:d + lambda * r};
+  });
+  return {x, delta, rows, best: rows.reduce((a,b) => a.j <= b.j ? a : b)};
+}
+function pipeline(data, tick) {
+  return Array.from({length:4}, (_, i) => data[tick - i - 1]);
+}
+if (typeof module !== 'undefined') module.exports = {evaluate, pipeline};
+
+const el = id => document.getElementById(id);
+const fields = [
+  ['变换系数 x',-32,32,5,1],['量化参数 QP',4,40,16,1],
+  ['码率权重 λ',0,64,4,0.5],['非零概率 p',0.1,0.9,0.5,0.1]
+].map(([name,min,max,value,step]) => {
+  const label = document.createElement('label');
+  label.innerHTML = name+'　<output></output><input type="range">';
+  el('controls').append(label);
+  const input = label.querySelector('input');
+  Object.assign(input,{min,max,step,value,oninput:resetLab});
+  return input;
+});
+let tick, data, timer, selected = 0;
+const fmt = n => n.toFixed(2);
+function resetLab(){
+  stopPlay();
+  tick = 0;
+  const [x,qp,l,p] = fields.map(f => {
+    f.previousElementSibling.value = f.value;
+    return Number(f.value);
+  });
+  data = [x,-3,0,9].map(v => evaluate(v,qp,l,p));
+  const {rows,best,delta} = data[0];
+  el('result').textContent = best.level;
+  el('costs').innerHTML = rows.map(r => '<tr class="'+(r===best?'win':'')+'">'+
+    [r.level,fmt(r.d),fmt(r.r),fmt(r.j)].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('');
+  el('tip').textContent = '步长 '+fmt(delta)+'　·　重建值 '+fmt(best.level*delta)+'　·　按未舍入代价判决';
+  draw();
+}
+function draw(){
+  const stages = pipeline(data,tick);
+  el('pipe').replaceChildren();
+  ['候选生成','失真计算','码率估计','代价判决'].forEach((name,i)=>{
+    const slot = stages[i], b = document.createElement('button');
+    b.className = slot?'busy':'';
+    b.setAttribute('aria-pressed',i===selected);
+    b.innerHTML = name+'<br>'+(slot?'#'+(tick-i)+' · x='+slot.x:'空闲');
+    b.onclick = ()=>{selected=i;draw();el('pipe').children[i].focus()};
+    el('pipe').append(b);
+  });
+  const slot = stages[selected];
+  el('probe').textContent = slot ? ['候选等级','D','R (bit)','J'][selected]+'　'+
+    slot.rows.map(r=>[r.level,fmt(r.d),fmt(r.r),fmt(r.j)][selected]).join(' / ') : '选中阶段暂无有效输入';
+  el('cycle').value = '第 '+tick+' / 7 拍';
+  el('out').textContent = '已输出等级　'+(data.slice(0,Math.max(0,tick-3)).map(v=>v.best.level).join(' → ')||'等待首项');
+}
+function stopPlay(){
+  clearInterval(timer);
+  timer = null;
+  el('play').textContent = '播放';
+}
+function advance(){
+  tick = tick===7 ? 1 : tick+1;
+  if(tick===7) stopPlay();
+  draw();
+}
+el('play').onclick = ()=>{
+  if(timer) return stopPlay();
+  timer = setInterval(advance,650);
+  el('play').textContent = '暂停';
+};
+el('step').onclick = ()=>{stopPlay();advance()};
+el('reset').onclick = resetLab;
+el('query').oninput = ()=>{
+  let n = 0;
+  for(const a of el('links').children){
+    a.hidden = !(a.textContent+' '+a.getAttribute('href')).toLowerCase().includes(el('query').value.trim().toLowerCase());
+    if(!a.hidden) n++;
+  }
+  el('count').textContent = n+' 篇匹配文档';
+};
+el('query').oninput();
+resetLab();
+</script></html>
