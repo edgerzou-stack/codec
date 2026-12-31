@@ -359,6 +359,12 @@ article .pixelGroups div:not(.plate){margin:0}
 .rdSub .plRead{font-weight:700;color:#075852;padding:4px 0}
 .rdSub .plWhy{font-size:14px}
 
+/* Reserve vertical space before the first drawing and retain the measured
+   block height when it leaves the reading window. */
+.caseSlot{display:flow-root;min-height:0}
+.caseSlot:has(>.pathFigure:not([data-scene])){min-height:2100px}
+.caseSlot+.caseSlot{border-top:2px solid #d2e0dc;padding-top:22px}
+
 .liveDiagram .algoStep{container-type:inline-size;min-width:0;overflow-wrap:anywhere}
 .liveDiagram .algHead{position:static;display:flex;gap:10px;align-items:center;padding:4px 0 9px;height:auto;background:none;color:#153e51;font:650 15px/1.5 system-ui;white-space:normal}
 .liveDiagram .algHead strong{border-radius:4px;background:#163d4f;color:white;padding:3px 9px;font:650 14px/1.5 monospace}
@@ -447,14 +453,14 @@ article .pixelGroups div:not(.plate){margin:0}
 <div id="summary"></div><p id="intro"></p>
 <div class="anchors"><a href="#reader">开始推导 ↓</a><a href="#special" id="jumpSpecial">专项动画</a><a href="#hardware">原始架构</a><a href="#scene">概览与时序</a><a href="#worked">算例与约束</a><a href="#legacy">查阅原件</a></div>
 <section id="reader"><details class="contents"><summary><b id="readerTitle"></b> · <span id="readerCount"></span></summary><div id="toc"></div></details><article></article></section>
-<h2 class="endTitle">本章架构参考 · 原始配置</h2><p id="engineering"></p><div id="special"></div>
+<h2 class="endTitle">本章架构参考 · 原始配置</h2><p id="engineering"></p><div id="references"><div id="special"></div>
 <section id="hardware" aria-label="算法与硬件逐拍演示"></section>
 <section id="scene">
 <div class="cap"><b id="kind"></b><span id="clock"></span></div>
 <div id="diagram"></div>
 <div class="transport"><button id="play">▶ 播放</button><button id="back" aria-label="后退一步">◀</button><button id="next" aria-label="前进一步">▶</button><button id="start">复位</button><input aria-label="进度" type="range" min="0" id="seek"><select aria-label="速度" id="speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></div>
 <div id="caption"></div></section>
-<div id="detail"></div>
+<div id="detail"></div></div>
 <section id="worked"><h2>跟着数据走一遍</h2><p id="example"></p><div class="call"><b>设计复核</b><p id="check"></p></div></section>
 <section id="legacy"><h2>原始资料</h2><a id="source" target="_blank" rel="noopener">查看历史版本与原始控件 ↗</a></section>
 <footer><a href="#hardware">↑ 返回架构图</a><a id="nextPage"></a></footer></template>
@@ -4051,7 +4057,7 @@ if(typeof module!=='undefined')module.exports=replaySchedule;
 
 'use strict';
 // One trace supplies every view, including seeking, event boundaries and the port history.
-function liveExample(key,v){
+function liveExample(key,v,summaryOnly=false){
   const n=Number(key.split('/')[0]);
   const [calculate,replay]=[1,11,19,21].includes(n)?[calcEntropy,replayEntropy]:
     [8,9,10,20].includes(n)?[calcCore,replayCore]:[5,12,13,14,15,16,17,18].includes(n)?
@@ -4060,6 +4066,7 @@ function liveExample(key,v){
   const explain=[1,11,19,21].includes(n)?teachSyntax:[8,9,10,20].includes(n)?teachMatrix:
     n===7?teachRate:[5,12,13,14,15,16,17,18].includes(n)?teachOrder:teachPixels;
   const story=explain(key,v,calc);
+  if(summaryOnly)return {question:calc.title,given:calc.input,rule:calc.rule,solution:calc.result,story};
   const trace=replay(key,v,calc);
   const steps=[],events=[],prior=[];
   let index=-1;
@@ -5373,12 +5380,14 @@ function scheduleViews(container,key,model,view,playerAt){
     if(interactive&&container.dataset)container.dataset.scale=model.scale??'auto';
     if(container.ownerDocument){
       let width=0;
-      new ResizeObserver(()=>{
+      const observer=new ResizeObserver(()=>{
         if(target.clientWidth&&target.clientWidth!==width){
           width=target.clientWidth;
           target.innerHTML=frame(now);
         }
-      }).observe(container);
+      });
+      observer.observe(container);
+      container.disconnectLayout=()=>observer.disconnect();
       container.onkeydown=e=>{
         if((e.key==='Enter'||e.key===' ')&&e.target.matches('.pipelineSvg [data-at]')){
           e.preventDefault();
@@ -6720,12 +6729,22 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
   {
     demo.querySelector('.samples summary').textContent='接口时序 · 点击采样沿回看';
     const panel=demo.querySelector('.cycleControls');
-    new MutationObserver(()=>{
+    const buttons=new MutationObserver(()=>{
       stripe.querySelector('[data-run]').textContent=panel.querySelector('.localControls button').textContent;
-    }).observe(panel,{attributes:true,attributeFilter:['class']});
-    new ResizeObserver(()=>{
+    });
+    buttons.observe(panel,{attributes:true,attributeFilter:['class']});
+    const layout=new ResizeObserver(()=>{
       if(stripe.clientWidth&&stripe.clientWidth!==timingWidth)paintTiming(player.time);
-    }).observe(stripe);
+    });
+    layout.observe(stripe);
+    figure.dispose=()=>{
+      buttons.disconnect();
+      layout.disconnect();
+      area.disconnectLayout?.();
+      player.halt();
+      if(localStop===player.halt)localStop=()=>{};
+      if(pause===player.halt)pause=()=>{};
+    };
   }
   const next=(times,t)=>times.find(x=>x>t)??times[0];
   const player=clockPanel(demo.querySelector('.cycleControls'),view.last,t=>{
@@ -6831,6 +6850,7 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
     replacement.querySelector('.samples').open=demo.querySelector('.samples').open;
     replacement.querySelector('.proof').open=demo.querySelector('.proof').open;
     const restoreFocus=figure.contains(figure.getRootNode().activeElement);
+    figure.dispose();
     figure.replaceWith(replacement);
     if(restoreFocus)replacement.querySelector('.calcPick [aria-pressed=true]').focus({preventScroll:true});
     return replacement;
@@ -6877,6 +6897,17 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
       position=Math.min(b+offset,(timing.jumps[k+1]??timing.finish)-1);
     }
   }
+  // Retain values only. A reference to the player would keep the trace and SVG alive.
+  figure.snapshot=()=>({
+    variant,t:player.time,style,lambda:model.lambda,pane:figure.dataset.pane,
+    track:model.track,scale:model.scale,projection:model.projection,
+    open:demo.open,proof:demo.querySelector('.proof').open,samples:demo.querySelector('.samples').open,
+    code:figure.querySelector('.codeRule')?.open
+  });
+  demo.open=settings.open??true;
+  demo.querySelector('.samples').open=settings.samples??true;
+  demo.querySelector('.proof').open=!!settings.proof;
+  if(settings.code)figure.querySelector('.codeRule').open=true;
   player.go(position??0);
   return figure;
 }
@@ -6894,9 +6925,9 @@ function chapterBody(){
     const practice=document.createElement('div');
     practice.className='practice';
     paths.forEach((path,i)=>{
-      const f=pathFigure(path,(index+1)+'–'+(i+1),chapter.cycles[routeIndex],page+'/'+routeIndex++);
-      textIndex[page]+=' '+[...course[page],title,...Array.from(f.querySelectorAll('h3,.scenario,.motivation,.effect,.mapping'),el=>el.textContent)].join(' ').toLowerCase();
-      practice.append(f);
+      const number=(index+1)+'–'+(i+1),key=page+'/'+routeIndex;
+      const base=chapter.cycles[routeIndex++];
+      practice.append(caseSlot(path,number,base,key,title));
     });
     const content=document.createElement('details');
     content.className='engineering';
@@ -6911,6 +6942,8 @@ function chapterBody(){
   $('readerTitle').textContent='本章目录　·　'+chapter.sections.length+' 节';
   $('readerCount').textContent=chapter.sections.reduce((n,s)=>n+s.paths.length,0)+' 个分节算例';
   $('summary').textContent=chapter.sections.length+' 节　/　'+$('readerCount').textContent;
+}
+function specialViews(){
   $('special').replaceChildren();
   operationView();
   if(chapter.flows){transformPanel();transposeView();}
@@ -7028,6 +7061,47 @@ function transposeView(){
     $('layoutChoices').append(button);
   }
   draw('4x8-col');
+}
+
+// Keep searchable prose in document order, even when the graphics are absent.
+function caseSlot(path,number,base,key,title){
+  const id='p'+key.replace('/','-e');
+  const slot=document.createElement('div');
+  slot.className='caseSlot';
+  const summary=document.createElement('figure');
+  summary.id=id;
+  summary.className='pathFigure';
+  const brief=base.runs?base:liveExample(key,0,true);
+  const story=brief.story??storyFor(key,0,brief);
+  textIndex[page]+=' '+[...course[page],title,brief.question,story.scene,story.why,story.effect,story.hardware].join(' ').toLowerCase();
+  summary.innerHTML='<figcaption><b>例 '+number+'</b><a href="#'+id+'">查看推导</a></figcaption>'+
+    '<h3>'+esc(brief.question)+'</h3><p class="scenario">'+esc(story.scene)+'</p><p class="motivation">'+esc(story.why)+'</p>'+
+    '<p class="derivation">'+esc(brief.solution)+'</p><p class="effect">'+esc(story.effect)+'</p><p class="mapping">'+esc(story.hardware)+'</p>';
+  slot.append(summary);
+  let saved={};
+  slot.load=()=>{
+    if(slot.firstElementChild===summary){
+      const f=pathFigure(path,number,base,key,saved.variant,saved.t,saved);
+      slot.replaceChildren(f);
+      slot.style.minHeight='';
+    }
+    return slot.firstElementChild;
+  };
+  slot.release=()=>{
+    const f=slot.firstElementChild;
+    if(f===summary||slot.pinned||key==='17/0'&&root.syncControl)return;
+    saved=f.snapshot();
+    slot.style.minHeight=slot.getBoundingClientRect().height+'px';
+    f.dispose();
+    for(const selector of ['h3','.scenario','.motivation','.derivation','.effect','.mapping']){
+      summary.querySelector(selector).textContent=f.querySelector(selector).textContent;
+    }
+    summary.dataset.tick=saved.t;
+    summary.dataset.scene=f.dataset.scene;
+    slot.replaceChildren(summary);
+  };
+  nearby.observe(slot);
+  return slot;
 }
 
 // Topic-specific diagrams. Indices indicate events rather than hardware cycles.
@@ -7453,7 +7527,7 @@ function mountTailControl(){
   };
   const go=i=>clock().go(i+chapter.hardware.origin);
   go(0);
-  return {go,halt:()=>clock().halt()};
+  return {go,halt:()=>clock().halt(),disconnect(){observer.disconnect();root.syncControl=null}};
 }
 
 const $=id=>root.getElementById(id);
@@ -7640,11 +7714,54 @@ function updateTime(){
   $('engineering').textContent=chapter.intro;
   for(const key of ['example','check']) $(key).textContent=chapter[key];
   $('kind').textContent=chapter.time?'原始流水时序 · 周期':'算法数据流 · 教学轨迹';
-  if(chapter.time)timeline();else map();
-  $('seek').max=limit;
-  jump(0);
   chapterBody();
-  const hw=page===17?mountTailControl():renderHardware(chapter.hardware,null);
+  let hw,lastPort,lastTime,wide;
+  function prepare(){
+    if(hw)return hw;
+    if(tick==null){
+      if(chapter.time)timeline();else map();
+      $('seek').max=limit;
+      jump(0);
+      specialViews();
+    }
+    $('hardware').style.minHeight='';
+    if(page===17){
+      const slot=$('p17-e0').parentElement;
+      const resume=slot.firstElementChild.snapshot||slot.firstElementChild.dataset.tick!=null;
+      const f=slot.load(),t=f.sharedClock.time;
+      hw=mountTailControl();
+      if(resume)f.sharedClock.go(t);
+    }else{
+      hw=renderHardware(chapter.hardware,lastTime??null);
+      if(lastPort!=null)select('.part[data-port="'+lastPort+'"]').dispatchEvent(new MouseEvent('click'));
+      if(wide)select('#hardware .zoom').click();
+    }
+    return hw;
+  }
+  const panels=$('references');
+  panels.load=prepare;
+  panels.release=()=>{
+    if(!hw||panels.pinned)return;
+    stop();
+    if(panels.querySelector('.running'))localStop();
+    if(page===17){
+      hw.disconnect();
+      const slot=$('p17-e0').parentElement,rect=slot.getBoundingClientRect();
+      if(rect.bottom< -640||rect.top>innerHeight+640)slot.release();
+    }else{
+      lastPort=select('.part.picked')?.dataset.port;
+      lastTime=hw.time+(chapter.hardware.origin||0);
+      wide=!!select('.schematic.wide');
+      if(localStop===hw.halt)localStop=()=>{};
+      if(pause===hw.halt)pause=()=>{};
+    }
+    const panel=$('hardware');
+    panel.style.minHeight=panel.offsetHeight+'px';
+    panel.onclick=null;
+    panel.replaceChildren();
+    hw=null;
+  };
+  nearby.observe(panels);
   $('jumpSpecial').textContent=chapter.time?'区间明细':page===20?'FLOW 八路回放':'专项动画';
   $('jumpSpecial').href='#p'+page+'-view';
 
@@ -7658,9 +7775,10 @@ if(page===order.at(-1)){
 }
 all('.anchors a:not(#jumpSpecial),footer a:first-child').forEach(a=>a.onclick=e=>{
   e.preventDefault();
+  if(a.hash!=='#reader')prepare();
   select(a.hash).scrollIntoView();
 });
-return {root,$,select,all,chapter,hw,stop,jump,get tick(){return tick},get timer(){return timer},get limit(){return limit},get visible(){return visible}};
+return {root,$,select,all,chapter,prepare,get hw(){return prepare()},stop,jump,get tick(){return tick},get timer(){return timer},get limit(){return limit},get visible(){return visible}};
 
 }
 function mountLabs(root){
@@ -8271,6 +8389,14 @@ function lesson(id,title,intro,fields,compute,source){
 const chapters=new Map(),volume=$('volume');
 let pause=()=>{};
 function claimClock(halt){pause();pause=halt}
+// Prefetch one reading window. Ignore obsolete notifications after a deep jump.
+const nearby=new IntersectionObserver(entries=>{
+  for(const {target} of entries){
+    const rect=target.getBoundingClientRect();
+    if(rect.bottom>=-640&&rect.top<=innerHeight+640)target.load();
+    else target.release?.();
+  }
+},{rootMargin:'640px 0px'});
 const sheet=new CSSStyleSheet();
 sheet.replaceSync(select('style').textContent);
 for(const id of order){
@@ -8288,21 +8414,26 @@ const labs=document.createElement('div');
 labs.id='labs';
 volume.append(labs);
 const labRoot=labs.attachShadow({mode:'open'});
-labRoot.append($('labTemplate').content.cloneNode(true));
-mountLabs(labRoot);
 const labIds=['basics','intra','inter','transform','quant','scalar','scan','schedule','cabac','deblock','sao','alf','rc','system','library'];
-const labNav=document.createElement('div');
-labNav.className='grid';
-labRoot.prepend(labNav);
-for(const id of labIds){
-  const lesson=labRoot.getElementById(id);
-  lesson.hidden=false;
-  labRoot.getElementById('lessons').append(lesson);
-  const link=document.createElement('a');
-  link.href='#'+id;
-  link.textContent=lesson.querySelector('h1,h2').textContent;
-  labNav.append(link);
+function loadLabs(){
+  if(labRoot.firstChild)return;
+  labRoot.append($('labTemplate').content.cloneNode(true));
+  mountLabs(labRoot);
+  const labNav=document.createElement('div');
+  labNav.className='grid';
+  labRoot.prepend(labNav);
+  for(const id of labIds){
+    const lesson=labRoot.getElementById(id);
+    lesson.hidden=false;
+    labRoot.getElementById('lessons').append(lesson);
+    const link=document.createElement('a');
+    link.href='#'+id;
+    link.textContent=lesson.querySelector('h1,h2').textContent;
+    labNav.append(link);
+  }
 }
+labs.load=loadLabs;
+nearby.observe(labs);
 directory();
 function highlight(id){
   if(id===page)return;
@@ -8312,6 +8443,7 @@ function highlight(id){
 function locate(){
   const hash=location.hash.slice(1);
   if(labIds.includes(hash)){
+    loadLabs();
     (hash==='basics'?labs:labRoot.getElementById(hash)).scrollIntoView();
     return;
   }
@@ -8320,6 +8452,9 @@ function locate(){
   const id=+match[1],suffix=match[2]||'',c=chapters.get(id);
   highlight(id);
   let target=c.root.host;
+  const entry=suffix.match(/^e(\d+)(?:-|$)/);
+  if(entry)c.$('p'+id+'-e'+entry[1])?.parentElement.load();
+  if(suffix==='view')c.prepare();
   if(suffix==='view')target=c.$('special');
   if(/^s\d+$/.test(suffix))target=c.$('lesson-'+suffix.slice(1));
   if(/^t\d+$/.test(suffix)){

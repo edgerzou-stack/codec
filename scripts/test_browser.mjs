@@ -87,7 +87,10 @@ try{
     await send('Emulation.setDeviceMetricsOverride',{width:w,height:1000,deviceScaleFactor:1,mobile:w<500});
     await checkCase(send,inspect,opts.case,w);
   }
-  else await checkAll(send,inspect);
+  else {
+    if(!subset)await checkReading(send,inspect);
+    await checkAll(send,inspect);
+  }
   assert.deepEqual(errors,[]);
   console.log('Assertions complete',focus?opts.case+' @ '+opts.width:subset?'chapter '+opts.chapter:'full offline, links, search, keyboard');
 }finally{
@@ -99,6 +102,8 @@ console.log('Browser closed cleanly',focus?'focused':'full');
 async function checkCase(send,inspect,fid,width){
   const [id,i]=fid.slice(1).split('-e').map(Number);
   await inspect("chapters.get("+id+").$('"+fid+"')?.scrollIntoView()");
+  await inspect("chapters.get("+id+").$('"+fid+"').parentElement.load();void 0");
+  if(id===17)await inspect("chapters.get(17).prepare();void 0");
   const samples=await inspect(`(()=>{
     const id=${id},i=${i},fid='p'+id+'-e'+i,key=id+'/'+i;
     const {$,chapter}=chapters.get(id),base=chapter.cycles[i];
@@ -365,12 +370,13 @@ async function checkCase(send,inspect,fid,width){
 async function checkAll(send,inspect){
   const ids=subset??Array.from({length:22},(_,i)=>i+1);
   const routes=subset?await inspect('order.reduce((n,i)=>n+chapters.get(i).chapter.cycles.length,0)'):181;
+  await inspect('loadLabs()');
   assert.deepEqual(await inspect(`[chapters.size,all('.lessonHost').length,
     order.reduce((n,i)=>n+chapters.get(i).all('.pathFigure').length,0),
     labIds.filter(id=>labRoot.getElementById(id).getBoundingClientRect().height>0).length]`),[ids.length,ids.length,routes,15]);
   if(ids.includes(6)&&ids.includes(17)){
     await inspect(`(()=>{
-      const f=chapters.get(6).$('p6-e0');
+      const f=chapters.get(6).$('p6-e0').parentElement.load();
       f.querySelectorAll('.calcPick button')[1].click();
       const e=chapters.get(6).$('p6-e0');
       e.querySelector('[aria-label=下拍]').click();
@@ -389,13 +395,14 @@ async function checkAll(send,inspect){
   }
   for(const width of [375,1440]){
     await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:width<500});
-    const count=await inspect(`(()=>{
+    const count=await inspect(`(async()=>{
       let count=0;
       for(const id of order){
         const c=chapters.get(id);
         if(!(c.$('reader').compareDocumentPosition(c.$('hardware'))&4))throw Error('order '+id);
         if(c.select('.tutorial,.walkControls'))throw Error('detached example '+id);
-        for(const f of c.all('.pathFigure')){
+        for(const slot of c.all('.caseSlot')){
+          const f=slot.load();
           if(f.querySelectorAll('.calcPick').length!==1||f.querySelectorAll('input').length!==(f.id==='p17-e0'?2:1)||
             !f.querySelector('.effect').textContent||!f.querySelector('.mapping').textContent||
             !f.querySelector('[data-case]').clientWidth)throw Error('incomplete '+f.id);
@@ -409,7 +416,10 @@ async function checkAll(send,inspect){
           const sets=f.querySelector('.pixelGroups');
           if(sets&&sets.scrollWidth>sets.clientWidth+1)throw Error('matrix width '+f.id);
           count++;
+          const rect=slot.getBoundingClientRect();
+          if(rect.bottom< -640||rect.top>innerHeight+640)slot.release();
         }
+        await new Promise(r=>setTimeout(r,20));
       }
       return count;
     })()`);
@@ -438,6 +448,7 @@ async function checkAll(send,inspect){
           location.hash='p'+id;
           await new Promise(resolve=>setTimeout(resolve,65));
           const {$,all,select,chapter}=chapters.get(id);
+          chapters.get(id).prepare();
           const model=chapter.hardware;
           if(id===17){
             const slider=select('.ctrlTime');
@@ -448,6 +459,7 @@ async function checkAll(send,inspect){
                  document.documentElement.scrollWidth>innerWidth)throw Error('shared clock '+t);
               total++;
             }
+            $('references').release();
             continue;
           }
           if(page!==id||all('.assembly').length!==model.nodes.length||all('.part').length!==model.signals.length||document.documentElement.scrollWidth>innerWidth)throw Error('hardware width '+id);
@@ -499,6 +511,7 @@ async function checkAll(send,inspect){
         location.hash='p'+id;
         await new Promise(r=>setTimeout(r,60));
         const instance=chapters.get(id);
+        instance.prepare();
         const {$,select,all,chapter,jump,visible,limit}=instance;
         if(page!==id || document.documentElement.scrollWidth>innerWidth) throw Error('page or width '+id);
         if(chapter.time){
@@ -527,10 +540,10 @@ async function checkAll(send,inspect){
           const practice=block.querySelector('.practice');
           if(!practice.querySelector('.pathFigure'))throw Error('missing route '+id);
         }
-        all('.pathFigure').forEach((f,i)=>{
-          if(!chapter.cycles[i].runs)f.querySelectorAll('.calcPick button')[2].click();
-        });
-        all('.demo').forEach((d,i)=>{
+        for(const [i,slot] of all('.caseSlot').entries()){
+          const item=slot.load();
+          if(!chapter.cycles[i].runs)item.querySelectorAll('.calcPick button')[2].click();
+          const d=slot.querySelector('.demo');
           d.open=true;
           const drawing=d.querySelector('[data-case]');
           if(!drawing||drawing.dataset.case!==id+'/'+i||!drawing.children.length)throw Error('illustration '+id+'/'+i);
@@ -582,8 +595,6 @@ async function checkAll(send,inspect){
           d.querySelector('[aria-label=下拍]').click();
           if(+slider.value!==Math.min(1,+slider.max))throw Error('step '+id);
           d.open=true;
-        });
-        for(const [i,m] of chapter.cycles.entries()){
           const fid='p'+id+'-e'+i;
           const f=$(fid);
           function checkLesson(f,model,variant){
@@ -656,6 +667,7 @@ async function checkAll(send,inspect){
               report.switches++;
             }
           }
+          slot.release();
         }
         for(const ctl of all('.scope .localControls input')){
           ctl.value=ctl.max;ctl.dispatchEvent(new Event('input'));
@@ -684,6 +696,7 @@ async function checkAll(send,inspect){
           if(all('#coeffView td').length!==1024)throw Error('TU32');
         }
         if(document.documentElement.scrollWidth>innerWidth)throw Error('detail width '+id);
+        $('references').release();
       }
       return report;
     })()`);
@@ -729,7 +742,7 @@ async function checkAll(send,inspect){
   if(!ids.includes(13))return;
   await inspect("location.hash='p13'");
   await new Promise(r=>setTimeout(r,180));
-  await inspect("chapters.get(page).$('play').click()");
+  await inspect("chapters.get(page).prepare();chapters.get(page).$('play').click()");
   await new Promise(r=>setTimeout(r,300));
   assert.ok(await inspect("chapters.get(page).tick>0 && chapters.get(page).timer!==null"));
   await inspect("chapters.get(page).stop()");
@@ -802,4 +815,76 @@ async function checkAll(send,inspect){
     return last.includes('1 → 0 → 0 → 2') && last===el('out').textContent;
   })()`),true);
   assert.deepEqual(errors,[]);
+}
+
+// Exercise the shipping document through normal scrolling, before faulting in
+// individual cases for the exhaustive numerical checks. No chapter filtering.
+async function checkReading(send,inspect){
+  const stats=async label=>{
+    const {usedSize}=await send('Runtime.getHeapUsage');
+    const counts=await inspect(`(()=>{
+      const roots=[...chapters.values()];
+      const count=s=>roots.reduce((n,c)=>n+c.all(s).length,0);
+      return {chapters:roots.length,sections:count('.lessonText'),slots:count('.caseSlot'),
+        live:count('.demo'),boards:count('#hardware svg'),labs:!!labRoot.firstChild};
+    })()`);
+    console.log(label,counts,'JS heap MiB',Math.round(usedSize/1048576));
+    assert.equal(counts.chapters,22);
+    assert.equal(counts.sections,143);
+    assert.equal(counts.slots,181);
+    assert.ok(counts.live<=4);
+    return counts;
+  };
+  const first=await stats('Initial');
+  assert.ok(first.live>0&&!first.boards&&!first.labs);
+  const navigate=async hash=>{
+    await inspect("location.hash='"+hash+"'");
+    await new Promise(resolve=>setTimeout(resolve,220));
+  };
+  await inspect(`(()=>{const box=$('find');box.value='缓冲';box.oninput();
+    if(!select('nav [href="#p7"]'))throw Error('directory search');
+    box.value='';box.oninput()})()`);
+  await navigate('p15-e2-t16-a-debug');
+  assert.equal(await inspect("chapters.get(15).$('p15-e2').querySelector('.stallPanel').dataset.mode"),'debug');
+  await navigate('p17-e0-t23-groups');
+  assert.equal(await inspect("!!chapters.get(15).$('p15-e2').querySelector('.demo')"),false);
+  await inspect("chapters.get(17).$('p17-e0').querySelector('[data-price=\"0.56\"]').click()");
+  await navigate('p6-t3');
+  await inspect("chapters.get(6).select('.part').dispatchEvent(new MouseEvent('click'))");
+  await navigate('p15-e2');
+  assert.deepEqual(await inspect(`(()=>{const f=chapters.get(15).$('p15-e2');
+    return [f.dataset.tick,f.querySelector('.stallPanel').dataset.mode,!!chapters.get(6).select('.part')]})()`),['16','debug',false]);
+  await navigate('p17-e0');
+  assert.deepEqual(await inspect(`(()=>{const f=chapters.get(17).$('p17-e0');
+    const state=f.snapshot();f.querySelector('[data-price="2"]').click();
+    return [state.lambda,state.t,state.projection,+state.pane]})()`),[0.56,23,'group',6]);
+  await inspect("chapters.get(6).$('references').scrollIntoView()");
+  await new Promise(r=>setTimeout(r,250));
+  assert.ok(await inspect("chapters.get(6).select('.part.picked')!==null&&chapters.get(6).hw.time===3"));
+  // Finish the restore test with no port selected before the probe toggle test.
+  await inspect("chapters.get(6).select('.probe button').click()");
+  assert.equal(await inspect("!!chapters.get(6).select('.part.picked')"),false);
+  await stats('Revisit');
+  await navigate('scalar');
+  assert.ok(await inspect("!!labRoot.getElementById('scalar')"));
+  for(const width of [375,1440]){
+    await send('Emulation.setDeviceMetricsOverride',{width,height:960,deviceScaleFactor:1,mobile:width<500});
+    const peak=await inspect(`(async()=>{
+      let peak=0;
+      for(const id of order){
+        const slot=chapters.get(id).select('.caseSlot');
+        slot.scrollIntoView();
+        for(let j=0;j<25&&!slot.querySelector('.demo');j++)await new Promise(r=>setTimeout(r,24));
+        await new Promise(r=>setTimeout(r,60));
+        if(!slot.querySelector('.timingSvg svg')||slot.getBoundingClientRect().bottom<=0||slot.getBoundingClientRect().top>=innerHeight)
+          throw Error('lazy scroll '+id+' '+innerWidth);
+        peak=Math.max(peak,order.reduce((n,i)=>n+chapters.get(i).all('.demo').length,0));
+      }
+      return peak;
+    })()`);
+    console.log('Scrolled all chapters',width,'peak live examples',peak);
+    assert.ok(peak<=4);
+  }
+  await navigate('p6');
+  await stats('After scroll');
 }

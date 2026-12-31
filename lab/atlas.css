@@ -356,3 +356,9 @@ article .pixelGroups div:not(.plate){margin:0}
 .rdSub .plFocus{background:#fff4d8;color:#7e400b;padding:6px 10px}
 .rdSub .plRead{font-weight:700;color:#075852;padding:4px 0}
 .rdSub .plWhy{font-size:14px}
+
+/* Reserve vertical space before the first drawing and retain the measured
+   block height when it leaves the reading window. */
+.caseSlot{display:flow-root;min-height:0}
+.caseSlot:has(>.pathFigure:not([data-scene])){min-height:2100px}
+.caseSlot+.caseSlot{border-top:2px solid #d2e0dc;padding-top:22px}

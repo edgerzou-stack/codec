@@ -134,3 +134,9 @@ node scripts/test_entropy.js --reference
 用 scripts/test_event_timing.js 核对各输入的采样和边界，再用浏览器检查切换时的游标、探针、回退和文字布局。更新配套实验图后先生成 experiments.html，再生成 index.html，最后对两个构建脚本分别执行 --check。
 
 浏览器内存有限时可用 `node scripts/test_browser.mjs --chapter 15` 单独验收第 15 章。每次只挂载指定章节，等待浏览器退出再验下一章。核对各章 REPORT，375 和 1440 像素各应合计 143 节、181 例、362 次切换。硬件探针另测 390、850、1320 像素。单章检查不覆盖跨章状态保留和整书同时挂载的内存峰值。
+
+### 整书加载与回访
+
+正文、目录、检索索引和算例锚点在初次加载时生成。lab/volume.js 用 IntersectionObserver 提前 640 像素加载算例、章末参考区和配套实验。lab/reader.js 的 caseSlot 只保存复算选项和拍号等值，离屏时停止播放器、断开观察器并保留实测高度。新增控件时同步检查 snapshot、恢复逻辑与 dispose，不要让保存的对象继续引用播放器、SVG 或逐拍数组。第 17 章的控制图与算例共享时钟，控制图在屏内时仍需保留源算例。
+
+整书验收使用不带章节过滤的 scripts/test_browser.mjs。先通过原生滚动、链接和回访检查按需加载，再依次检查各算例的完整数据。首屏和滚动记录中的 JS 堆只计脚本内存，进程树峰值另计。滚动采样只代表测试路径。

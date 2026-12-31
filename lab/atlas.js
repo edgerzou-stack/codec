@@ -182,11 +182,54 @@ function updateTime(){
   $('engineering').textContent=chapter.intro;
   for(const key of ['example','check']) $(key).textContent=chapter[key];
   $('kind').textContent=chapter.time?'原始流水时序 · 周期':'算法数据流 · 教学轨迹';
-  if(chapter.time)timeline();else map();
-  $('seek').max=limit;
-  jump(0);
   chapterBody();
-  const hw=page===17?mountTailControl():renderHardware(chapter.hardware,null);
+  let hw,lastPort,lastTime,wide;
+  function prepare(){
+    if(hw)return hw;
+    if(tick==null){
+      if(chapter.time)timeline();else map();
+      $('seek').max=limit;
+      jump(0);
+      specialViews();
+    }
+    $('hardware').style.minHeight='';
+    if(page===17){
+      const slot=$('p17-e0').parentElement;
+      const resume=slot.firstElementChild.snapshot||slot.firstElementChild.dataset.tick!=null;
+      const f=slot.load(),t=f.sharedClock.time;
+      hw=mountTailControl();
+      if(resume)f.sharedClock.go(t);
+    }else{
+      hw=renderHardware(chapter.hardware,lastTime??null);
+      if(lastPort!=null)select('.part[data-port="'+lastPort+'"]').dispatchEvent(new MouseEvent('click'));
+      if(wide)select('#hardware .zoom').click();
+    }
+    return hw;
+  }
+  const panels=$('references');
+  panels.load=prepare;
+  panels.release=()=>{
+    if(!hw||panels.pinned)return;
+    stop();
+    if(panels.querySelector('.running'))localStop();
+    if(page===17){
+      hw.disconnect();
+      const slot=$('p17-e0').parentElement,rect=slot.getBoundingClientRect();
+      if(rect.bottom< -640||rect.top>innerHeight+640)slot.release();
+    }else{
+      lastPort=select('.part.picked')?.dataset.port;
+      lastTime=hw.time+(chapter.hardware.origin||0);
+      wide=!!select('.schematic.wide');
+      if(localStop===hw.halt)localStop=()=>{};
+      if(pause===hw.halt)pause=()=>{};
+    }
+    const panel=$('hardware');
+    panel.style.minHeight=panel.offsetHeight+'px';
+    panel.onclick=null;
+    panel.replaceChildren();
+    hw=null;
+  };
+  nearby.observe(panels);
   $('jumpSpecial').textContent=chapter.time?'区间明细':page===20?'FLOW 八路回放':'专项动画';
   $('jumpSpecial').href='#p'+page+'-view';
 
@@ -200,6 +243,7 @@ if(page===order.at(-1)){
 }
 all('.anchors a:not(#jumpSpecial),footer a:first-child').forEach(a=>a.onclick=e=>{
   e.preventDefault();
+  if(a.hash!=='#reader')prepare();
   select(a.hash).scrollIntoView();
 });
-return {root,$,select,all,chapter,hw,stop,jump,get tick(){return tick},get timer(){return timer},get limit(){return limit},get visible(){return visible}};
+return {root,$,select,all,chapter,prepare,get hw(){return prepare()},stop,jump,get tick(){return tick},get timer(){return timer},get limit(){return limit},get visible(){return visible}};

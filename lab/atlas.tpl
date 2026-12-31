@@ -9,14 +9,14 @@
 <div id="summary"></div><p id="intro"></p>
 <div class="anchors"><a href="#reader">开始推导 ↓</a><a href="#special" id="jumpSpecial">专项动画</a><a href="#hardware">原始架构</a><a href="#scene">概览与时序</a><a href="#worked">算例与约束</a><a href="#legacy">查阅原件</a></div>
 <section id="reader"><details class="contents"><summary><b id="readerTitle"></b> · <span id="readerCount"></span></summary><div id="toc"></div></details><article></article></section>
-<h2 class="endTitle">本章架构参考 · 原始配置</h2><p id="engineering"></p><div id="special"></div>
+<h2 class="endTitle">本章架构参考 · 原始配置</h2><p id="engineering"></p><div id="references"><div id="special"></div>
 <section id="hardware" aria-label="算法与硬件逐拍演示"></section>
 <section id="scene">
 <div class="cap"><b id="kind"></b><span id="clock"></span></div>
 <div id="diagram"></div>
 <div class="transport"><button id="play">▶ 播放</button><button id="back" aria-label="后退一步">◀</button><button id="next" aria-label="前进一步">▶</button><button id="start">复位</button><input aria-label="进度" type="range" min="0" id="seek"><select aria-label="速度" id="speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></div>
 <div id="caption"></div></section>
-<div id="detail"></div>
+<div id="detail"></div></div>
 <section id="worked"><h2>跟着数据走一遍</h2><p id="example"></p><div class="call"><b>设计复核</b><p id="check"></p></div></section>
 <section id="legacy"><h2>原始资料</h2><a id="source" target="_blank" rel="noopener">查看历史版本与原始控件 ↗</a></section>
 <footer><a href="#hardware">↑ 返回架构图</a><a id="nextPage"></a></footer></template>

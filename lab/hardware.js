@@ -285,5 +285,5 @@ function mountTailControl(){
   };
   const go=i=>clock().go(i+chapter.hardware.origin);
   go(0);
-  return {go,halt:()=>clock().halt()};
+  return {go,halt:()=>clock().halt(),disconnect(){observer.disconnect();root.syncControl=null}};
 }

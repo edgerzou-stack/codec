@@ -141,12 +141,14 @@ function scheduleViews(container,key,model,view,playerAt){
     if(interactive&&container.dataset)container.dataset.scale=model.scale??'auto';
     if(container.ownerDocument){
       let width=0;
-      new ResizeObserver(()=>{
+      const observer=new ResizeObserver(()=>{
         if(target.clientWidth&&target.clientWidth!==width){
           width=target.clientWidth;
           target.innerHTML=frame(now);
         }
-      }).observe(container);
+      });
+      observer.observe(container);
+      container.disconnectLayout=()=>observer.disconnect();
       container.onkeydown=e=>{
         if((e.key==='Enter'||e.key===' ')&&e.target.matches('.pipelineSvg [data-at]')){
           e.preventDefault();

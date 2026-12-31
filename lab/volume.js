@@ -1,6 +1,14 @@
 const chapters=new Map(),volume=$('volume');
 let pause=()=>{};
 function claimClock(halt){pause();pause=halt}
+// Prefetch one reading window. Ignore obsolete notifications after a deep jump.
+const nearby=new IntersectionObserver(entries=>{
+  for(const {target} of entries){
+    const rect=target.getBoundingClientRect();
+    if(rect.bottom>=-640&&rect.top<=innerHeight+640)target.load();
+    else target.release?.();
+  }
+},{rootMargin:'640px 0px'});
 const sheet=new CSSStyleSheet();
 sheet.replaceSync(select('style').textContent);
 for(const id of order){
@@ -18,21 +26,26 @@ const labs=document.createElement('div');
 labs.id='labs';
 volume.append(labs);
 const labRoot=labs.attachShadow({mode:'open'});
-labRoot.append($('labTemplate').content.cloneNode(true));
-mountLabs(labRoot);
 const labIds=['basics','intra','inter','transform','quant','scalar','scan','schedule','cabac','deblock','sao','alf','rc','system','library'];
-const labNav=document.createElement('div');
-labNav.className='grid';
-labRoot.prepend(labNav);
-for(const id of labIds){
-  const lesson=labRoot.getElementById(id);
-  lesson.hidden=false;
-  labRoot.getElementById('lessons').append(lesson);
-  const link=document.createElement('a');
-  link.href='#'+id;
-  link.textContent=lesson.querySelector('h1,h2').textContent;
-  labNav.append(link);
+function loadLabs(){
+  if(labRoot.firstChild)return;
+  labRoot.append($('labTemplate').content.cloneNode(true));
+  mountLabs(labRoot);
+  const labNav=document.createElement('div');
+  labNav.className='grid';
+  labRoot.prepend(labNav);
+  for(const id of labIds){
+    const lesson=labRoot.getElementById(id);
+    lesson.hidden=false;
+    labRoot.getElementById('lessons').append(lesson);
+    const link=document.createElement('a');
+    link.href='#'+id;
+    link.textContent=lesson.querySelector('h1,h2').textContent;
+    labNav.append(link);
+  }
 }
+labs.load=loadLabs;
+nearby.observe(labs);
 directory();
 function highlight(id){
   if(id===page)return;
@@ -42,6 +55,7 @@ function highlight(id){
 function locate(){
   const hash=location.hash.slice(1);
   if(labIds.includes(hash)){
+    loadLabs();
     (hash==='basics'?labs:labRoot.getElementById(hash)).scrollIntoView();
     return;
   }
@@ -50,6 +64,9 @@ function locate(){
   const id=+match[1],suffix=match[2]||'',c=chapters.get(id);
   highlight(id);
   let target=c.root.host;
+  const entry=suffix.match(/^e(\d+)(?:-|$)/);
+  if(entry)c.$('p'+id+'-e'+entry[1])?.parentElement.load();
+  if(suffix==='view')c.prepare();
   if(suffix==='view')target=c.$('special');
   if(/^s\d+$/.test(suffix))target=c.$('lesson-'+suffix.slice(1));
   if(/^t\d+$/.test(suffix)){

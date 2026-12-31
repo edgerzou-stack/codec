@@ -124,12 +124,22 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
   {
     demo.querySelector('.samples summary').textContent='接口时序 · 点击采样沿回看';
     const panel=demo.querySelector('.cycleControls');
-    new MutationObserver(()=>{
+    const buttons=new MutationObserver(()=>{
       stripe.querySelector('[data-run]').textContent=panel.querySelector('.localControls button').textContent;
-    }).observe(panel,{attributes:true,attributeFilter:['class']});
-    new ResizeObserver(()=>{
+    });
+    buttons.observe(panel,{attributes:true,attributeFilter:['class']});
+    const layout=new ResizeObserver(()=>{
       if(stripe.clientWidth&&stripe.clientWidth!==timingWidth)paintTiming(player.time);
-    }).observe(stripe);
+    });
+    layout.observe(stripe);
+    figure.dispose=()=>{
+      buttons.disconnect();
+      layout.disconnect();
+      area.disconnectLayout?.();
+      player.halt();
+      if(localStop===player.halt)localStop=()=>{};
+      if(pause===player.halt)pause=()=>{};
+    };
   }
   const next=(times,t)=>times.find(x=>x>t)??times[0];
   const player=clockPanel(demo.querySelector('.cycleControls'),view.last,t=>{
@@ -235,6 +245,7 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
     replacement.querySelector('.samples').open=demo.querySelector('.samples').open;
     replacement.querySelector('.proof').open=demo.querySelector('.proof').open;
     const restoreFocus=figure.contains(figure.getRootNode().activeElement);
+    figure.dispose();
     figure.replaceWith(replacement);
     if(restoreFocus)replacement.querySelector('.calcPick [aria-pressed=true]').focus({preventScroll:true});
     return replacement;
@@ -281,6 +292,17 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
       position=Math.min(b+offset,(timing.jumps[k+1]??timing.finish)-1);
     }
   }
+  // Retain values only. A reference to the player would keep the trace and SVG alive.
+  figure.snapshot=()=>({
+    variant,t:player.time,style,lambda:model.lambda,pane:figure.dataset.pane,
+    track:model.track,scale:model.scale,projection:model.projection,
+    open:demo.open,proof:demo.querySelector('.proof').open,samples:demo.querySelector('.samples').open,
+    code:figure.querySelector('.codeRule')?.open
+  });
+  demo.open=settings.open??true;
+  demo.querySelector('.samples').open=settings.samples??true;
+  demo.querySelector('.proof').open=!!settings.proof;
+  if(settings.code)figure.querySelector('.codeRule').open=true;
   player.go(position??0);
   return figure;
 }
@@ -298,9 +320,9 @@ function chapterBody(){
     const practice=document.createElement('div');
     practice.className='practice';
     paths.forEach((path,i)=>{
-      const f=pathFigure(path,(index+1)+'–'+(i+1),chapter.cycles[routeIndex],page+'/'+routeIndex++);
-      textIndex[page]+=' '+[...course[page],title,...Array.from(f.querySelectorAll('h3,.scenario,.motivation,.effect,.mapping'),el=>el.textContent)].join(' ').toLowerCase();
-      practice.append(f);
+      const number=(index+1)+'–'+(i+1),key=page+'/'+routeIndex;
+      const base=chapter.cycles[routeIndex++];
+      practice.append(caseSlot(path,number,base,key,title));
     });
     const content=document.createElement('details');
     content.className='engineering';
@@ -315,6 +337,8 @@ function chapterBody(){
   $('readerTitle').textContent='本章目录　·　'+chapter.sections.length+' 节';
   $('readerCount').textContent=chapter.sections.reduce((n,s)=>n+s.paths.length,0)+' 个分节算例';
   $('summary').textContent=chapter.sections.length+' 节　/　'+$('readerCount').textContent;
+}
+function specialViews(){
   $('special').replaceChildren();
   operationView();
   if(chapter.flows){transformPanel();transposeView();}
@@ -432,4 +456,45 @@ function transposeView(){
     $('layoutChoices').append(button);
   }
   draw('4x8-col');
+}
+
+// Keep searchable prose in document order, even when the graphics are absent.
+function caseSlot(path,number,base,key,title){
+  const id='p'+key.replace('/','-e');
+  const slot=document.createElement('div');
+  slot.className='caseSlot';
+  const summary=document.createElement('figure');
+  summary.id=id;
+  summary.className='pathFigure';
+  const brief=base.runs?base:liveExample(key,0,true);
+  const story=brief.story??storyFor(key,0,brief);
+  textIndex[page]+=' '+[...course[page],title,brief.question,story.scene,story.why,story.effect,story.hardware].join(' ').toLowerCase();
+  summary.innerHTML='<figcaption><b>例 '+number+'</b><a href="#'+id+'">查看推导</a></figcaption>'+
+    '<h3>'+esc(brief.question)+'</h3><p class="scenario">'+esc(story.scene)+'</p><p class="motivation">'+esc(story.why)+'</p>'+
+    '<p class="derivation">'+esc(brief.solution)+'</p><p class="effect">'+esc(story.effect)+'</p><p class="mapping">'+esc(story.hardware)+'</p>';
+  slot.append(summary);
+  let saved={};
+  slot.load=()=>{
+    if(slot.firstElementChild===summary){
+      const f=pathFigure(path,number,base,key,saved.variant,saved.t,saved);
+      slot.replaceChildren(f);
+      slot.style.minHeight='';
+    }
+    return slot.firstElementChild;
+  };
+  slot.release=()=>{
+    const f=slot.firstElementChild;
+    if(f===summary||slot.pinned||key==='17/0'&&root.syncControl)return;
+    saved=f.snapshot();
+    slot.style.minHeight=slot.getBoundingClientRect().height+'px';
+    f.dispose();
+    for(const selector of ['h3','.scenario','.motivation','.derivation','.effect','.mapping']){
+      summary.querySelector(selector).textContent=f.querySelector(selector).textContent;
+    }
+    summary.dataset.tick=saved.t;
+    summary.dataset.scene=f.dataset.scene;
+    slot.replaceChildren(summary);
+  };
+  nearby.observe(slot);
+  return slot;
 }
