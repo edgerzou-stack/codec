@@ -4,12 +4,15 @@ import {existsSync,readFileSync,writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {parseArgs} from 'node:util';
-const {values:opts}=parseArgs({options:{case:{type:'string'},width:{type:'string'}}});
+const {values:opts}=parseArgs({options:{case:{type:'string'},width:{type:'string',multiple:true}}});
 const focus=opts.case!==undefined;
 if(focus || opts.width!==undefined){
   assert.match(opts.case??'',/^p([1-9]|1[0-9]|2[0-2])-e(0|[1-9]\d?)$/,'use --case p6-e0 --width 375');
-  assert.match(opts.width??'',/^\d{3,4}$/,'--width required with --case');
-  assert.ok(+opts.width>=320 && +opts.width<=1920,'width must be 320..1920');
+  assert.ok(opts.width?.length,'specify --width');
+  for(const width of opts.width){
+    assert.match(width,/^\d{3,4}$/,'--width required with --case');
+    assert.ok(+width>=320 && +width<=1920,'width must be 320..1920');
+  }
 }
 const url=new URL('../experiments.html',import.meta.url);
 const profile=fileURLToPath(new URL('../build/lab-browser',import.meta.url));
@@ -57,7 +60,7 @@ try{
   await send('Runtime.enable');
   await send('Network.enable');
   await send('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
-  const width=focus?Number(opts.width):1440;
+  const width=focus?Number(opts.width[0]):1440;
   await send('Emulation.setDeviceMetricsOverride',{width,height:focus?1000:1100,deviceScaleFactor:1,mobile:width<500});
   const index=new URL('../index.html',import.meta.url);
   if(focus){
@@ -75,7 +78,10 @@ try{
     await new Promise(r=>setTimeout(r,1100));
   }
   assert.deepEqual(errors,[]);
-  if(focus) await checkCase(send,inspect,opts.case,+opts.width);
+  if(focus)for(const w of new Set(opts.width.map(Number))){
+    await send('Emulation.setDeviceMetricsOverride',{width:w,height:1000,deviceScaleFactor:1,mobile:w<500});
+    await checkCase(send,inspect,opts.case,w);
+  }
   else await checkAll(send,inspect);
   assert.deepEqual(errors,[]);
   console.log('Assertions complete',focus?opts.case+' @ '+opts.width:'full offline, links, search, keyboard');
@@ -128,8 +134,39 @@ async function checkCase(send,inspect,fid,width){
   })()`);
   assert.equal(samples,10);
   console.log('Focused',fid,width,'two inputs, samples',samples);
+  if(fid==='p17-e0'){
+    await inspect(`(()=>{
+      const figure=()=>chapters.get(17).$('p17-e0');
+      const one=q=>figure().querySelector(q);
+      const jump=t=>one('.rdStops [data-at="'+t+'"]').click();
+      jump(23);
+      for(const variant of [1,0]){
+        figure().querySelectorAll('.calcPick button')[variant].click();
+        if(one('.rdCircuit').dataset.cycle!=='23')throw Error('lost clock');
+        for(const t of [23,80,142,175,23]){
+          jump(t);
+          if(+one('.rdCircuit').dataset.cycle!==t||one('.rdCircuit').scrollWidth>one('.rdCircuit').clientWidth+1)
+            throw Error('RD width or clock '+t);
+          const svgs=figure().querySelectorAll('.rdCells svg');
+          if(svgs.length!==4)throw Error('missing circuit');
+          for(const svg of svgs)for(const item of svg.querySelectorAll('text')){
+            const b=item.getBBox();
+            if(b.x<0||b.y<0||b.x+b.width>400||b.y+b.height>208)throw Error('RD bounds '+item.textContent);
+          }
+          if(t===175&&!one('.rdCircuit').textContent.includes(variant?'C2 最小，J = 1965':'C1 最小，J = 1773'))throw Error('winner');
+        }
+      }
+      if(!one('.rdProbe').textContent.includes('C0·P0 #8')||!one('.rdCells svg:last-of-type'))throw Error('commit tag');
+      one('.rdChain [data-stage="1"]').click();
+      one('[aria-label=下拍]').click();
+      if(one('.rdChain [aria-pressed=true]').dataset.stage!=='2'||!one('.rdProbe').textContent.includes('C1·P0 #7')||
+         !one('.rdCells rect[fill="#ffedbf"]'))throw Error('tracking');
+      jump(23);
+      one('.cycleControls').scrollIntoView();
+    })()`);
+  }
   if(process.env.TEACH_CAPTURE){
-    await inspect("chapters.get("+id+").$('"+fid+"').querySelector('.stepRail').scrollIntoView()");
+    if(fid!=='p17-e0')await inspect("chapters.get("+id+").$('"+fid+"').querySelector('.stepRail').scrollIntoView()");
     const shot=await send('Page.captureScreenshot',{format:'png'});
     writeFileSync(new URL('../build/'+fid+'-'+width+'.png',import.meta.url),Buffer.from(shot.data,'base64'));
   }

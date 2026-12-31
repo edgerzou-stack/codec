@@ -105,6 +105,7 @@ function pathFigure(route,number,base,key,variant=0,position=null){
     area.innerHTML=model.trace.paint(t);
     area.dataset.tick=t;
   }:workedView(figure.querySelector('.workArea'),key,model,view,t=>player.go(t));
+  if(key==='17/0')area.before(demo.querySelector('.cycleControls'));
   const stripe=demo.querySelector('.stripe'),marks=demo.querySelector('.marks');
   const next=(times,t)=>times.find(x=>x>t)??times[0];
   const player=clockPanel(demo.querySelector('.cycleControls'),view.last,t=>{

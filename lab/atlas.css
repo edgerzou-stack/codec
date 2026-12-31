@@ -246,3 +246,28 @@ article .pixelGroups div:not(.plate){margin:0}
 .pixelCost{display:flex;flex-wrap:wrap;gap:6px 20px;justify-content:center;color:#075f57}
 .costOption progress{width:100%;height:14px;accent-color:#1b8879;display:block}
 @media(max-width:670px){article .pixelGroups{grid-template-columns:1fr 1fr;gap:8px}.pixelSet span{font-size:14px}}
+
+/* Four-way TT teaching circuit. Size the drawings against the lesson column. */
+#p17-e0 .rdLab{container-type:inline-size;padding:8px}
+#p17-e0 .cycleControls{position:sticky;top:0;z-index:3;background:white;border-bottom:1px solid #cbdbd9}
+#p17-e0 .rdGuide{display:grid;gap:3px;color:#355262;font-size:14px}
+#p17-e0 .rdGuide b{color:#124858;font-size:17px}
+#p17-e0 .rdStops,#p17-e0 .rdLegend{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+#p17-e0 .rdStops button{font-size:13px;padding:5px 8px;background:white}
+#p17-e0 .rdStops button:hover{background:#d9f4ec}
+#p17-e0 .rdLegend{font-size:14px;font-weight:700;gap:10px;background:#f1f5f7;padding:7px 9px;border-radius:6px}
+#p17-e0 .rdLegend strong{margin-left:auto;color:#7e4016}
+#p17-e0 .rdCells{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#p17-e0 .rdCells section{border:1px solid #b8ccd3;border-radius:9px;overflow:hidden;background:#fff;min-width:0}
+#p17-e0 .rdCells h4{font-size:15px;line-height:1.6;margin:0;padding:5px 10px;background:#17384b;color:white}
+#p17-e0 .rdCells svg{display:block;width:100%;height:auto;cursor:default;font-family:system-ui,sans-serif;font-variant-numeric:tabular-nums}
+#p17-e0 .rdCells footer{margin:0;background:#f2f6f7;padding:5px 8px;font-size:13px;line-height:1.5;color:#294c61;display:block}
+@container(max-width:735px){#p17-e0 .rdCells{grid-template-columns:1fr}#p17-e0 .rdCells svg{max-width:510px;margin:auto}#p17-e0 .rdLegend strong{margin:0}}
+#p17-e0 .rdChain{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:7px;padding:5px 0}
+#p17-e0 .rdChain button{position:relative;font-size:13px;line-height:1.6;padding:3px 0;border:1px solid var(--lane);border-top:4px solid var(--lane);color:var(--lane);background:white;white-space:nowrap}
+#p17-e0 .rdChain button:disabled{border-color:#ced9df;background:#f1f5f7;cursor:default}
+#p17-e0 .rdChain button[aria-pressed=true]{background:#ffedbf;box-shadow:inset 0 0 0 1px #d58523}
+#p17-e0 .rdChain button:not(:last-child):after{position:absolute;content:"›";right:-8px;top:4px;color:#688492;font-size:18px}
+#p17-e0 .rdChain span{display:block;font-weight:500}
+@container(max-width:760px){#p17-e0 .rdChain{grid-template-columns:repeat(3,minmax(0,1fr))}#p17-e0 .rdChain button:nth-child(3n):after{display:none}}
+#p17-e0 .rdProbe{background:#fff7e5;border-left:3px solid #d58b1e;padding:5px 10px;font-size:14px;color:#69400d;font-variant-numeric:tabular-nums}

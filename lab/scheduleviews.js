@@ -36,6 +36,7 @@ function scheduleViews(container,key,model,view,playerAt){
     const groups=runs.flatMap(r=>r.groups.map((g,i)=>({r,g,i,t0:r.first-8+i})));
     const lane=new Map(groups.map(x=>[x.t0,x]));
     const input=new Map(groups.map(x=>[x.r.issue+x.i,x]));
+    const circuit=key==='17/0'?(typeof module==='undefined'?rdDatapath:require('./rdDatapath.js'))(runs,groups,lane,input):null;
     const tag=x=>x.r.name+' #'+(x.i+1);
     const vec=a=>a.join(' ');
     const row=(name,val)=>'<div><b>'+name+'</b> '+esc(val)+'</div>';
@@ -100,7 +101,7 @@ function scheduleViews(container,key,model,view,playerAt){
       const {g,t0}=selected,k=t-t0;
       const s=Math.min(k,8);
       const diagram='<svg viewBox="0 0 16 16" aria-label="16×16 原始像素和选区">'+matrix+'<rect x="'+g.x+'" y="'+g.y+'" width="4" height="2" fill="#ffa83055" stroke="#ffb545" stroke-width=".23"/></svg>';
-      return '<div class="rdInput">T'+t+'　'+reason+'</div><div class="rdSplit"><div class="rdPipe">'+stageRows+'</div>'+
+      return (circuit?circuit.paint(t,selected):'')+'<div class="rdInput">T'+t+'　'+reason+'</div><div class="rdSplit"><div class="rdPipe">'+stageRows+'</div>'+
         '<div class="rdFocus">'+diagram+'<b>'+tag(selected)+'　('+g.x+','+g.y+')</b>'+
         row('原值',vec(g.src))+row('上邻',vec(g.top.slice(0,4)))+row('左邻',g.left[0]+' / '+g.left[4])+(s<0?row('等待','T'+t0+' 进入预测级'):row(stages[s],s===8?'本组已返回':vec(g[fields[s]]))+math(selected,s))+
         '<div>'+pill(t0,'从预测跟踪')+pill(t0+8,'到写回')+'</div></div></div>'+
@@ -108,6 +109,13 @@ function scheduleViews(container,key,model,view,playerAt){
     }
     container.className='rdLab';
     container.innerHTML='<div></div><div class="rdJump">首组预测　'+runs.map(r=>pill(r.first-8,r.name)).join('')+'</div><small>点击任一在途组跟踪它。每行对应同一拍的不同组，八点按上下两行排列。候选表只计已提交段。</small>';
+    const target=container.firstChild;
+    if(circuit&&container.insertAdjacentHTML){
+      container.insertAdjacentHTML('afterbegin','<div class="rdGuide"><b>四路交织 · 一套八点变换核</b>'+
+        '<span>点选一级，金色标记跟随该组。图中取左上点或首系数，D、R 汇总八点。下表可选中在途组。</span>'+
+        '<small>教学微架构 · 缓存格为拍末待预测组，按队首先后排列。S0–S8 每拍前进一级，寄存器显示拍末值，空拍不代表写零。</small></div>'+
+        '<div class="rdStops">'+[[0,'读源块'],[8,'预测'],[16,'首回'],[23,'交织'],[80,'冻结'],[142,'等前段'],[175,'比代价']].map(([t,n])=>pill(t,n+' '+t)).join('')+'</div>');
+    }
     let now=0;
     container.onclick=e=>{
       const b=e.target.closest('button');
@@ -119,6 +127,10 @@ function scheduleViews(container,key,model,view,playerAt){
       }else if(b.dataset.at!==undefined){
         const t=+b.dataset.at;
         if(b.closest('.rdJump'))selected=lane.get(t);
+        if(b.closest('.rdStops')){
+          selected=lane.get(t-8)||lane.get(t)||input.get(t)||groups[0];
+          pinned=true;
+        }
         pinned=true;
         playerAt(t);
       }
@@ -130,7 +142,7 @@ function scheduleViews(container,key,model,view,playerAt){
         const head=runs.find(r=>t>=r.first-8&&t<r.first);
         selected=(head&&lane.get(head.first-8))||lane.get(t-8)||input.get(t)||groups.find(x=>x.t0>=t)||groups.at(-1);
       }
-      container.firstChild.innerHTML=frame(t);
+      target.innerHTML=frame(t);
     };
   }
   const cases={
