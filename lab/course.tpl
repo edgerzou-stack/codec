@@ -2,7 +2,7 @@
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Codec Lab · 视频编码架构实验室</title>
 <style><!--style.css--></style>
-<header><a href="#basics"><b>▥　CODEC LAB</b></a><a href="#library">旧版资料 ↗</a></header>
+<header><a href="#basics"><b>▥　CODEC LAB</b></a><a href="index.html">架构图册 ↗</a></header>
 <div class="shell"><aside><small>视频编码架构实验室</small><nav aria-label="实验目录"></nav></aside>
 <main>
 <small id="position"></small>

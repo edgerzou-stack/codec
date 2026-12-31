@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Codec Lab · 视频编码架构实验室</title>
+<style>*{box-sizing:border-box}
+body{margin:auto;max-width:1360px;padding:0 5%;background:#f5f5ee;color:#142d32;font:16px/1.7 system-ui}
+header,footer{padding:24px 0;border-bottom:1px solid #bccac3;display:flex;justify-content:space-between;margin-bottom:48px}
+a{color:inherit;text-decoration:none}
+small{display:block;color:#08695b;font:bold 13px/1.6 monospace;letter-spacing:1px}
+h1{font-size:clamp(30px,5vw,54px);letter-spacing:-.04em;margin:12px 0}
+h2{font-size:21px;margin:0 0 14px}
+p{max-width:760px;color:#486065}
+.grid,#pipe{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:24px 0}
+article,.grid a,details{padding:clamp(14px,2vw,24px);background:white;border:1px solid #dce2db;border-radius:16px}
+article#controls+article{background:#12383c;color:white}
+article#controls+article :is(p,small){color:#baf7d8}
+#result{font-size:40px;color:#baf7d8}
+label{display:block;margin-top:12px}
+input{width:100%;accent-color:#007762;padding:10px;font:inherit}
+input[type=range]{padding:0}
+table{width:100%;font:14px/2.3 monospace;text-align:center;border-collapse:collapse}
+.win{color:#142d32;background:#baf7d8}
+details{margin-bottom:20px}
+summary,button{cursor:pointer;font-weight:bold}
+button{background:#e6ede9;border:none;color:#12383c;padding:10px;border-radius:9px}
+#play,.busy,.grid a:hover{background:#baf7d8}
+#pipe{grid-template-columns:repeat(4,1fr)}
+#pipe button{line-height:2}
+#pipe [aria-pressed=true]{outline:2px solid #087566}
+#library{padding-top:50px}
+footer{font-size:13px}
+@media(max-width:720px){.grid{grid-template-columns:1fr}#pipe{grid-template-columns:1fr 1fr}table{font-size:12px}}
+.shell{display:grid;grid-template-columns:210px minmax(0,1fr);gap:4vw}
+header{margin-bottom:26px}
+aside{align-self:start;position:sticky;top:10px;max-height:96vh;overflow:auto}
+nav{margin-top:14px}
+nav a{display:block;padding:7px 10px;border-radius:8px;font-weight:550;font-size:15px}
+nav span{font:12px monospace;margin-right:14px;color:#527472}
+nav a[aria-current=page]{background:#12383c;color:white}
+nav a[aria-current=page] span{color:#baf7d8}
+nav a:hover:not([aria-current=page]),button:hover{background:#d3e7df}
+main{min-width:0;overflow-wrap:anywhere}
+.intro,.source{margin:18px 0;line-height:1.9}
+.source{font-size:14px;color:#466261}
+.source a,.chapter td a,.intro a{text-decoration:underline;text-underline-offset:4px;color:#08695b}
+.params{display:grid;gap:10px 26px;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));align-items:center;padding-bottom:18px;border-bottom:1px solid #d4e5df;margin-bottom:20px}
+.params button{justify-self:start}
+.params output{float:right;font-weight:700;color:#08695b}
+.answer table{font:14px/1.55 system-ui;font-variant-numeric:tabular-nums}
+.answer th,.answer td{padding:8px 4px}
+.answer th{background:#12383c;color:white}
+.answer tr:nth-child(even){background:#f1f6f3}
+.flow,.banks{display:grid;grid-template-columns:repeat(auto-fit,minmax(65px,1fr));gap:5px;margin:14px 0}
+.flow div,.banks div{padding:9px 2px;text-align:center;border-radius:7px;background:linear-gradient(to top,#baf7d8 var(--load,100%),#f2f6f4 0)}
+.flow b,.banks b{display:block;font:700 22px/1.5 monospace}
+#pager{display:flex;justify-content:space-between;border-top:1px solid #bccac3;padding-top:22px;margin-top:26px;font-weight:bold}
+#library{padding-top:14px}
+:focus-visible{outline:3px solid #bd6713;outline-offset:2px}
+h1:focus,h2:focus{outline:none}
+@media(max-width:900px){
+.shell{display:block}aside{position:static;max-height:none;overflow:visible;margin-bottom:24px}
+nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+nav a{font-size:13px;padding:5px;text-align:center;background:#e7ebe3}
+nav span{display:none}
+}
+@media(max-width:540px){
+body{padding:0 3%;font-size:15px}
+header{padding:13px 0;margin-bottom:14px}
+.answer table{font-size:12px;table-layout:fixed}
+.answer th,.answer td{padding:6px 1px}
+.params{gap:0}
+.flow,.banks{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+.key{display:none}
+@media(max-width:540px){
+  .wide thead{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+  .wide tbody,.wide tr{display:block}
+  .wide tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:10px 0;border-top:1px solid #b7c9c4}
+  .answer .wide td{font-size:14px;line-height:1.4;padding:3px}
+  .wide td:first-child{grid-column:1/-1;background:#d8eee4}
+  .wide .key{display:block;color:#466261;font-size:12px}
+  .wide td:first-child .key{display:inline;margin-right:7px}
+}
+</style>
+<header><a href="#basics"><b>▥　CODEC LAB</b></a><a href="index.html">架构图册 ↗</a></header>
+<div class="shell"><aside><small>视频编码架构实验室</small><nav aria-label="实验目录"></nav></aside>
+<main>
+<small id="position"></small>
+<section id="scalar" class="chapter">
+<h1>这个系数，值得保留吗？</h1>
+<p>量化把系数映射到有限的等级。把它舍成零能少写几个比特，却会增大重建误差。拖动 λ，观察哪一刻节省的码率足以抵消失真。</p>
+<section class="grid">
+<article id="controls"><h2>输入条件</h2></article>
+<article><small>最优等级　 /　 LEVEL</small><strong id="result"></strong>
+<table><thead><tr><th>等级</th><th>失真 D</th><th>码长 R</th><th>J = D + λR</th></tr></thead><tbody id="costs"></tbody></table>
+<p id="tip"></p></article>
+</section>
+<details open><summary>如何复算这笔代价</summary>
+<p>取步长 Δ = 2^((QP−4)/6)，只比较 0、⌊|x|/Δ⌋ 和它的下一个整数，恢复原符号后计算 D = (x−等级 × Δ)²。重复候选只算一次，同分优先小幅值。</p>
+<p>假定非零概率为 p。零的码长为 −log₂(1−p)，非零为 −log₂p + 1 个符号位 + ⌊log₂|等级|⌋ + 1 个幅值位。这里用幅值的二进制长度估价，未计边界信息。</p>
+<p>试一试默认的 x = 5、Δ = 4、p = ½。等级 1 的失真比零少 24，却多花 2 bit。把 λ 调到 12，两者打平。这里的 λ 表示每 bit 可接受的失真。</p></details>
+<article><small>微架构　 /　 4 STAGES</small><h2>跟踪四个系数穿过流水线</h2>
+<p>输入顺序为 x、−3、0、9。每拍最多接收一个系数，候选并行计算，无反压。点击阶段查看该拍寄存器中的数据。</p>
+<div id="pipe"></div><p id="probe"></p>
+<button id="play">播放</button> <button id="step">单步</button> <button id="reset">复位</button>　<output id="cycle"></output>
+<p id="out"></p></article>
+<p>模型边界　这是独立标量教学模型。概率固定，未模拟扫描位置、CABAC 状态反馈或标准整数变换。周期来自假定的四级流水，未做 RTL 或综合验证。</p>
+<p>推导与输入均列在本页。用下节块扫描实验观察独立概率假设的影响。</p></section>
+<div id="lessons"></div><section id="library" class="chapter"><small>原始资料　 /　 07 MODULES</small><h2>旧版文档库</h2>
+<input type="search" id="query" placeholder="搜索模块、标题或文件名，如 HMVP" aria-label="检索旧文档"><p id="count"></p>
+<div class="grid" id="links"><a href="modules/cabac/index.html"><small>熵编码 / CABAC</small>CABAC 与 EMC 架构 ↗</a>
+<a href="modules/deblock/cmodel_deblock_dashboard.html"><small>去块滤波 / DEBLOCK</small>去块滤波 C 模型 ↗</a>
+<a href="modules/inter_pred/html/inter_prediction_architecture.html"><small>帧间预测 / INTER_PRED</small>帧间预测架构 ↗</a>
+<a href="modules/inter_pred/html/inter_rdo_pipeline_optimization.html"><small>帧间预测 / INTER_PRED</small>插值与并发流水 ↗</a>
+<a href="modules/inter_pred/html/inter_rdo_timing_gantt.html"><small>帧间预测 / INTER_PRED</small>帧间 RDO 甘特图 ↗</a>
+<a href="modules/intra_pred/index.html"><small>帧内预测 / INTRA_PRED</small>帧内预测架构 ↗</a>
+<a href="modules/rate_control/html/rate_control_dashboard.html"><small>码率控制 / RATE_CONTROL</small>码率控制与缓冲 ↗</a>
+<a href="modules/rdo/html/HMVP_RDO_Pipeline_Optimization.html"><small>率失真优化 / RDO</small>HMVP 流水线优化 ↗</a>
+<a href="modules/rdo/html/VVC_CTU_HMVP_List.html"><small>率失真优化 / RDO</small>CTU 内的 HMVP 列表 ↗</a>
+<a href="modules/rdo/html/index.html"><small>率失真优化 / RDO</small>RDO 架构总览 ↗</a>
+<a href="modules/rdo/html/intra_inter_scabac_dashboard.html"><small>率失真优化 / RDO</small>帧内与帧间 SCABAC ↗</a>
+<a href="modules/rdo/html/pipeline_combined.html"><small>率失真优化 / RDO</small>流水线 · 组合 ↗</a>
+<a href="modules/rdo/html/pipeline_comparison_animation.html"><small>率失真优化 / RDO</small>流水线 · 动画对比 ↗</a>
+<a href="modules/rdo/html/pipeline_comparison_static.html"><small>率失真优化 / RDO</small>流水线 · 静态对比 ↗</a>
+<a href="modules/rdo/html/pipeline_final.html"><small>率失真优化 / RDO</small>流水线 · 定稿 ↗</a>
+<a href="modules/rdo/html/pipeline_interactive.html"><small>率失真优化 / RDO</small>流水线 · 交互 ↗</a>
+<a href="modules/rdo/html/pipeline_interleaved.html"><small>率失真优化 / RDO</small>流水线 · 交织 ↗</a>
+<a href="modules/rdo/html/pipeline_optimized.html"><small>率失真优化 / RDO</small>流水线 · 优化 ↗</a>
+<a href="modules/rdo/html/rdoq_hardware_dashboard.html"><small>率失真优化 / RDO</small>RDOQ 硬件架构 ↗</a>
+<a href="modules/rdo/html/vvc_rdo_transform_dashboard_interactive.html"><small>率失真优化 / RDO</small>VVC 变换核心 ↗</a>
+<a href="modules/sao/cmodel_emc_dashboard.html"><small>样点自适应偏移 / SAO</small>EMC 熵编码（SAO 目录） ↗</a>
+<a href="modules/sao/cmodel_sao_dashboard.html"><small>样点自适应偏移 / SAO</small>SAO C 模型 ↗</a></div></section>
+<div id="pager"></div><footer>Codec Lab　·　CC BY-NC 4.0　·　新版实验可离线使用，部分旧页依赖网络。</footer>
+</main></div><script>function evaluate(x, qp, lambda, p) {
+  const delta = 2 ** ((qp - 4) / 6);
+  const base = Math.floor(Math.abs(x) / delta);
+  const rows = [...new Set([0, base, base + 1])].map(m => {
+    const level = Math.sign(x || 1) * m || 0;
+    const d = (x - level * delta) ** 2;
+    const r = m ? -Math.log2(p) + 2 + Math.floor(Math.log2(m)) : -Math.log2(1-p);
+    return {level, d, r, j:d + lambda * r};
+  });
+  return {x, delta, rows, best: rows.reduce((a,b) => a.j <= b.j ? a : b)};
+}
+function pipeline(data, tick) {
+  return Array.from({length:4}, (_, i) => data[tick - i - 1]);
+}
+if (typeof module !== 'undefined') module.exports = {evaluate, pipeline};
+
+const el = id => document.getElementById(id);
+const fields = [
+  ['变换系数 x',-32,32,5,1],['量化参数 QP',4,40,16,1],
+  ['码率权重 λ',0,64,4,0.5],['非零概率 p',0.1,0.9,0.5,0.1]
+].map(([name,min,max,value,step]) => {
+  const label = document.createElement('label');
+  label.innerHTML = name+'　<output></output><input type="range">';
+  el('controls').append(label);
+  const input = label.querySelector('input');
+  Object.assign(input,{min,max,step,value,oninput:resetLab});
+  return input;
+});
+let tick, data, timer, selected = 0;
+const fmt = n => n.toFixed(2);
+function resetLab(){
+  stopPlay();
+  tick = 0;
+  const [x,qp,l,p] = fields.map(f => {
+    f.previousElementSibling.value = f.value;
+    return Number(f.value);
+  });
+  data = [x,-3,0,9].map(v => evaluate(v,qp,l,p));
+  const {rows,best,delta} = data[0];
+  el('result').textContent = best.level;
+  el('costs').innerHTML = rows.map(r => '<tr class="'+(r===best?'win':'')+'">'+
+    [r.level,fmt(r.d),fmt(r.r),fmt(r.j)].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('');
+  el('tip').textContent = '步长 '+fmt(delta)+'　·　重建值 '+fmt(best.level*delta)+'　·　按未舍入代价判决';
+  draw();
+}
+function draw(){
+  const stages = pipeline(data,tick);
+  el('pipe').replaceChildren();
+  ['候选生成','失真计算','码率估计','代价判决'].forEach((name,i)=>{
+    const slot = stages[i], b = document.createElement('button');
+    b.className = slot?'busy':'';
+    b.setAttribute('aria-pressed',i===selected);
+    b.innerHTML = name+'<br>'+(slot?'#'+(tick-i)+' · x='+slot.x:'空闲');
+    b.onclick = ()=>{selected=i;draw();el('pipe').children[i].focus()};
+    el('pipe').append(b);
+  });
+  const slot = stages[selected];
+  el('probe').textContent = slot ? ['候选等级','D','R (bit)','J'][selected]+'　'+
+    slot.rows.map(r=>[r.level,fmt(r.d),fmt(r.r),fmt(r.j)][selected]).join(' / ') : '选中阶段暂无有效输入';
+  el('cycle').value = '第 '+tick+' / 7 拍';
+  el('out').textContent = '已输出等级　'+(data.slice(0,Math.max(0,tick-3)).map(v=>v.best.level).join(' → ')||'等待首项');
+}
+function stopPlay(){
+  clearInterval(timer);
+  timer = null;
+  el('play').textContent = '播放';
+}
+function advance(){
+  tick = tick===7 ? 1 : tick+1;
+  if(tick===7) stopPlay();
+  draw();
+}
+el('play').onclick = ()=>{
+  if(timer) return stopPlay();
+  timer = setInterval(advance,650);
+  el('play').textContent = '暂停';
+};
+el('step').onclick = ()=>{stopPlay();advance()};
+el('reset').onclick = resetLab;
+el('query').oninput = ()=>{
+  let n = 0;
+  for(const a of el('links').children){
+    a.hidden = !(a.textContent+' '+a.getAttribute('href')).toLowerCase().includes(el('query').value.trim().toLowerCase());
+    if(!a.hidden) n++;
+  }
+  el('count').textContent = n+' 篇匹配文档';
+};
+el('query').oninput();
+resetLab();
+
+function gridTable(headers,rows){
+  const cells = (row,tag)=>row.map(s=>'<'+tag+'>'+s+'</'+tag+'>').join('');
+  const wide=headers.length>5;
+  return '<table class="'+(wide?'wide':'')+'"><thead><tr>'+cells(headers,'th')+'</tr></thead><tbody>'+
+    rows.map(row=>'<tr>'+row.map((value,i)=>'<td><span class="key">'+headers[i]+'</span>'+value+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+}
+function lesson(id,title,intro,fields,compute,source){
+  const section=document.createElement('section');
+  section.className='chapter';
+  section.id=id;
+  section.hidden=true;
+  section.innerHTML='<h1>'+title+'</h1><div class="intro">'+intro+'</div>'+
+    '<article><div class="params"></div><div class="answer"></div></article>'+
+    '<div class="source"><small>依据与适用范围</small>'+source+'</div>';
+  el('lessons').append(section);
+  const inputs=fields.map(([label,min,max,value,step])=>{
+    const node=document.createElement('label');
+    node.innerHTML=label+' <output></output><input type="range">';
+    const input=node.querySelector('input');
+    Object.assign(input,{min,max,step,value,oninput:update});
+    section.querySelector('.params').append(node);
+    return input;
+  });
+  function update(){
+    const params=inputs.map(input=>{
+      input.previousElementSibling.value=input.value;
+      return Number(input.value);
+    });
+    section.querySelector('.answer').innerHTML=compute(...params);
+  }
+  const defaults=document.createElement('button');
+  defaults.textContent='恢复算例';
+  defaults.onclick=()=>{inputs.forEach((v,i)=>v.value=fields[i][3]);update()};
+  section.querySelector('.params').append(defaults);
+  update();
+}
+
+;(function(){
+  const standard = (name, date, clauses) =>
+    '<a href="https://www.itu.int/dms_pubrec/itu-t/rec/h/T-REC-H.'+name+'-'+date+'%21%21TOC-HTM-E.htm">H.'+name+' · '+date.slice(0,6)+' §'+clauses+' ↗</a>';
+  function reconstruct(x,p,q){
+    const residual=x-p;
+    const level=Math.sign(residual)*Math.round(Math.abs(residual)/q);
+    const value=Math.max(0,Math.min(255,p+level*q));
+    return {residual,level,value,error:(value-x)**2};
+  }
+  function budget(width,height,mhz,lanes,banks,stride,reads){
+    const cols=Math.ceil(width/64), rows=Math.ceil(height/64), n=cols*rows;
+    // A bank accepts one access per cycle. The next group starts after the busiest bank drains.
+    const hits=Array(banks).fill(0);
+    for(let i=0;i<lanes;i++) hits[i*stride%banks]++;
+    const service=Math.max(...hits);
+    const cycles=Math.ceil(4096/lanes)*service;
+    const available=mhz*1e6/(60*n);
+    return {cols,rows,n,hits,service,cycles,available,fps:mhz*1e6/(n*cycles),
+      bandwidth:n*60*4096*(reads+1)/1e9};
+  }
+  function fifo(depth){
+    let q=0, stalls=0, used=0, sent=0;
+    return [1,1,1,1,0,0,0,0].map((ready,i)=>{
+      const pop=Number(i>=3 && q>0);
+      q-=pop;sent+=pop;
+      const push=Number(ready && q<depth);
+      stalls+=ready-push;
+      q+=push;used+=push;
+      return [i+1,ready,pop,push,q,stalls,used-sent];
+    });
+  }
+  if(typeof module!=='undefined'){module.exports={budget,fifo,reconstruct};return}
+  lesson('basics','预测、残差与重建',
+    '为什么编码端也要重建图像？下一个块只能依赖解码端同样拿得到的样本。试着增大量化步长，看原值和重建值何时分离。',
+    [['原始亮度 X',0,255,151,1],['预测 P',0,255,140,1],['量化步长 Q',1,32,8,1]],
+    (x,p,q)=>{
+      const r=reconstruct(x,p,q);
+      return '<div class="flow">'+[['输入',x],['减预测',r.residual],['量化',r.level],['重建',r.value]].map(([k,v])=>'<div>'+k+'<b>'+v+'</b></div>').join('')+'</div>'+
+        '<p>残差 = X − P。幅值除以 Q 后四舍五入，恢复符号，再乘 Q、加 P、裁到 [0,255]。平方误差为 <b>'+r.error+'</b>。残差需要 9 位有符号数；若减法、量化、反量化加预测各一级，首样本 3 拍，之后每拍 1 个。</p>'+
+        '<h3>三代标准如何改变硬件调度</h3>'+gridTable(['标准与依据','划分入口','环路处理与缓存'],[
+          [standard('264','202108-S','7.3.5 / 8.7'),'宏块','去块需要跨边界样本'],
+          [standard('265','202108-S','7.3.8.2–4 / 8.7.2–3'),'CTU 与四叉树','去块后可做 SAO，需保留分类邻居'],
+          [standard('266','202601-I','6.3.2 / 8.8.3–5'),'四叉树与多类型树','可继续做 ALF，需更大的邻域']
+        ])+'<p>块的尺寸和先后关系会改变参考样本何时可用。表中列出工具及可能的依赖，具体启用条件由码流决定。</p>';
+    },'重建顺序参考 '+standard('265','202108-S','8.6.7')+'。本例使用单个 8 位样本、恒等变换和自定量化规则，未模拟标准定点缩放。');
+  lesson('system','整机吞吐与存储预算',
+    '增加计算通道后，为什么帧率可能不变？假设一个请求组内各通道同时读一次单端口存储，地址以步距递增。每个 Bank 每拍只服务一个请求，最忙的 Bank 决定整组时长。',
+    [['时钟 MHz',100,1000,500,25],['并行通道',1,32,8,1],['Bank 数',1,16,8,1],['地址步距',1,16,1,1],['片外读次数 / 样本',1,8,2,1],['FIFO 深度',1,6,3,1]],
+    (mhz,lanes,banks,stride,reads,depth)=>{
+      const run=(w,h,l)=>budget(w,h,mhz,l,banks,stride,reads);
+      const a=run(3840,2160,lanes),b=run(7680,4320,lanes);
+      const row=(name,t)=>[name,t.cols+' × '+t.rows,t.available.toFixed(2),t.cycles,
+        (t.available>=t.cycles?'余 ':'缺 ')+Math.abs(t.available-t.cycles).toFixed(2),t.fps.toFixed(2),t.bandwidth.toFixed(3)];
+      return '<h3>每组读请求 · '+a.service+' 拍</h3><div class="banks">'+a.hits.map((v,i)=>
+        '<div style="--load:'+100*v/a.service+'%">B'+i+'<b>'+v+'</b></div>').join('')+'</div>'+
+        '<p>Bank = (通道号 × 步距) mod Bank 数。下一组首地址变化只会轮换 Bank 编号。每 CTU 需要 ⌈4096 / 通道数⌉ × 最忙 Bank 的请求数。</p>'+
+        gridTable(['60 fps','CTU 列×行','预算 拍/块','需求 拍/块','余缺 拍/块','上限 fps','读写 GB/s'],[
+          row('4K 单路',run(3840,2160,1)),row('4K 当前',a),row('8K 单路',run(7680,4320,1)),row('8K 当前',b)])+
+        '<p>3840×2160 和 7680×4320 分别向上补齐到 '+a.n+'、'+b.n+' 个 64×64 块。预算 = 时钟 Hz ÷ 60 ÷ 块数。单缓冲 4 KiB，乒乓缓冲 8 KiB，按当前分组每块占用 '+a.cycles+' 拍（'+(a.cycles/mhz).toFixed(3)+' μs）。加倍缓冲仅在独立端口下允许覆叠搬运。</p>'+
+        '<p>带宽按每个补齐亮度样本 1 字节、读 '+reads+' 次写 1 次计算，十进制 GB/s。上限只计片内读冲突，假设片外搬运完全隐藏，忽略色度、上下文依赖和流水填排。</p>'+
+        '<h3>突发输入会在哪一拍受阻？</h3><p>独立的请求队列示例，每项 32 位，共 '+depth*4+' 字节。前四拍各有一次入队请求，第 4 拍起消费者就绪。先出后入，无空队列直通。满时拒绝该次请求，表中不重试；真实上游须保留并重试。</p>'+
+        gridTable(['拍','请求','出队','入队','占用','累计拒绝','累计入−出'],fifo(depth))+
+        '<p>消费者启动前已到达三项。深度 3 可以无损接收此序列，缩到 2 时第 3 拍就要反压。</p>';
+    },'本页所有时序和容量均由列出的假设推导。分块术语见 '+standard('265','202108-S','7.3.8.2')+'。没有代入具体 SRAM 宏或外部总线实测。');
+})();
+
+// Pure kernels keep the teaching datapaths independent from the controls.
+(() => {
+  const array = (length, f) => Array.from({length}, (_, i) => f(i));
+  const matrix = f => array(4, y => array(4, x => f(x, y)));
+  const sum = a => a.reduce((x,y) => x+y, 0);
+  const ff = 'https://github.com/FFmpeg/FFmpeg/blob/n7.1/libavcodec/hevc/';
+  const hm = 'https://github.com/listenlink/HM/blob/382e0a040c7f0189670c4aad9716d45db977b319/source/Lib/TLibCommon/';
+  const cite = (url, label) => '<a href="'+url+'">'+label+' ↗</a>';
+
+  function angular(mode, count) {
+    const angle = [0,2,5,9,13,17,21,26,32][mode-26];
+    const refs = array(8, i => count ? 16+24*Math.min(i,count-1) : 128);
+    const pixels = matrix((x,y) => {
+      const delta = angle*(y+1), i = x+Math.floor(delta/32), f = delta%32;
+      if (!f) return refs[i];
+      return Math.floor(((32-f)*refs[i]+f*refs[i+1]+16)/32);
+    });
+    return {angle, refs, pixels};
+  }
+
+  const taps = [-1,4,-11,40,40,-11,4,-1];
+  function half(samples) {
+    const dot = sum(taps.map((k,i) => k*samples[i]));
+    return Math.max(0, Math.min(255, Math.floor((dot+32)/64)));
+  }
+  function search(n,r) {
+    const sample = (x,y) => (37*x+19*y+x*y+4096)%256;
+    let best = {sad:Infinity};
+    for(let dy=-r;dy<=r;dy++) for(let dx=-r;dx<=r;dx++) {
+      let sad = 0;
+      for(let y=0;y<n;y++) for(let x=0;x<n;x++)
+        sad += Math.abs(sample(x+2,y-1)-sample(x+dx,y+dy));
+      if(sad<best.sad) best = {dx,dy,sad};
+    }
+    const samples = array(8, k => sample(best.dx+k-3,best.dy));
+    const candidates = (2*r+1)**2;
+    return {...best,samples,filtered:half(samples),candidates,
+      reads:n*n*candidates, window:(n+2*r)**2, mc:n*(n+7)};
+  }
+
+  const T = [[64,64,64,64],[83,36,-36,-83],[64,-64,-64,64],[36,-83,83,-36]];
+  function pass(input,shift) {
+    return matrix((x,y) => {
+      const dot = sum(T[y].map((c,i)=>c*input[x][i]));
+      return Math.floor((dot+2**(shift-1))/2**shift);
+    });
+  }
+  function transform(bg,corner) {
+    const residual = matrix((x,y)=>x+y===0 ? corner : bg);
+    const tmp = pass(residual,1);
+    return {residual,tmp,coeff:pass(tmp,8)};
+  }
+  function quant(c,qp,intraSlice) {
+    const scale = [26214,23302,20560,18396,16384,14564][qp%6];
+    const shift = 19+Math.floor(qp/6);
+    const bias = (intraSlice ? 171 : 85)*2**(shift-9);
+    const product = Math.abs(c)*scale;
+    const level = Math.sign(c)*Math.floor((product+bias)/2**shift) || 0;
+    return {scale,shift,bias,product,level};
+  }
+
+  const orders = [
+    [64,64,128,128,64,64,128,128,128,128,256],
+    [64,128,128,128,64,64,128,128,128,64,256]
+  ];
+  function schedule(order,lanes) {
+    let inputEnd = 0, outputEnd = 0, stalls = 0;
+    const trace = orders[order].map(area => {
+      const d = Math.ceil(area/lanes), latency = 3*d+13;
+      const start = Math.max(inputEnd,outputEnd-latency);
+      const wait = start-inputEnd;
+      stalls += wait;
+      inputEnd = start+d;
+      const out = start+latency;
+      outputEnd = out+d;
+      return {area,d,start,out,wait};
+    });
+    return {trace,stalls,total:outputEnd,active:inputEnd-stalls,drain:outputEnd-inputEnd};
+  }
+
+  if (typeof module !== 'undefined') {
+    module.exports = {angular,half,search,transform,quant,schedule};
+    return;
+  }
+  const tile = values => gridTable([0,1,2,3].map(i=>'x'+i),values);
+  lesson('intra','帧内预测 · 把方向投到上边界',
+    '右上角没有重建样本时，沿方向取值会读到什么？选取 HEVC 的 4×4、8 位、模式 26～34，观察角度核本身。T 从左到右每次增加 24，起点 16。右端缺失就复制最后一项，数量为零表示所有邻居缺失。只演示连续前缀，不含参考滤波、垂直模式首列修正、MPM 或跨分量预测。',
+    [['模式',26,34,30,1],['可用上边样本数',0,8,5,1],['观察行 y',0,3,1,1]],
+    (mode,n,y)=>{
+      const {angle,refs,pixels} = angular(mode,n);
+      const delta = (y+1)*angle, i = Math.floor(delta/32), f = delta%32;
+      return '<p>每行偏移 '+angle+'/32 个像素。补齐后 T = ['+refs.join(', ')+']。</p>'+
+        '<p>第 '+y+' 行左端投影 (y+1) × '+angle+' / 32 = '+i+' + '+f+'/32。'+
+        (f ? '⌊('+ (32-f)+' × '+refs[i]+' + '+f+' × '+refs[i+1]+' + 16) / 32⌋' : '直接取 T['+i+']')+
+        ' = <b>'+pixels[y][0]+'</b>。同一行向右移动时仅增加整数下标。</p>'+tile(pixels)+
+        '<p>8 B 参考寄存器 → 相邻两点选择 → 加权舍入。每拍广播一组权重，四路并行需最多五个不同样本，4 拍发完，单路需 16 拍。未计装载和排空。</p>';
+    },cite(ff+'pred_template.c#L433-L475','FFmpeg n7.1 · 方向表与插值')+' · '+
+      cite(ff+'pred_template.c#L169-L179','末端扩展')+' · '+cite('modules/intra_pred/index.html','旧版帧内架构'));
+
+  lesson('inter','帧间预测 · 搜索与插值分开算',
+    '整数搜索让同一参考像素被读几次？用 8 位合成纹理 F(x,y) = (37x + 19y + xy) mod 256。当前块取 F(x+2,y−1)。在 [−r,r]² 内逐行枚举，最小化逐像素绝对差之和 SAD，同分保留先到者。再演示胜者向右半像素的水平滤波，未重新决选。',
+    [['边长 N',4,16,8,4],['搜索半径 r',0,8,2,1],['每拍处理样本数',1,8,4,1]],
+    (n,r,w)=>{
+      const a = search(n,r);
+      return '<p>'+a.candidates+' 个候选中，位移 <b>('+a.dx+', '+a.dy+')</b> 的 SAD 最小，为 '+a.sad+'。尝试把 r 调到 1，观察真值移出窗口后的误差。</p>'+
+        gridTable(['阶段','逐次读 / B','去重读 / B'],[
+          ['整数搜索',a.reads,a.window],['水平半像素',8*n*n,a.mc]])+
+        '<p>搜索逐次读 N²(2r+1)²，缓存整个 (N+2r)² 窗口后每个位置只装一次。插值独立读取 N 行，每行左右多 3、4 点，共 N(N+7) B。两阶段分开计，不含当前块与写回。</p>'+
+        '<p>左上点的八个输入为 ['+a.samples.join(', ')+']。与 ['+taps.join(', ')+'] 点乘，加 32 后右移 6 位，裁剪至 0～255 得 <b>'+a.filtered+'</b>。</p>'+
+        '<p>按候选独占通道，搜索发射需 '+a.candidates*Math.ceil(n*n/w)+' 拍。插值行内并行需 '+n*Math.ceil(n/w)+' 拍，需 '+8*w+' 个抽头运算通道及每拍最多 '+(w+7)+' 个相邻样本。假设缓存读带宽充足，结果另有 '+w+' B/拍写口，最后一次读取后才能复用缓存。</p>'+
+        '<p>此处没有历史运动矢量。扩展到 HMVP 时，建议各分支读取同一快照，仅按编码顺序提交胜者，并限定重置范围。旧页的滞后一拍方案须另验下一块的可见性。</p>';
+    },cite(ff+'dsp.c#L105-L110','FFmpeg n7.1 · 半像素滤波系数')+' · '+
+      cite('modules/inter_pred/html/inter_prediction_architecture.html','旧版搜索架构')+' · '+
+      cite('modules/rdo/html/VVC_CTU_HMVP_List.html','旧版 HMVP'));
+
+  lesson('transform','整数变换 · 为什么需要转置缓存',
+    '观察平坦残差和孤立突变的能量分布。采用 HM 普通精度的 4×4 整数 DCT，8 位输入、动态范围参数 15。每遍将一行与变换矩阵的四行分别点乘，结果按列写入。第一遍加 1 后算术右移 1 位，第二遍加 128 后算术右移 8 位。这里只讨论 DCT 路径。',
+    [['背景残差',-255,255,8,1],['左上角残差',-255,255,8,1]],
+    (bg,corner)=>{
+      const {tmp,coeff} = transform(bg,corner);
+      return '<p>变换矩阵 T</p>'+tile(T)+'<p>第一遍转置缓存 · 左上项 = ⌊(64 × ('+corner+' + 3 × '+bg+') + 1) / 2⌋</p>'+tile(tmp)+
+        '<p>第二遍输出 · 非零 '+coeff.flat().filter(Boolean).length+'/16，常量输入只可能留下直流分量。</p>'+tile(coeff)+
+        '<p>行点积绝对值上界 256 × 255 = 65,280，需有符号 17 位。转置后至多 32,640，16 × 16 bit = 32 B。第二遍累加含偏置不超过 8,355,968，需 24 位。四路点积核每拍处理一行，复用两遍共发射 8 拍，未计级间等待。转置存储需支持按列写四项、按行读四项。</p>';
+    },cite(hm+'TComRom.cpp#L489-L493','HM · 普通精度矩阵')+' · '+
+      cite(hm+'TComTrQuant.cpp#L864-L904','HM · 两遍移位')+' · '+cite('modules/rdo/html/vvc_rdo_transform_dashboard_interactive.html','旧版变换核心'));
+
+  lesson('quant','整数标量量化 · 什么时候归零',
+    '沿用上节 4×4 的精度条件，取单个亮度变换系数 c。关闭缩放列表、RDOQ 和符号隐藏。HM 乘数 S 按 QP 除以 6 的余数依次取 26214、23302、20560、18396、16384、14564。右移位数 b = 19 + ⌊QP/6⌋，偏置为切片常数 × 2^(b−9)。',
+    [['系数 c',-32640,32640,1024,1],['QP',0,51,22,1]],
+    (c,qp)=>{
+      const rows = [1,0].map(i=>{
+        const q = quant(c,qp,i);
+        return [i?'I':'非 I',q.bias,Math.ceil((2**q.shift-q.bias)/q.scale),q.level];
+      });
+      const q = quant(c,qp,1);
+      return '<p>|c| × '+q.scale+' = '+q.product+'，加偏置后右移 '+q.shift+' 位，再恢复符号。门限为首次非零所需的最小 |c|。</p>'+
+        gridTable(['切片','偏置','门限','等级'],rows)+
+        '<p>对比两行可见 I 切片偏置更大，较小的系数也可能留下。固定 QP 时可共享乘数和移位控制，每路一个乘加及移位单元，单路需 16 个发射拍，四路需 4 拍。此处未计熵编反馈。</p>';
+    },cite(hm+'TComRom.cpp#L354-L357','HM · 量化乘数')+' · '+cite(hm+'TComTrQuant.cpp#L1205-L1236','HM · xQuant'));
+
+  lesson('schedule','RDO 调度 · 同样工作量为何相差 24 拍',
+    '固定 11 个亮度候选块，共 1280 个样本，只改变顺序。输入和输出各独占一条总线。块占用 d = ⌈面积 / 每拍样本数⌉ 拍，首输出延迟 L = 3d + 13。输入起点取上一输入结束与上一输出结束减 L 的较大值。所有区间左闭右开。',
+    [['每拍样本数',4,16,8,4],['展开次序 · 0 为 A，1 为 B',0,1,0,1]],
+    (lanes,order)=>{
+      const runs = [schedule(0,lanes),schedule(1,lanes)];
+      return gridTable(['次序','输入','停顿','排空','总拍'],runs.map((s,i)=>[i?'B':'A',s.active,s.stalls,s.drain,s.total]))+
+        '<p>次序 '+(order?'B':'A')+' 的输入和输出起点如下。前一大块仍占输出时，小块要推迟输入。多一次 128 → 64 切换就多等 '+(runs[1].total-runs[0].total)+' 拍。</p>'+
+        gridTable(['面积','输入','输出','等候'],runs[order].trace.map(s=>[s.area,s.start,s.out,s.wait]))+
+        '<p>假定每样本 16 bit，读写总线各需 '+lanes*2+' B/拍。仅每拍 8 样本时直接复现旧页，其他宽度沿用延迟式做推演。未加入亮色共享、子块依赖、FIFO 容量或外部反压。不能凭相同总拍数认定其他交织方案等价。</p>';
+    },cite('modules/rdo/html/pipeline_comparison_static.html','原始 calculateSchedule')+' · '+
+      cite('modules/rdo/html/pipeline_comparison_animation.html','同输入动画'));
+})();
+
+;(() => {
+  const base = 'https://github.com/videolan/x265/blob/419182243fb2e2dfbe91dfc45a51778cf704f849/source/';
+  const scanNames = ['对角', '水平', '垂直'];
+  function addresses(mode) {
+    const out = [];
+    for (let i = 0; i < 16; ++i) {
+      const x = i % 4, y = i >> 2;
+      out.push(mode === 2 ? 4*x+y : i);
+    }
+    if (!mode) {
+      const diagonal = i => i%4 + (i>>2);
+      out.sort((a,b) => diagonal(a)-diagonal(b) || b-a);
+    }
+    return out;
+  }
+
+  const block = [18,-7,4,0, 9,5,-3,0, -6,4,3,2, 0,0,1,0];
+  function scan(mode, lambda, feedback, pe) {
+    let nz = 0, cycles = 0;
+    return addresses(mode).reverse().map((addr, i) => {
+      const p = feedback ? (1+nz)/(2+i) : 0.5;
+      const {rows,best} = evaluate(block[addr],16,lambda,p);
+      const start = cycles+1;
+      cycles += Math.ceil(rows.length/pe);
+      if (best.level) nz++;
+      return {addr,p,start,cycles,best,nz,count:rows.length};
+    });
+  }
+
+  // Six ordinary bins from state zero can consult only states 0 through 5.
+  const widths = [
+    [128,176,208,240], [128,167,197,227], [128,158,187,216],
+    [123,150,178,205], [116,142,169,195], [111,135,160,185]
+  ];
+  function cabac(word, initialMps) {
+    let low = 0, range = 510, state = 0, mps = initialMps;
+    const trace = [];
+    for (let i=5; i>=0; i--) {
+      const bin = word >> i & 1;
+      const lps = widths[state][Math.floor(range/64)-4];
+      const rare = bin !== mps;
+      range -= lps;
+      if (rare) {
+        low += range;
+        range = lps;
+        if (!state) mps ^= 1;
+        state = [0,0,1,2,2,4][state];
+      } else state++;
+      let shift = 0;
+      while (range < 256) {
+        range *= 2;
+        low *= 2;
+        shift++;
+      }
+      trace.push({bin,rare,lps,shift,low,range,state,mps});
+    }
+    return trace;
+  }
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = {addresses,scan,cabac};
+    return;
+  }
+
+  lesson('scan','块扫描与上下文反馈',
+    '两个相同的系数为什么会选出不同等级？沿选定的扫描表倒序读取，先前的非零判决会改变下一笔码率。固定 QP = 16，沿用标量实验的候选与代价。<p>地址按行从 0 编到 15。输入系数如下，可切换扫描方式观察访问顺序。</p>'+
+    gridTable(['列 0','列 1','列 2','列 3'],[0,4,8,12].map(i=>block.slice(i,i+4)))+
+    '<p>扫描方式 0 对角、1 水平、2 垂直。开启反馈时，已处理 i 项、其中 k 项非零，则下一项非零概率 p = (k+1)/(i+2)。关闭时 p 恒为 ½。</p>',
+    [['扫描方式',0,2,0,1],['码率权重 λ',0,32,4,0.5],['反馈开关',0,1,1,1],['候选计算单元数',1,3,2,1]],
+    (mode,l,feedback,pe) => {
+      const rows = scan(mode,l,feedback,pe);
+      const total = key => rows.reduce((s,r)=>s+r.best[key],0).toFixed(2);
+      const cost = n => rows.reduce((s,r)=>s+Math.ceil(r.count/n),0);
+      const fmt = n => n.toFixed(2);
+      return '<h3>'+scanNames[mode]+'逆序 · '+rows[15].nz+' 项非零</h3>'+
+        '<p>总失真 '+total('d')+'，估计 '+total('r')+' bit，总 J = '+total('j')+'。表内数值四舍五入，判决使用完整精度。</p>'+
+        gridTable(['拍','地址','p','等级','D','R','J'],rows.map(r=>[
+          r.start===r.cycles?r.start:r.start+'–'+r.cycles,r.addr,fmt(r.p),r.best.level,fmt(r.best.d),fmt(r.best.r),fmt(r.best.j)
+        ]))+
+        '<h3>候选并行能省多少拍？</h3><p>每拍每单元算一个候选，组内归约与概率更新在末拍完成，下一系数从下一拍启动。为隔离并行度影响，关闭反馈也保持相同调度。每个系数仅读一次，按 16 位输入缓存计，共 32 B。</p>'+
+        gridTable(['单元','块延迟 / 拍','系数 / 拍','平均读 B / 拍'],[1,2,3].map(n=>[n===pe?n+' ✓':n,cost(n),fmt(16/cost(n)),fmt(32/cost(n))]))+
+        '<p>读口 → 候选阵列 → 最小值选择 → 非零计数回写。增设单元会增加归约扇入，反馈依赖仍限制跨系数并行。</p>';
+    },
+    '<a href="'+base+'common/constants.cpp#L380-L385">x265 · g_scan4x4</a> 提供三组正序地址。实验仅对照地址，反向遍历完整块，概率更新与逐点贪心为教学假设，未实现最后有效位置搜索或标准上下文。');
+
+  lesson('cabac','CABAC 普通二元符号的区间更新',
+    '为什么前一个 bin 会挡住下一个？同一上下文连续编码时，下次查表同时依赖新概率状态与新区间宽度。输入 6 位整数，从最高位开始读，初始下界 L = 0、宽度 R = 510、概率状态 s = 0。MPS 是当前较可能的值，LPS 是另一值。<p>按 s 和 ⌊R/64⌋−4 查得 LPS 宽度 q。MPS 保留下段，宽度 R−q。LPS 取上段，下界加 R−q，宽度变为 q。同步左移下界和宽度，直到宽度至少为 256。状态 0 遇 LPS 时翻转 MPS。</p>',
+    [['六位输入',0,63,38,1],['初始 MPS',0,1,0,1]],
+    (word,mps)=>{
+      const rows = cabac(word,mps);
+      const shifts = rows.reduce((v,r)=>v+r.shift,0);
+      return '<h3>输入 '+word.toString(2).padStart(6,'0')+' · 共左移 '+shifts+' 位</h3>'+
+        '<p>每行是一次更新后的寄存器，末列为概率状态 / MPS。星号表示本次走 LPS。</p>'+
+        gridTable(['拍','bin','q','移位','L','R','s/MPS'],rows.map((r,i)=>[i+1,r.bin+(r.rare?'*':''),r.lps,r.shift,r.low,r.range,r.state+'/'+r.mps]))+
+        '<p>状态与宽度查表 → 区间选择 → 归一化 → 状态回写。假设查表和桶形移位在一拍完成，单通路需 6 拍。若复用单比特移位器、每移一位额外占一拍，则需 '+(6+shifts)+' 拍。两者都需保存下界、9 位宽度及上下文，未计存储端口等待。</p>';
+    },
+    '<a href="'+base+'encoder/entropy.cpp#L2454-L2500">x265 · encodeBin</a>、<a href="'+base+'common/constants.cpp#L484-L491">LPS 宽度</a>与<a href="'+base+'encoder/entropy.cpp#L2624-L2628">状态转移</a>。仅覆盖 HEVC 单上下文的六个普通 bin，移位总量未到首次字节写出阈值。省略语法二值化、旁路、终止与码流封装。');
+})();
+
+;(() => {
+  const clip = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+  const pixel = x => clip(x, 0, 255);
+  const ff = (path, label) =>
+    '<a href="https://github.com/FFmpeg/FFmpeg/blob/n7.1/libavcodec/' + path + '">' + label + '</a>';
+
+  // Four identical rows. Interior template: [96+texture,96,96 | q,q,q].
+  function edge(available, intra, residual, motion, q, texture, tc) {
+    const bs = !available ? 0 : intra ? 2 : residual || motion ? 1 : 0;
+    const d = 2 * texture;
+    const raw = (6 * (q - 96) + 8) >> 4;
+    const reason = !available ? '禁止跨界' : !bs ? '强度为零' : d >= 24 ? '梯度过大'
+      : Math.abs(raw) >= 10 * tc ? '差值超限' : '进入弱滤波';
+    const delta = reason === '进入弱滤波' ? clip(raw, -tc, tc) : 0;
+    return {bs, d, raw, reason, delta, p:pixel(96 + delta), q:pixel(q - delta)};
+  }
+
+  function sao(left, x, right, available, start, offset) {
+    const band = x >> 3;
+    const bands = [0,1,2,3].map(k => (start + k) % 32);
+    const bo = bands.includes(band) ? offset : 0;
+    const score = Math.sign(x - left) + Math.sign(x - right);
+    const category = available ? [1,2,0,3,4][2 + score] : null;
+    const eo = available ? [0,4,2,-2,-4][category] : 0;
+    return {bands, band, bo, score, category, eo, edge:pixel(x + eo), bandOut:pixel(x + bo)};
+  }
+
+  function alf(center, left, right, weight, limit) {
+    const a = clip(left - center, -limit, limit);
+    const b = clip(right - center, -limit, limit);
+    const sum = (a + b) * weight;
+    const change = (sum + 64) >> 7;
+    return {a, b, sum, change, y:pixel(center + change)};
+  }
+
+  // Fluid queue. Apply a one-frame impulse before the next occupancy measurement.
+  function buffer(initial, drain, burst, gain) {
+    let level = initial;
+    return Array.from({length:6}, (_, i) => {
+      const target = Math.max(0, drain + Math.round((500 - level) * gain / 100));
+      const bits = Math.max(0, target + (i === 0 ? burst : 0));
+      const raw = level + bits - drain;
+      const from = level;
+      level = clip(raw, 0, 1000);
+      return {from, target, bits, raw, level, spill:Math.max(0,raw - 1000), deficit:Math.max(0,-raw)};
+    });
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = {edge, sao, alf, buffer};
+    return;
+  }
+
+  lesson('deblock','去块滤波 · 哪些边界可以改写？',
+    '<p>HEVC 亮度 TU 边界两侧记作 P 和 Q。先确认邻块存在且允许跨界。任一侧帧内预测时 bS = 2，否则有亮度残差或满足运动差异条件时为 1，其余为 0。运动条件直接给定，不展开参考列表判别。</p>' +
+    '<p>仅考察弱滤波分支。四行相同，每行取 [96+t, 96, 96 | q, q, q]，t 为纹理。首尾行两侧二阶差绝对值合计 d = 2t。要求 d &lt; β = 24，再检查 |δ| &lt; 10tC。δ = ⌊(9(q₀−p₀)−3(q₁−p₁)+8)/16⌋。把 t 调到 12 观察等号边界。</p>',
+    [['允许跨界（1 是）',0,1,1,1],['帧内（1 是）',0,1,0,1],['非零残差',0,1,1,1],
+     ['运动差异成立',0,1,0,1],['Q 侧亮度 q',0,255,108,1],['纹理 t',0,16,4,1],['限幅 tC',1,6,3,1]],
+    (...args) => {
+      const v = edge(...args);
+      return '<p>门控结果 · '+v.reason+'。下表保留旁路时的试算值，实际增量限制在 ±tC。</p>' +
+        gridTable(['bS','d','δ','增量'],[[v.bs,v.d,v.raw,v.delta]]) +
+        gridTable(['样本','输入','写回'],[['p₀',96,v.p],['q₀',args[4],v.q]]) +
+        '<p>垂直边先写回，水平边必须读到更新值。以 8 bit 计，保存 P 侧 3 列 × 4 行需 12 B。若每拍同时读出一行六个样本、另有写口，四行占 4 个输入拍。禁止跨界时无需读取邻块。此处不推导 QP 阈值、强滤波或次外层写回。</p>';
+    },
+    'FFmpeg n7.1 · '+ff('hevc/filter.c#L780-L790','边界强度')+' / '+ff('hevc/dsp_template.c#L840-L862','梯度门控')+' / '+ff('h26x/h2656_deblock_template.c#L63-L75','弱滤波'));
+
+  lesson('sao','SAO · 同一像素的两种分类',
+    '<p>去块后的系统偏差可以按边缘形状或亮度区间补偿。对同一个 8 bit 样本 x 独立试算两种模式，只能选其一。水平 EO 取 s = sign(x−L) + sign(x−R)，将 −2 到 2 映射为类别 1、2、0、3、4。邻居缺失则跳过。BO 按 ⌊x/8⌋ 分带，从起点连续取四带，越过 31 回绕。</p>',
+    [['左邻 L',0,255,220,1],['中心 x',0,255,254,1],['右邻 R',0,255,230,1],
+     ['两邻均可用',0,1,1,1],['首带',0,31,30,1],['四带共用偏移',-7,7,4,1]],
+    (...args) => {
+      const v = sao(...args);
+      const x = args[1];
+      const line = (name,k,d,y) => [name,k,d,x+d,y];
+      return '<p>EO 的 s 为 '+(args[3]?v.score:'不可用')+'。BO 选中带 '+v.bands.join('、')+'。比较加法和 8 bit 饱和输出。</p>' +
+        gridTable(['模式','类/带','偏移','和','输出'],[
+          line('EO',v.category ?? '跳过',v.eo,v.edge),line('BO',v.band,v.bo,v.bandOut)]) +
+        '<p>以 [L, x, R] 三点为统计窗，BO 四带命中计数依次为 '+v.bands.map(b=>args.slice(0,3).filter(n=>(n>>3)===b).length).join('、')+'（统计窗独立于 EO 可用位）。EO 类 0 至 4 的偏移固定为 0、4、2、−2、−4。未搜索最优偏移。</p>'+
+        '<p>水平 EO 保留两个原始样本，第三个样本到达才能分类。连续输入时填充后每拍一项，不能把刚补偿的结果送回比较器。BO 只需本点和四项偏移。</p>';
+    },
+    'FFmpeg n7.1 · '+ff('h26x/h2656_sao_template.c#L26-L75','BO 与 EO 分类')+' / '+ff('h26x/h2656_sao_template.c#L90-L126','不可用边界'));
+
+  lesson('alf','VVC ALF · 为什么先裁剪差值？',
+    '<p>VVC 亮度自适应环路滤波按局部分类与方向选择系数。远离虚拟边界时，菱形支撑域内的 24 个邻点组成 12 对。此处只启用水平最近一对，观察远离中心亮度的邻点怎样影响输出。其余权重设零，省略分类、转置、色度和跨分量滤波。</p>'+
+    '<p>分别把 L−x 和 R−x 限到 [−T,T] 得 a、b。累加 S = w(a+b)，输出 clip₈(x+⌊(S+64)/128⌋)。提高 T，查看强边缘对修正量的影响。T 是实验参数，不映射码流索引。</p>',
+    [['中心 x',0,255,100,1],['左邻 L',0,255,96,1],['右邻 R',0,255,220,1],
+     ['系数 w',-32,32,16,1],['裁剪阈值 T',1,255,16,1]],
+    (...args) => {
+      const v = alf(...args);
+      const plain = alf(...args.slice(0,4),255);
+      const row = (name,m) => [name,m.a,m.b,m.sum,m.change,m.y];
+      return gridTable(['路径','a','b','S','增量','输出'],[row('限幅',v),row('放开',plain)])+
+        '<p>只算一对时，需要两次差值裁剪、一次加法和一次乘法。完整 12 对若每拍处理一对，乘加占 12 拍/点。若并行展开则每拍需 12 个乘法与归约树，前提是窗口齐备。按行流入 7 行窗口，缓存前 6 行 8 bit 亮度需 6 × 图宽 B，未计边界填充。</p>';
+    },
+    'FFmpeg n7.1 · '+ff('vvc/filter_template.c#L38-L129','亮度差值裁剪与移位')+' / '+ff('vvc/filter.c#L996-L1048','分类与系数选择'));
+
+  lesson('rc','码率控制 · 突发之后怎样回稳？',
+    '<p>自定义编码端发送队列，容量 1000 kbit，目标水位 500 kbit。每帧按帧初水位 B 计算预算 A = max(0, D + round((500−B) × g/100))。D 是每帧计划发送量，g 是反馈百分比，半整数向正无穷舍入。首帧引入扰动，此后假定编码量恰好符合预算。</p>'+
+    '<p>按帧净流量结算。实际写入 W 不低于零，帧末原值 B′ = B + W − D，超出容量的部分记溢出，低于零的部分记欠载，限幅后反馈。把 g 调为 0，对比有无反馈时的收敛性。</p>',
+    [['初始水位 / kbit',0,1000,500,10],['发送量 D / kbit 每帧',50,500,200,10],
+     ['首帧扰动 / kbit',-1000,1000,650,10],['反馈 g / %',0,150,50,5]],
+    (...args) => {
+      const result = buffer(...args);
+      const rows = result.map((r,i) => [i+1,r.from,r.target,r.bits,r.level]);
+      return gridTable(['帧','帧初','预算','写入','帧末'],rows)+
+        '<p>各量单位为 kbit。'+result.map((r,i)=>r.spill?'第 '+(i+1)+' 帧溢出 '+r.spill:r.deficit?'第 '+(i+1)+' 帧欠载 '+r.deficit:'').filter(Boolean).join('，').concat(result.some(r=>r.spill||r.deficit)?'。':'六帧均未越界。')+'</p>'+
+        '<p>以 30 帧/秒计，计划发送速率为 '+(args[1]*30/1000).toFixed(1)+' Mbit/s。水位寄存器至少 10 bit，净流量运算需保留符号与越界余量。每帧更新一次，假设反馈在下一帧预算下发前可用。帧内峰值、QP 到比特的响应及 HRD 一致性未建模。</p>';
+    },
+    '背景 · <a href="modules/rate_control/html/rate_control_dashboard.html">旧版码控 §2 帧级预算</a>。反馈公式为本课设定，可按逐帧收支复算。');
+})();
+
+;(()=>{
+  const pages=[
+    ['basics','重建与标准'],['intra','帧内预测'],['inter','帧间搜索'],
+    ['transform','变换'],['quant','量化'],['scalar','RDOQ 单系数'],
+    ['scan','块扫描与反馈'],['schedule','流水调度'],['cabac','CABAC'],
+    ['deblock','去块滤波'],['sao','SAO'],['alf','ALF'],['rc','码率控制'],
+    ['system','整机预算'],['library','旧版文档库']
+  ];
+  const nav=document.querySelector('nav');
+  nav.innerHTML=pages.map(([id,name],i)=>'<a href="#'+id+'"><span>'+
+    String(i+1).padStart(2,'0')+'</span>'+name+'</a>').join('');
+  function route(){
+    stopPlay();
+    const index=Math.max(0,pages.findIndex(([id])=>id===location.hash.slice(1)));
+    pages.forEach(([id],i)=>{
+      el(id).hidden=index!==i;
+      nav.children[i].setAttribute('aria-current',index===i?'page':'false');
+    });
+    const [id,name]=pages[index];
+    document.title=name+' · Codec Lab';
+    el('position').textContent='CODEC　 /　 '+(index+1)+' OF '+pages.length+'　 /　 '+name;
+    el('pager').innerHTML=[index-1,index+1].map(i=>pages[i]?
+      '<a href="#'+pages[i][0]+'">'+(i<index?'← ':'')+pages[i][1]+(i>index?' →':'')+'</a>':'<span></span>').join('');
+    const heading=el(id).querySelector('h1,h2');
+    heading.tabIndex=-1;
+    if(location.hash) heading.focus({preventScroll:true});
+    window.scrollTo(0,0);
+  }
+  window.addEventListener('hashchange',route);
+  route();
+})();
+</script></html>

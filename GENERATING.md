@@ -54,12 +54,21 @@ git diff --check
 git diff --stat
 ```
 
-## 离线实验首页
+## 架构图册首页
+
+安装 requirements.txt 后执行 `python3 scripts/build_atlas.py` 生成 index.html。
+lab/core.json 与 lab/front.json 描述节点、端口、状态和举例。lab/timing.py
+按原图数组、坐标轴或比较页公式还原半开区间。变更旧页时核对按路径排序的页号。
+生成器提取正文、剥离旧版导航和动态样式，并检查字符序列及图表数量。技术全文是静态阅读版。
+原生交互按需载入旧页，保留动态生成的内容、控制脚本、公式渲染及原排版。
+不要把一次教学操作误认为一个周期。
+
+## 离线实验页
 
 修改 lab/ 下的模板、样式、模型或视图后执行 `python3 scripts/build_lab.py`，
 再用 `python3 scripts/build_lab.py --check` 比较生成结果。旧页标题按路径排序，
 更名或增减时同步核对 scripts/build_lab.py 中的映射。运行
-`node scripts/test_lab.js` 检查代价与流水。打开 index.html 的“RDOQ 单系数”，
+`node scripts/test_lab.js` 检查代价与流水。打开 experiments.html 的“RDOQ 单系数”，
 在旧版文档库搜索 HMVP 应有两项。回到单系数页，默认播放至第七拍应输出 1、0、0、2，修改 λ 到 12
 应回到第零拍且最优等级变为零。
 
@@ -68,10 +77,11 @@ git diff --stat
 在仓库根目录运行以下命令。浏览器测试使用 Node 22 或更新版本，并通过 CHROME 环境变量指定 Chrome 可执行文件，默认调用 chromium。浏览器配置保存在忽略的 build 目录下。在线对照仅通过已配置的 gh 读取固定版本的公开表。
 
 ```sh
+python3 scripts/build_atlas.py --check
 python3 scripts/build_lab.py --check
 node --test --test-concurrency=1 scripts/test_*.js
 node scripts/test_browser.mjs
 node scripts/test_entropy.js --reference
 ```
 
-前两项可离线运行。浏览器检查在禁网条件下切换章节，检查本地链接、参数上下界、布局、检索和键盘。最后一项需要联网。原始页面无需重新生成。
+前三项可离线运行。浏览器检查在禁网条件下切换章节，检查本地链接、参数上下界、布局、检索和键盘。最后一项需要联网。原始页面无需重新生成。

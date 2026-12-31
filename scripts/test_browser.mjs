@@ -1,9 +1,9 @@
 // Node 22+ and a local Chromium. Use a private pipe, no listening socket.
 import {spawn} from 'node:child_process';
-import {existsSync} from 'node:fs';
+import {existsSync,writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
-const url=new URL('../index.html',import.meta.url);
+const url=new URL('../experiments.html',import.meta.url);
 const profile=fileURLToPath(new URL('../build/lab-browser',import.meta.url));
 const chrome=spawn(process.env.CHROME || 'chromium',[
   '--headless','--disable-gpu','--disable-background-networking','--no-first-run',
@@ -46,6 +46,58 @@ try{
   await send('Runtime.enable');
   await send('Network.enable');
   await send('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
+  await send('Page.navigate',{url:new URL('../index.html',import.meta.url).href});
+  await new Promise(r=>setTimeout(r,650));
+  assert.deepEqual(errors,[]);
+  for(const width of [375,1440]){
+    await send('Emulation.setDeviceMetricsOverride',{width,height:960,deviceScaleFactor:1,mobile:width<500});
+    const tested=await inspect(`(async()=>{
+      const report={maps:0,steps:0,intervals:0,images:0};
+      for(const id of order){
+        location.hash='p'+id;
+        await new Promise(r=>setTimeout(r,60));
+        if(page!==id || document.documentElement.scrollWidth>innerWidth) throw Error('page or width '+id);
+        if(chapter.time){
+          report.intervals+=all('.bar').length;
+          $('nextEvent').click();
+          if(!tick) throw Error('edge '+id);
+          for(const [a,b] of visible) if(a>=b||b>limit)throw Error('duration '+id);
+        }else{
+          report.maps++;
+          report.steps+=chapter.trace.length;
+          for(let t=0;t<=limit;t++){
+            jump(t);
+            if(select('#diagram .node.active .value').textContent!==chapter.trace[t][1])throw Error('token '+id);
+          }
+        }
+        jump(limit);
+        if(timer || Number($('seek').value)!==limit)throw Error('end '+id);
+        $('start').click();$('next').click();
+        if(tick!==1)throw Error('step '+id);
+        report.images+=all('article img').length;
+      }
+      return report;
+    })()`);
+    assert.equal(tested.maps,14);
+    assert.equal(tested.intervals,477);
+    console.log('Atlas',width,tested);
+  }
+  if(process.env.LAB_CAPTURE){
+    for(const id of [19,13,6]){
+      await inspect('location.hash="p'+id+'"');
+      await new Promise(r=>setTimeout(r,180));
+      await inspect('jump(page===13?96:4)');
+      const snap=await send('Page.captureScreenshot',{format:'png'});
+      writeFileSync(new URL('../build/atlas-'+id+'.png',import.meta.url),Buffer.from(snap.data,'base64'));
+    }
+  }
+  await inspect("location.hash='p13'");
+  await new Promise(r=>setTimeout(r,180));
+  await inspect("$('play').click()");
+  await new Promise(r=>setTimeout(r,300));
+  assert.ok(await inspect("tick>0 && timer!==null"));
+  await inspect("stop()");
+  assert.deepEqual(errors,[]);
   await send('Page.navigate',{url:url.href});
   await new Promise(r=>setTimeout(r,500));
   assert.deepEqual(errors,[]);
