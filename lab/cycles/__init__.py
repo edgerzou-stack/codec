@@ -57,3 +57,19 @@ def add_examples(book):
                 assert ticks==sorted(set(ticks)) and ticks[0]==0 and ticks[-1]==last,(n,i,ticks,last)
                 case.update(given=given,rule=rule,steps=steps)
     assert not remaining
+
+    # Both scenes run the same forward model with identical reference windows.
+    from .rd import cost_trace,summary
+    from .schedule import candidates
+    for n,indices in ((15,[1]),(17,[0,1])):
+        lesson=book[str(n)]
+        variants=candidates(lesson['time']['tracks'],n,1)
+        for i in indices:
+            main=lesson['cycles'][i]
+            alt=variants[i]
+            alt['events'].sort(key=lambda e:e[0])
+            alt.update(nodes=main['nodes'],question=main['question'])
+            for m in (alt,main):
+                given,rule,steps=cost_trace(m['runs'],n==17 and i==1)
+                m.update(given=given,rule=rule,steps=steps,solution=main['solution']+summary(m['runs']))
+            main['alternate']=alt

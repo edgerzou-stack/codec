@@ -52,7 +52,10 @@ function stepIndex(steps,t){
 }
 if(typeof module!=='undefined')module.exports.stepIndex=stepIndex;
 
-function pathFigure(route,number,model,key){
+function pathFigure(route,number,base,key,variant=0,position=null){
+  if(position===null && base.alternate && location.hash.endsWith('-horizontal') &&
+      location.hash.startsWith('#p'+key.replace('/','-e')+'-t'))variant=1;
+  const model=variant?base.alternate:base;
   const figure=document.createElement('figure');
   figure.className='pathFigure';
   const caseID='p'+key.replace('/','-e');
@@ -102,13 +105,13 @@ function pathFigure(route,number,model,key){
       back.disabled=stage===0;
       forward.disabled=stage===steps.length-1;
     }
-    figure.querySelector('.exampleLink').href='#'+caseID+'-t'+t;
+    figure.querySelector('.exampleLink').href='#'+caseID+'-t'+t+(variant?'-horizontal':'');
     const lines=now.map((e,i)=>e?'<div><strong data-state="'+e[5]+'">'+states[e[5]]+'</strong><span><b>'+esc(names[i])+' · '+esc(e[3])+'</b>　'+esc(e[4])+
       (e[1]-e[0]>1?'　［第 '+(t-e[0]+1)+' / '+(e[1]-e[0])+' 拍］':'')+'</span></div>':'').join('');
     const upcoming=model.events.find(e=>e[0]>t);
     demo.querySelector('.explain').innerHTML=lines||(upcoming?
       '当前无节点更新。再过 '+(upcoming[0]-t)+' 拍，'+esc(names[upcoming[2]])+' 将在 T'+upcoming[0]+' 处理 '+esc(upcoming[3])+'。':'本次推演结束。');
-  },650,t=>Math.min(t+Math.ceil((view.last+1)/90),stops.find(x=>x>t)??view.last));
+  },650,t=>Math.min(t+(model.runs?1:Math.ceil((view.last+1)/90)),stops.find(x=>x>t)??view.last));
   back.onclick=()=>player.go(steps[stage-1][0]);
   forward.onclick=()=>player.go(steps[stage+1][0]);
   demo.querySelector('.proof').onclick=ev=>{
@@ -122,11 +125,32 @@ function pathFigure(route,number,model,key){
     btn.onclick=()=>player.go(next(times,player.time));
     marks.append(btn);
   }
-  if(view.last>=90)marks.append('长区间加速播放，±1 精确单步');
+  if(view.last>=90&&!model.runs)marks.append('长区间加速播放，±1 精确单步');
   demo.ontoggle=()=>{if(!demo.open)player.halt()};
 
-  const deep=location.hash.match(/^#(p[0-9]+-e[0-9]+)-t([0-9]+)$/);
-  player.go(deep && deep[1]===caseID?Number(deep[2]):view.boundaries[0]);
+  const deep=location.hash.replace(/-horizontal$/,'').match(/^#(p[0-9]+-e[0-9]+)-t([0-9]+)$/);
+  if(model.runs){
+    const chooser=document.createElement('div');
+    chooser.className='calcPick';
+    ['竖直边界','水平边界'].forEach((name,i)=>{
+      const b=document.createElement('button');
+      b.textContent=name;
+      b.setAttribute('aria-pressed',String(i===variant));
+      b.onclick=()=>{
+        if(i===variant)return;
+        player.halt();
+        figure.replaceWith(pathFigure(route,number,base,key,i,player.time));
+      };
+      chooser.append(b);
+    });
+    figure.querySelector('h3').after(chooser);
+    figure.querySelector('.premises').insertAdjacentHTML('afterend',
+      '<details class="codeRule"><summary>像素、蝶形与码字怎么算</summary>'+
+      '<p>坐标 (x,y) 从左上开始。直流取上、左 32 点的舍入均值 '+model.runs[0].dc+'，双向预测逐点取 (上+左+1) 右移一位。小块按先行后列的顺序读取，每组两行，每行四点。每段读齐后，每拍将一组送入流水。</p>'+
+      '<p>行蝶形的四组权重依次为 ++++、+−+−、++−−、+−−+。列蝶形把上下两行相加与相减。逆向先列后行，再除以 8。等级 q 为正时序号 n=2q−1，否则 n=−2q。把 n+1 写成二进制，在前面补“位数减一”个零。例如 −2 → 4 → 101 → 00101，占 5 bit。零也占 1 bit。</p>'+
+      '<p>这是简化的整数变换和码字模型。只计模式与系数，省略共同的划分语法。时序沿用原图读写窗口，内部八级为教学假设。</p></details>');
+  }else calculationPanel(figure,key,deep&&deep[1]===caseID);
+  player.go(position??(deep && deep[1]===caseID?Number(deep[2]):view.boundaries[0]));
   return figure;
 }
 function chapterBody(){

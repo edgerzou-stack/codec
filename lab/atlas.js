@@ -159,7 +159,7 @@ function updateTime(){
   $('caption').innerHTML='<b>'+active.length+' 条活动轨道</b>'+esc(active.join('　')||(tick===limit?'全部区间结束':'该拍无活动条带'));
 }
 function openPage(){
-  const hash=location.hash.slice(1);
+  const hash=location.hash.slice(1).replace(/-horizontal$/,'');
   if(['basics','intra','inter','transform','quant','scalar','scan','schedule','cabac','deblock','sao','alf','rc','system','library'].includes(hash)){
     location.replace('experiments.html#'+hash);return;
   }

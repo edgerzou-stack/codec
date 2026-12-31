@@ -137,11 +137,11 @@ def ports(tracks,n):
     return [flow,gate,writes]
 
 
-def candidates(tracks,n):
-    from .derive_schedule import segment,sad,formula
+def candidates(tracks,n,v=0):
+    from .rd import segment,formula
     note='输入和返回取自原图。红条只证明入口冻结，具体互锁信号未知。'
     count=case('160 次握手与 40 拍尾段' if n==15 else '384 次握手与五段冻结',note+' 每拍 8 点，Delay 和输出重叠。')
-    sums=case('TT_H 和 TT_V 分开存代价' if n==15 else '四候选独立累加 TT 代价',note+' 只比较 TT。用教学像素的 SAD 演示返回代价，不包含码率和变换误差。')
+    sums=case('TT_H 和 TT_V 分开存代价' if n==15 else '四候选独立累加 TT 代价',note+' 只比较 TT。内部按教学级划分，使用简化变换和码长模型，不等同标准码流。')
     busy=p=gap=0
     costs={}
     sums['runs']=[]
@@ -162,9 +162,9 @@ def candidates(tracks,n):
         count['events'].append(e(a,b,3,tag,f'T{b} 完成第 {k} 项','out'))
         if tag.startswith('TT'):
             key=tag[:4] if n==15 else tag[:5]
-            run=segment(n,k,tag,s,a,b)
+            run=segment(tag,s,a,b,v)
             sums['runs'].append(run)
-            term=sad(run)
+            term=run['j']
             cost=costs.get(key,0)+term
             costs[key]=cost
             sums['events'] += [e(s,r,0,tag,f'分段编号 {tag[-1]}'),e(s,s+1,1,key,f'选择 {key} 对应的表项'),
@@ -178,16 +178,17 @@ def candidates(tracks,n):
     if n==17:
         sums['events'] += [e(80,88,0,'等 C0','原图入口停 8 拍，C0 尾段在 T88 发射','hold'),e(80,88,1,'空8拍','旧任务继续返回','bubble'),e(128,152,0,'等 C3','C3 P1 尚未写完，P2 推迟到 152','hold'),
             e(128,152,1,'空24拍','无新 TT 任务发往变换核','bubble'),e(160,168,1,'在途','C3 P2 已发完，152+16=168 返回')]
+        selected=[r for r in sums['runs'] if r['mode']=='C3']
+        x,y,z=[r['j'] for r in selected]
         tail=case('C3 从 P0 到 P2 的 3 次返回',note+' 假设 P2 需 P1 返回完毕。',e(0,24,0,'C0…2','前三项 P0 各读 8 拍'),
             e(32,47,0,'在途','C3 P0 在 T40 开始写，T48 完成'),
             e(48,112,0,'001','保存 C3 P0，入口先处理其他候选'),
             e(160,168,2,'P2 在途','T160 输入结束，T168 首组返回'),
             e(24,32,0,'C3·0','读 64 点'),
-            e(47,48,0,'001','P0 末组到达，6×2+2×1=14'),e(112,128,1,'C3·1','发 128 点'),
-            e(128,136,1,'等首写','P1 已读完，尚需等到 T136 才出首组','hold'),e(136,152,1,'收 P1','每拍返回一组，前五组各加 2，余下各加 1。末组到齐再合并','hold'),e(128,152,2,'空24拍','尾段等待前段','bubble'),
-            e(152,160,2,'C3·2','P1 已返回，发末段 64 点'),e(168,175,3,'保留35','P2 返回中，未收齐八组，部分和 14+21=35 不变'),e(175,176,3,57,'第八组到达，14+21+22=57','out'))
-        tail['runs']=[r for r in sums['runs'] if r['name'].startswith('C3')]
-        assert [sad(r) for r in tail['runs']]==[14,21,22]
+            e(47,48,0,'001',f'P0 末组到达，{formula(selected[0])}={x}'),e(112,128,1,'C3·1','发 128 点'),
+            e(128,136,1,'等首写','P1 已读完，尚需等到 T136 才出首组','hold'),e(136,152,1,'收 P1','每拍收一组 D 和 R，末组到齐再合并','hold'),e(128,152,2,'空24拍','尾段等待前段','bubble'),
+            e(152,160,2,'C3·2','P1 已返回，发末段 64 点'),e(168,175,3,f'保留{x+y}',f'P2 返回中，未收齐八组，部分和 {x}+{y}={x+y} 不变'),e(175,176,3,x+y+z,f'第八组到达，{x}+{y}+{z}={x+y+z}','out'))
+        tail['runs']=selected
         return [sums,tail,count]
     sums['events'] += [e(16,24,0,'等 H1','H0 正在返回，H1 尚未获准','hold'),
         e(56,64,0,'等 H2','H1 输出尚未完成','hold'),e(72,80,0,'等 V2','V1 输出尚未完成','hold'),

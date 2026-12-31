@@ -1,55 +1,5 @@
 """Worked calculations. Time intervals are half-open, sums include the current beat."""
-# Each tuple describes two successive runs of the first predictor lane.
-# Other seven lanes reproduce the original 100 exactly.
-PREDICTORS = {
-    15: [(3,98,99),(4,98,99),(13,99,100),(14,99,100),(7,98,99),(8,98,99)],
-    17: [(3,98,99),(4,98,99),(5,98,99),(6,98,99),
-         (15,99,100),(16,99,100),(1,98,99),(2,97,98),
-         (3,97,98),(4,97,98),(5,98,99),(6,97,98)]
-}
-
-
-def segment(n,k,tag,start,a,b):
-    split,x,y=PREDICTORS[n][k-1]
-    assert 0<split<=b-a and a==start+(b-a)+8
-    return dict(name=tag.replace('TT_','').replace('·','·P').replace('_','·'),issue=start,first=a,
-                pixels=[x]*split+[y]*(b-a-split),original=100)
-
-
-def sad(run):
-    return sum(abs(run['original']-p) for p in run['pixels'])
-
-
-def formula(run):
-    pixels=run['pixels']
-    return '+'.join(f'{pixels.count(p)}×|100−{p}|' for p in dict.fromkeys(pixels))
-
-
-def cost_trace(runs,tail=False):
-    def values(r):
-        return '、'.join(f'{p}×{r["pixels"].count(p)}组' for p in dict.fromkeys(r['pixels']))
-    given='教学像素，每组 8 点原值均为 100。预测后七点也为 100。各段首点预测按组顺序给出（数值×组数）'
-    given+='。'+'；'.join(r['name']+' '+values(r) for r in runs)+'。'
-    rule='用绝对差之和 SAD 示范代价，忽略码率。每组仅首点贡献 |100−预测|。沿用原图返回窗口，每拍收一组，段末才写候选部分和。'
-    steps=[(0,'初始化','各路部分和清零。先看候选标签，再按分段号选择对应的预测样本。')]
-    totals={}
-    for r in runs:
-        name,a,pix=r['name'],r['first'],r['pixels']
-        key=name.split('·')[0]
-        old=totals.get(key,0)
-        if tail:
-            s=r['issue']
-            steps.append((s,'读 '+name,f'{8*len(pix)}÷8={len(pix)} 组。首写 T{s}+{len(pix)}+8=T{a}。'))
-        steps.append((a,name+' 首组',f'|100−{pix[0]}|+7×|100−100|={100-pix[0]}。{key} 已提交的值仍为 {old}。'))
-        totals[key]=old+sad(r)
-        steps.append((a+len(pix)-1,name+' 提交',f'{formula(r)}={sad(r)}。{key} 写入 {old}+{sad(r)}={totals[key]}。'))
-    if tail:
-        steps.extend([(128,'入口等前段','P1 读完到首写需 8 拍，再收 16 组。P2 需等 8+16=24 拍。'),
-                      (160,'尾段在途','P2 读完，T168 才有首组。候选寄存器继续保存 14+21=35。')])
-    else:
-        t,title,detail=steps[-1]
-        steps[-1]=(t,title,detail+'比较 '+ '、'.join(f'{k}={v}' for k,v in totals.items())+'，选 '+min(totals,key=totals.get)+'。')
-    return given,rule,sorted(steps)
+from .rd import cost_trace
 
 
 def port_trace(widths,mode):

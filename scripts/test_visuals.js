@@ -95,12 +95,12 @@ assert.equal(output,317);
 for(const [t,pending] of [[208,2],[212,1],[315,1],[316,0]])
   assert.ok(drain.frame(t).includes('未决 '+pending));
 const tail=example(17,1,schedule);
-assert.match(tail.frame(128),/等 8 拍后再写 16 组/);
+const saved=book[17].cycles[1].runs.slice(0,2).reduce((a,r)=>a+r.j,0);
+assert.match(tail.frame(128),/距许可 24 拍/);
 for(let t=168;t<175;t++){
-  assert.match(tail.frame(t),/保留 14 \+ 21 = 35/);
-  assert.equal(tail.at(t)[3][3],'保留35');
+  assert.ok(tail.frame(t).includes(String(saved)));
+  assert.equal(tail.at(t)[3][3],'保留'+saved);
 }
-assert.match(tail.frame(175),/35 \+ 22 = 57/);
 assert.equal(tail.at(175)[3][5],'out');
 assert.equal(example(17,0,schedule).at(80)[1][5],'bubble');
 for(const [n,i,fn,t,value] of [
@@ -112,30 +112,63 @@ for(const [n,i,fn,t,value] of [
   assert.ok(!demo.frame(t-1).includes(value)&&demo.frame(t).includes(value),value+' T'+t);
 }
 
-// Original pixels are all 100. Only predictor lane 0 differs in each eight-lane group.
-for(const [n,i,totals] of [[15,1,[39,42]],[17,0,[44,47,50,57]],[17,1,[57]]]){
-  const demo=example(n,i,schedule),byCandidate=new Map();
-  for(const r of book[n].cycles[i].runs){
-    const name=r.name.split('·')[0],j=byCandidate.get(name)||0;
-    assert.equal(r.issue+r.pixels.length+8,r.first);
-    let sad=0;
-    r.pixels.forEach((p,k)=>{
-      const diff=Math.abs(100-p);
-      const text=demo.frame(r.first+k);
-      assert.ok(text.includes('段内 '+sad+' + '+diff+' = '+(sad+diff)),r.name+' '+k);
-      sad+=diff;
-    });
-    if(i===1&&n===17){
-      assert.equal(sad,[14,21,22][Number(r.name.at(-1))]);
-      assert.ok(!demo.frame(r.first+r.pixels.length-2).includes('代价 '+sad));
-      assert.ok(demo.frame(r.first+r.pixels.length-1).includes('代价 '+sad));
-    }else{
-      assert.equal(Number(demo.at(r.first+r.pixels.length-1)[n===15?2:3][3]),j+sad);
+// Independent matrix product, signed code decoding and reconstruction.
+const basis=[[1,1,1,1],[1,-1,1,-1],[1,1,-1,-1],[1,-1,-1,1]];
+const matrix=[1,-1].flatMap(sign=>basis.map(row=>row.concat(row.map(x=>x*sign))));
+const product=x=>matrix.map(w=>w.reduce((a,c,i)=>a+c*x[i],0));
+const round=x=>Math.sign(x)*Math.round(Math.abs(x))||0;
+const sum=a=>a.reduce((x,y)=>x+y,0);
+for(const [n,i] of [[15,1],[17,0],[17,1]]){
+  const root=book[n].cycles[i];
+  for(const [v,m] of [root,root.alternate].entries()){
+    const modes={},seen={},src=(x,y)=>52+2*x+y+((3*x+5*y)%7+7)%7+68*Number((v?y:x)>=7);
+    const dc=round(sum(Array.from({length:16},(_,x)=>src(x,-1)+src(-1,x)))/32);
+    const view=cycleView(m.events,m.nodes.length);
+    const el={firstChild:{innerHTML:''}};
+    const draw=schedule(el,n+'/'+i,m,view,()=>{});
+    for(const run of m.runs){
+      const k=run.mode,coords=seen[k]??=new Set();
+      let cost=0;
+      const expected={C0:'0',C1:'10',C2:'110',C3:'111',H:'0',V:'1'};
+      assert.equal(run.prefix,coords.size?'':expected[k]);
+      assert.equal(run.issue+run.groups.length+8,run.first);
+      for(const [j,g] of run.groups.entries()){
+        const raw=[],p=[];
+        for(let y=g.y;y<g.y+2;y++)for(let x=g.x;x<g.x+4;x++){
+          const a=src(x,-1),b=src(-1,y);
+          raw.push(src(x,y));p.push(({C0:dc,C1:a,C2:b,C3:Math.round((a+b)/2),H:a,V:b})[k]);
+          coords.add(16*y+x);
+        }
+        const c=product(raw.map((x,i)=>x-p[i])),q=c.map(x=>round(x/16));
+        const rec=product(q).map((z,i)=>Math.min(255,Math.max(0,p[i]+2*z)));
+        const d=sum(rec.map((x,i)=>(x-raw[i])**2));
+        const r=sum(q.map(x=>2*Math.floor(Math.log2(x>0?2*x:1-2*x))+1));
+        for(const [field,want] of Object.entries({src:raw,pred:p,coeff:c,q,recon:rec,d,r}))assert.deepEqual(g[field],want,field);
+        for(const [a,word] of g.bits.entries()){
+          const len=word.length>>1;
+          assert.equal(word.slice(0,len+1),'0'.repeat(len)+'1');
+          const value=parseInt(word.slice(len),2)-1;
+          assert.equal(value%2?(value+1)/2:(-value/2||0),q[a]);
+        }
+        cost+=d+2*r;
+        draw(run.first+j);
+        assert.ok(el.firstChild.innerHTML.includes('已收 '+(j+1)+'/'+run.groups.length));
+      }
+      assert.equal(run.j,cost+2*run.prefix.length);
+      modes[k]=(modes[k]||0)+run.j;
+      const t=run.first+run.groups.length-1;
+      if(i===0||n===15)assert.equal(Number(view.at(t)[n===15?2:3][3]),modes[k]);
+      else if(t===175)assert.equal(Number(view.at(t)[3][3]),modes[k]);
     }
-    byCandidate.set(name,j+sad);
+    for(const set of Object.values(seen))assert.equal(set.size,256);
+    if(n===17&&i===0){
+      const winner=Object.keys(modes).sort((a,b)=>modes[a]-modes[b])[0];
+      assert.equal(winner,v?'C2':'C1');
+      assert.equal(view.at(175)[4][3],'TT_'+winner);
+    }
   }
-  assert.deepEqual([...byCandidate.values()],totals);
 }
 for(let t=142;t<=151;t++){
-  assert.equal(book[17].hardware.frames[t-142][0][9],'P1='+(10+t-140));
+  const groups=book[17].cycles[1].runs[1].groups.slice(0,t-135);
+  assert.equal(book[17].hardware.frames[t-142][0][9],'P1='+sum(groups.map(g=>g.d+2*g.r)));
 }

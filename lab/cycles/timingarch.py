@@ -238,31 +238,34 @@ def comparison():
 
 
 def interleave():
-    from .derive_schedule import segment
-    pixels=segment(17,11,'TT_C3_P1',112,136,152)['pixels']
+    from .rd import segment
+    base=segment('TT_C3_P0',24,40,48)['j']
+    run=segment('TT_C3_P1',112,136,152)
+    total=base+run['j']
+    groups=run['groups']
     frames=[]
     for t in range(142,160):
         v={0:'111',1:'111',2:'111',3:'001' if t<152 else '011',4:'C3·P2',
-           8:'14' if t<152 else '35',9:'P2在途'}
+           8:str(base if t<152 else total),9:'P2在途'}
         wires=[0,1,2,3,4]
         if t<152:
             j=t-136
-            v.update({9:'P1='+str(sum(100-p for p in pixels[:j+1])),5:f'!等{152-t}',6:'~无读',7:'P1返回',10:f'组{j}',11:'C3·P1'})
+            v.update({9:'P1='+str(sum(g['d']+2*g['r'] for g in groups[:j+1])),5:f'!等{152-t}',6:'~无读',7:'P1返回',10:f'组{j}',11:'C3·P1'})
             wires += [7,8,9]
-            detail=f'P1 读起点 112，首写 112+16+8=136。现写第 {j+1}/16 组，P2 尚差 {152-t} 拍。本组 |100−{pixels[j]}|={100-pixels[j]}，段内拍末累计 {v[9]}。'
+            detail=f'P1 读起点 112，首写 112+16+8=136。现写第 {j+1}/16 组，P2 尚差 {152-t} 拍。本组 D={groups[j]["d"]}，R={groups[j]["r"]}，段内拍末累计 {v[9]}。'
             if t==151:
-                v[8]='=35'
+                v[8]=f'={total}'
                 v[3]='=011'
                 wires += [10,11,12]
-                detail+=' 拍末累计 14+21=35，并将有效掩码更新为 011。'
+                detail+=f' 拍末累计 {base}+{run["j"]}={total}，并将有效掩码更新为 011。'
         else:
             j=t-152
             v.update({5:'可发',6:f'=读{8*j}…{8*j+7}',7:f'组{j}'})
             wires += [5,6]
-            detail=f'C3 两段已齐，读 P2 第 {j+1} 组，地址 {8*j} 至 {8*j+7}。首写 152+8+8=168，不能提前释放 35。'
+            detail=f'C3 两段已齐，读 P2 第 {j+1} 组，地址 {8*j} 至 {8*j+7}。首写 152+8+8=168，不能提前释放 {total}。'
         frames.append([v,wires,detail])
     return circuit('四候选共享变换核 · C3 的尾段依赖',
-        '原图中 C3 的 P1 于 T152 完成。示例假设 P2 以它为前置条件，教学 SAD 按组累加。P0 为 6×2+2×1=14，P1 前五组各加 2、后十一组各加 1，掩码低位对应 P0。',142,[
+        '原图中 C3 的 P1 于 T152 完成。示例假设 P2 以它为前置条件，按下方竖直边界算例的 D+2R 累加，掩码低位对应 P0。',142,[
         'reg C0有效位 P2至P0','reg C1有效位 P2至P0','reg C2有效位 P2至P0','reg C3有效位 P2至P0',
         'mem 末段队列 候选号与分段','ctl 就绪仲裁 检查前两位','mux 八点读口 块内地址','alu 共享变换核 延迟为d加八',
         'mem C3部分和 末拍更新','alu 分段累加 代价加旧和','reg 末组检测 已写组序号','mux 返回分发 候选与分段'],

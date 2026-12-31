@@ -44,7 +44,8 @@ def build():
     add_examples(data)
     print('Atlas',len(data),totals)
     payload=json.dumps(data,ensure_ascii=False,sort_keys=True).replace('<','\\u003c')
-    sources=['scheduleviews','coreviews','frontviews','entropyviews','worked',
+    sources=['calccore','calcfront','calcentropy','calcschedule','calculator',
+             'scheduleviews','coreviews','frontviews','entropyviews','worked',
              'reader','observations','hardware','atlas']
     script='\n'.join((LAB/(name+'.js')).read_text() for name in sources)
     return ((LAB/'atlas.tpl').read_text().replace('<!--css-->',(LAB/'atlas.css').read_text())

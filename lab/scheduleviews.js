@@ -29,32 +29,104 @@ function scheduleViews(container,key,model,view,playerAt){
       text(310,220,grant[5]==='hold'?'读口空闲，旧任务继续推进':
         '读取第 '+(t-read[0]+1)+' / '+(read[1]-read[0])+' 组，此组在 T'+(t+L)+' 写回');
   }
-  const runs=model.runs;
-  const term=r=>sum(r.pixels.map(p=>Math.abs(r.original-p)));
-  const readyAt=r=>r.first+r.pixels.length-1;
-  function c3Status(t){
-    const [p0,p1,p2]=runs;
-    const base=term(p0)+term(p1);
-    if(t>=readyAt(p2))return base+' + '+term(p2)+' = '+(base+term(p2));
-    if(t>=readyAt(p1))return '保留 '+term(p0)+' + '+term(p1)+' = '+base+'，等待 P2 完成';
-    if(t>=p1.first)return '拍末还剩 '+(readyAt(p1)-t)+' 组，P2 要到 T152 才能读';
-    if(t>=128)return 'P1 尚未首写，等 '+(p1.first-t)+' 拍后再写 16 组';
-    if(t>=readyAt(p0))return '保留 P0 的 '+term(p0)+'，其他候选不得覆盖';
-    return 'C3 单独建账，段内累加与已提交代价分开存';
-  }
-  // The return stream and the candidate register have different commit boundaries.
-  function samples(t){
-    const run=runs.find(r=>t>=r.first&&t<=readyAt(r));
-    if(!run){
-      const next=runs.find(r=>r.first>t);
-      return text(310,284,next?'等待 '+next.name+' 首组 · T'+next.first+' 返回，当前无组累加':'分段已收齐',17,teal);
+  if(model.runs){
+    const runs=model.runs,labels=[...new Set(runs.map(r=>r.mode))];
+    const stages=['预测','残差','行蝶形','列蝶形','量化','反量化 / 逆列','逆行 / 重建','平方误差','段内写回'];
+    const fields=['pred','err','row','coeff','q','inv','recon','sq'];
+    const groups=runs.flatMap(r=>r.groups.map((g,i)=>({r,g,i,t0:r.first-8+i})));
+    const lane=new Map(groups.map(x=>[x.t0,x]));
+    const input=new Map(groups.map(x=>[x.r.issue+x.i,x]));
+    const tag=x=>x.r.name+' #'+(x.i+1);
+    const vec=a=>a.join(' ');
+    const row=(name,val)=>'<div><b>'+name+'</b> '+esc(val)+'</div>';
+    const pill=(a,label)=>'<button data-at="'+a+'">'+label+'</button>';
+    let selected=groups[0],pinned=false;
+    const matrix=Array.from({length:256},(_,i)=>{
+      const x=i%16,y=i>>4,v=52+2*x+y+(3*x+5*y)%7+68*Number((runs[0].v?y:x)>=7);
+      return '<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="rgb('+v+','+v+','+v+')"/>';
+    }).join('');
+    function math(x,s){
+      const {r,g,i}=x;
+      const a=g.err,p=g.pred[0];
+      const prefix=i===0?r.prefix:'';
+      const first=g.q[0],n=2*Math.abs(first)-Number(first>0);
+      const details=[
+        (r.mode==='C0'?'上、左共 32 个参考取均值 → '+r.dc:r.mode==='C3'?'('+g.top[0]+'+'+g.left[0]+'+1) >> 1 = '+p:'参考复制 → '+p),
+        g.src[0]+' − '+p+' = '+a[0],
+        '首行和 '+a.slice(0,4).join(' + ')+' = '+g.row[0]+'，其余三项权重为 +−+−、++−−、+−−+',
+        '首列 '+g.row[0]+' ± '+g.row[4]+' → '+g.coeff[0]+'、'+g.coeff[4],
+        'round('+g.coeff[0]+' ÷ 16) = '+first,
+        '反量化 '+vec(g.iq)+'，首列 '+g.iq[0]+' + '+g.iq[4]+' = '+g.inv[0],
+        '逆行和 '+sum(g.inv.slice(0,4))+' ÷ 8 取整为 '+g.restored[0]+'，加预测 '+p+' 后限幅得 '+g.recon[0],
+        '('+g.src[0]+' − '+g.recon[0]+')² = '+g.sq[0]+'，D组 = '+g.d+'。等级 '+first+' → 序号 '+n+' → '+g.bits[0],
+        'D组 '+g.d+'，R组 '+g.r+(prefix?' + 模式 '+prefix+' 占 '+prefix.length+' bit':' bit')+'，J组 = '+(g.d+2*(g.r+prefix.length))
+      ];
+      return row('首点复算',details[s])+(s>=7?row('等级码字',g.bits.join(' · ')+' 共 '+g.r+' bit'):'');
     }
-    const {name,pixels,first,original}=run,j=t-first;
-    const old=sum(pixels.slice(0,j).map(p=>Math.abs(original-p)));
-    const delta=Math.abs(original-pixels[j]);
-    return text(76,261,name+' 第 '+(j+1)+' 组',15)+text(76,293,'原值 '+original,16)+
-      series(8,k=>tile(150+k*56,240,51,36,k?original:pixels[j],k?gray:gold))+
-      text(375,302,'预测首点 |'+original+'−'+pixels[j]+'| = '+delta+'　段内 '+old+' + '+delta+' = '+(old+delta),17,teal);
+    function board(t){
+      const stats=labels.map(key=>{
+        const parts=runs.filter(r=>r.mode===key);
+        const done=parts.filter(r=>r.first+r.groups.length<=t+1);
+        const d=sum(done.map(r=>r.d)),b=sum(done.map(r=>r.r));
+        return {key,d,b,j:d+2*b,parts};
+      });
+      const winner=t===view.last?stats.reduce((a,b)=>a.j<=b.j?a:b).key:'';
+      return '<div class="rdScore"><b>段末提交</b><b>P0</b><b>P1</b><b>P2</b><b>D</b><b>R</b><b>J</b>'+
+        stats.map(({key,d,b,j,parts})=>'<strong>'+key+(winner===key&&labels.length>1?' ✓':'')+'</strong>'+
+          parts.map(r=>'<span>'+(t>=r.first+r.groups.length-1?r.j:'·')+'</span>').join('')+
+          '<span>'+d+'</span><span>'+b+'</span><strong>'+j+'</strong>').join('')+'</div>';
+    }
+    function frame(t){
+      const active=input.get(t),out=lane.get(t-8);
+      const reason=active?'读 '+tag(active)+'　'+vec(active.g.src):
+        t===view.last?'末组提交':t>=128&&t<152&&key.startsWith('17/')?'C3·P2 等待 P1，距许可 '+(152-t)+' 拍':
+        t>=80&&t<88&&key==='17/0'?'入口冻结，旧组继续推进':'当前跟踪范围无新输入';
+      let partial='';
+      if(out){
+        const {r,i}=out,got=r.groups.slice(0,i+1);
+        const d=sum(got.map(g=>g.d)),b=r.prefix.length+sum(got.map(g=>g.r));
+        partial=tag(out)+' · 本段已收 '+got.length+'/'+r.groups.length+' 组，'+d+' + 2×'+b+' = '+(d+2*b)+(got.length===r.groups.length?'，拍末提交':'，暂存');
+      }
+      const stageRows=stages.map((label,s)=>{
+        const x=lane.get(t-s);
+        const v=x?(s===8?'D '+x.g.d+'　R '+x.g.r+' bit':vec(x.g[fields[s]])):'';
+        return '<button data-stage="'+s+'" '+(!x?'disabled':x===selected?'class="watch"':'')+'><b>'+label+'</b><span>'+(x?tag(x):'空')+'</span><code>'+v+'</code></button>';
+      }).join('');
+      const {g,t0}=selected,k=t-t0;
+      const s=Math.min(k,8);
+      const diagram='<svg viewBox="0 0 16 16" aria-label="16×16 原始像素和选区">'+matrix+'<rect x="'+g.x+'" y="'+g.y+'" width="4" height="2" fill="#ffa83055" stroke="#ffb545" stroke-width=".23"/></svg>';
+      return '<div class="rdInput">T'+t+'　'+reason+'</div><div class="rdSplit"><div class="rdPipe">'+stageRows+'</div>'+
+        '<div class="rdFocus">'+diagram+'<b>'+tag(selected)+'　('+g.x+','+g.y+')</b>'+
+        row('原值',vec(g.src))+row('上邻',vec(g.top.slice(0,4)))+row('左邻',g.left[0]+' / '+g.left[4])+(s<0?row('等待','T'+t0+' 进入预测级'):row(stages[s],s===8?'本组已返回':vec(g[fields[s]]))+math(selected,s))+
+        '<div>'+pill(t0,'从预测跟踪')+pill(t0+8,'到写回')+'</div></div></div>'+
+        '<div class="rdInput">'+(partial||'本拍无分段返回，已提交数值保持')+'</div>'+board(t);
+    }
+    container.className='rdLab';
+    container.innerHTML='<div></div><div class="rdJump">首组预测　'+runs.map(r=>pill(r.first-8,r.name)).join('')+'</div><small>点击任一在途组跟踪它。每行对应同一拍的不同组，八点按上下两行排列。候选表只计已提交段。</small>';
+    let now=0;
+    container.onclick=e=>{
+      const b=e.target.closest('button');
+      if(!b)return;
+      if(b.dataset.stage!==undefined){
+        selected=lane.get(now-Number(b.dataset.stage));
+        pinned=true;
+        playerAt(now);
+      }else if(b.dataset.at!==undefined){
+        const t=+b.dataset.at;
+        if(b.closest('.rdJump'))selected=lane.get(t);
+        pinned=true;
+        playerAt(t);
+      }
+    };
+    return t=>{
+      now=t;
+      if(t<selected.t0||t>selected.t0+8)pinned=false;
+      if(!pinned){
+        const head=runs.find(r=>t>=r.first-8&&t<r.first);
+        selected=(head&&lane.get(head.first-8))||lane.get(t-8)||input.get(t)||groups.find(x=>x.t0>=t)||groups.at(-1);
+      }
+      container.firstChild.innerHTML=frame(t);
+    };
   }
   const cases={
     '5/0':t=>series(4,i=>{
@@ -112,11 +184,6 @@ function scheduleViews(container,key,model,view,playerAt){
       series(8,i=>tile(211,15+i*22,60,21,t>i?'16':'·',t>i?blue:gray))+
       arrow(279,99,327,99)+dial(388,99,counter(t,2,10)*16,128,'行和入列')+
       arrow(441,99,483,99)+text(460,85,'÷16',14)+tile(488,76,117,46,t>=16?'DC = 8':'量化待定',t>=16?green:gray)+text(546,153,t>16?'AC = 0':'每行 8×2'),
-    '15/1':t=>['H','V'].map((d,i)=>{
-      const parts=runs.filter(r=>r.name.startsWith(d)),terms=parts.map(term),ready=parts.map(readyAt);
-      return text(50,61+i*84,'TT_'+d)+terms.map((x,j)=>tile(103+j*110,30+i*84,80,48,t>=ready[j]?x:'P'+j,t>=ready[j]?green:gray)).join('')+
-        arrow(413,54+i*84,464,54+i*84)+tile(470,30+i*84,125,48,'Σ '+sum(terms.filter((_,j)=>t>=ready[j])),i===0&&t>=103?green:blue);
-    }).join('')+text(310,198,t>=103?'39 < 42，横向胜出':'交错返回，按方向在拍末累加'),
     '15/2':t=>{
       const gaps=[16,56,72,120].map(a=>counter(t,a,a+8));
       return text(310,21,'四次入口冻结　·　每次 8 拍')+gaps.map((n,i)=>tile(54+i*131,40,116,35,n+' / 8',n===8?gold:gray)).join('')+
@@ -134,16 +201,6 @@ function scheduleViews(container,key,model,view,playerAt){
       return text(35,y+23,['TT','BT','QT'][i])+tile(67,y,102,34,'首写 '+Number(t>=a),t>=a?blue:gray)+
         series(d,j=>rect(185+36*j,y,31,34,t>=37+j?green:gray))+tile(484,y,123,34,t>=36+d?'末拍已收':'未完成',t>=36+d?green:gray);
     }).join('')+text(310,204,'仅画末项数据　·　T37 同时起写，完成边界 41 / 41 / 45'),
-    '17/0':t=>series(4,i=>{
-      const parts=runs.filter(r=>r.name.startsWith('C'+i));
-      const terms=parts.map(term),ready=parts.map(readyAt),y=10+i*47;
-      return text(35,y+23,'C'+i)+terms.map((x,j)=>tile(72+119*j,y,112,37,t>=ready[j]?x:'P'+j,t>=ready[j]?blue:gray)).join('')+
-        arrow(427,y+18,481,y+18)+tile(488,y,108,37,'Σ '+sum(terms.filter((_,j)=>t>=ready[j])),i===0&&t>=175?green:gray);
-    })+text(310,217,t<175?'按候选和分段寻址，拍末更新部分和':'最小值 44，选 C0'),
-    '17/1':t=>runs.map((r,i)=>{
-      const a=r.first,b=readyAt(r)+1,cost=term(r);
-      return dial(103+207*i,71,counter(t,a,b),b-a,'P'+i+' 返回组数')+text(103+207*i,171,t>=b-1?'代价 '+cost:'未提交');
-    }).join('')+text(310,205,c3Status(t)),
     '17/2':t=>{
       const gaps=[[80,88],[128,152],[160,184],[296,320],[336,368]],lost=gaps.map(([a,b])=>counter(t,a,b));
       return text(310,22,'冻结原因按下一项标签分账')+['C0·P2','C3·P2','BT·C0','BT·C3','QT·C0'].map((s,i)=>text(64+123*i,61,s)+tile(11+123*i,75,107,37,lost[i]+' 拍',lost[i]?gold:gray)).join('')+
@@ -181,8 +238,8 @@ function scheduleViews(container,key,model,view,playerAt){
     '17/0':[23,71,111,175],'17/1':[40,47,128,136,151,152,168,175],'17/2':[80,320,496,535],
     '18/0':[80,112,160,200],'18/1':[112,160,176,200],'18/2':[292,293,294]
   };
-  container.innerHTML='<svg viewBox="0 0 620 '+(runs?320:244)+'" role="img" aria-label="'+esc(model.title)+'"></svg><small>关键拍　</small>'+focus[key].filter(t=>t<=view.last).map(t=>'<button data-at="'+t+'">T'+t+'</button>').join(' ');
+  container.innerHTML='<svg viewBox="0 0 620 244" role="img" aria-label="'+esc(model.title)+'"></svg><small>关键拍　</small>'+focus[key].filter(t=>t<=view.last).map(t=>'<button data-at="'+t+'">T'+t+'</button>').join(' ');
   container.onclick=e=>{if(e.target.dataset.at)playerAt(+e.target.dataset.at)};
-  return t=>{container.firstChild.innerHTML=draw(t)+(runs?samples(t):'')};
+  return t=>{container.firstChild.innerHTML=draw(t)};
 }
 if(typeof module!=='undefined')module.exports=scheduleViews;

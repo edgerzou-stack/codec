@@ -99,7 +99,7 @@ try{
   for(const width of [375,1440]){
     await send('Emulation.setDeviceMetricsOverride',{width,height:960,deviceScaleFactor:1,mobile:width<500});
     const tested=await inspect(`(async()=>{
-      const report={proofs:0,maps:0,steps:0,intervals:0,sections:0,routes:0,flows:0,scenes:0};
+      const report={switches:0,proofs:0,maps:0,steps:0,intervals:0,sections:0,routes:0,flows:0,scenes:0};
       for(const id of order){
         location.hash='p'+id;
         await new Promise(r=>setTimeout(r,60));
@@ -180,6 +180,41 @@ try{
           if(+slider.value!==Math.min(1,+slider.max))throw Error('step '+id);
           d.open=true;
         });
+        for(const [i,m] of chapter.cycles.entries()){
+          const fid='p'+id+'-e'+i;
+          const f=$(fid);
+          if(m.runs){
+            const slider=f.querySelector('.demo input');
+            slider.value=slider.max;
+            slider.dispatchEvent(new Event('input'));
+            for(const [variant,scene] of [[1,m.alternate],[0,m]]){
+              $(fid).querySelectorAll('.calcPick button')[variant].click();
+              const changed=$(fid);
+              if(changed.querySelector('.derivation').textContent!==scene.solution ||
+                 changed.querySelector('.demo input').value!==slider.max)throw Error('scene '+fid);
+              const s=changed.querySelector('.rdScore');
+              if(!s.textContent.includes(String(scene.runs.filter(r=>r.mode===scene.runs[0].mode).reduce((a,r)=>a+r.j,0))))throw Error('total '+fid);
+              report.switches++;
+            }
+            const g=$(fid);
+            g.querySelector('.rdJump button').click();
+            if(!g.querySelector('.rdPipe .watch')||!g.querySelector('.rdFocus').textContent.includes('预测'))throw Error('probe '+fid);
+            g.querySelector('.rdFocus button:last-child').click();
+            if(!g.querySelector('.rdFocus').textContent.includes('等级码字'))throw Error('bits '+fid);
+          }else{
+            const calc=f.querySelector('.calculation');
+            for(const variant of [1,0]){
+              calc.querySelectorAll('.calcPick button')[variant].click();
+              const example=computedExample(id+'/'+i,variant);
+              const buttons=calc.querySelectorAll('.calcSteps button');
+              if(buttons.length!==example.steps.length||calc.querySelector('.calcAnswer').textContent)throw Error('init '+fid);
+              buttons[buttons.length-1].click();
+              if(!calc.querySelector('.calcAnswer').textContent.includes(example.result))throw Error('result '+fid);
+              buttons[0].click();
+              report.switches++;
+            }
+          }
+        }
         for(const ctl of all('.scope .localControls input')){
           ctl.value=ctl.max;ctl.dispatchEvent(new Event('input'));
           if(ctl.closest('.scope').innerText.includes('undefined'))throw Error('scene '+id);
@@ -211,6 +246,7 @@ try{
       return report;
     })()`);
     assert.equal(tested.routes,181);
+    assert.equal(tested.switches,362);
     assert.equal(tested.maps,14);
     assert.equal(tested.intervals,477);
     assert.equal(tested.flows,1644);
@@ -219,7 +255,7 @@ try{
   }
   await inspect("location.hash='p13-e1-t71'");
   await new Promise(r=>setTimeout(r,180));
-  assert.equal(await inspect("page===13 && $('p13-e1').querySelector('input').value==='71' && $('p13-e1').querySelector('.algorithm').textContent.includes('108')"),true);
+  assert.equal(await inspect("page===13 && $('p13-e1').querySelector('.demo input').value==='71' && $('p13-e1').querySelector('.algorithm').textContent.includes('108')"),true);
   await inspect("$('p13-e1').querySelector('[data-at=\"72\"]').click()");
   assert.equal(await inspect("$('p13-e1').querySelector('.algorithm').textContent.includes('已放行')"),true);
   await inspect("location.hash='p20-view'");
@@ -238,7 +274,7 @@ try{
       if(id===13)await inspect("const demo13=all('.demo')[1];demo13.open=true;demo13.querySelectorAll('.marks button')[1].click();demo13.closest('figure').scrollIntoView()");
       if(id===6)await inspect("all('.pathFigure')[3].scrollIntoView();all('.demo')[3].querySelector('.marks button:last-child').click()");
       if(id===1)await inspect("select('.lessonText').scrollIntoView();select('.demo').open=true");
-      const selectedCase={19:'19-e4-t4',13:'13-e2-t208',17:'17-e1-t151',7:'7-e10-t7',20:'20-e17-t2',22:'22-e3-t3',4:'4-e4-t3',15:'15-e0-t10',1:'1-e10-t3'}[id];
+      const selectedCase={19:'19-e4-t4',13:'13-e2-t208',17:'17-e0-t39',7:'7-e10-t7',20:'20-e17-t2',22:'22-e3-t3',4:'4-e4-t3',15:'15-e0-t10',1:'1-e10-t3'}[id];
       if(selectedCase)await inspect('location.hash="p'+selectedCase+'"');
       await new Promise(r=>setTimeout(r,200));
       const snap=await send('Page.captureScreenshot',{format:'png'});
