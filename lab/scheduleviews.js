@@ -29,6 +29,33 @@ function scheduleViews(container,key,model,view,playerAt){
       text(310,220,grant[5]==='hold'?'读口空闲，旧任务继续推进':
         '读取第 '+(t-read[0]+1)+' / '+(read[1]-read[0])+' 组，此组在 T'+(t+L)+' 写回');
   }
+  const runs=model.runs;
+  const term=r=>sum(r.pixels.map(p=>Math.abs(r.original-p)));
+  const readyAt=r=>r.first+r.pixels.length-1;
+  function c3Status(t){
+    const [p0,p1,p2]=runs;
+    const base=term(p0)+term(p1);
+    if(t>=readyAt(p2))return base+' + '+term(p2)+' = '+(base+term(p2));
+    if(t>=readyAt(p1))return '保留 '+term(p0)+' + '+term(p1)+' = '+base+'，等待 P2 完成';
+    if(t>=p1.first)return '拍末还剩 '+(readyAt(p1)-t)+' 组，P2 要到 T152 才能读';
+    if(t>=128)return 'P1 尚未首写，等 '+(p1.first-t)+' 拍后再写 16 组';
+    if(t>=readyAt(p0))return '保留 P0 的 '+term(p0)+'，其他候选不得覆盖';
+    return 'C3 单独建账，段内累加与已提交代价分开存';
+  }
+  // The return stream and the candidate register have different commit boundaries.
+  function samples(t){
+    const run=runs.find(r=>t>=r.first&&t<=readyAt(r));
+    if(!run){
+      const next=runs.find(r=>r.first>t);
+      return text(310,284,next?'等待 '+next.name+' 首组 · T'+next.first+' 返回，当前无组累加':'分段已收齐',17,teal);
+    }
+    const {name,pixels,first,original}=run,j=t-first;
+    const old=sum(pixels.slice(0,j).map(p=>Math.abs(original-p)));
+    const delta=Math.abs(original-pixels[j]);
+    return text(76,261,name+' 第 '+(j+1)+' 组',15)+text(76,293,'原值 '+original,16)+
+      series(8,k=>tile(150+k*56,240,51,36,k?original:pixels[j],k?gray:gold))+
+      text(375,302,'预测首点 |'+original+'−'+pixels[j]+'| = '+delta+'　段内 '+old+' + '+delta+' = '+(old+delta),17,teal);
+  }
   const cases={
     '5/0':t=>series(4,i=>{
       const x=22+i%2*92,y=4+Math.floor(i/2)*102;
@@ -86,7 +113,7 @@ function scheduleViews(container,key,model,view,playerAt){
       arrow(279,99,327,99)+dial(388,99,counter(t,2,10)*16,128,'行和入列')+
       arrow(441,99,483,99)+text(460,85,'÷16',14)+tile(488,76,117,46,t>=16?'DC = 8':'量化待定',t>=16?green:gray)+text(546,153,t>16?'AC = 0':'每行 8×2'),
     '15/1':t=>['H','V'].map((d,i)=>{
-      const terms=[11+i,13+i,15+i],ready=[23+i*8,63+i*16,87+i*16];
+      const parts=runs.filter(r=>r.name.startsWith(d)),terms=parts.map(term),ready=parts.map(readyAt);
       return text(50,61+i*84,'TT_'+d)+terms.map((x,j)=>tile(103+j*110,30+i*84,80,48,t>=ready[j]?x:'P'+j,t>=ready[j]?green:gray)).join('')+
         arrow(413,54+i*84,464,54+i*84)+tile(470,30+i*84,125,48,'Σ '+sum(terms.filter((_,j)=>t>=ready[j])),i===0&&t>=103?green:blue);
     }).join('')+text(310,198,t>=103?'39 < 42，横向胜出':'交错返回，按方向在拍末累加'),
@@ -107,15 +134,16 @@ function scheduleViews(container,key,model,view,playerAt){
       return text(35,y+23,['TT','BT','QT'][i])+tile(67,y,102,34,'首写 '+Number(t>=a),t>=a?blue:gray)+
         series(d,j=>rect(185+36*j,y,31,34,t>=37+j?green:gray))+tile(484,y,123,34,t>=36+d?'末拍已收':'未完成',t>=36+d?green:gray);
     }).join('')+text(310,204,'仅画末项数据　·　T37 同时起写，完成边界 41 / 41 / 45'),
-    '17/0':t=>[[11,15,18],[12,16,19],[13,17,20],[14,21,22]].map((terms,i)=>{
-      const ready=[23+i*8,i===3?151:71+i*16,i===3?175:111+i*8],y=10+i*47;
+    '17/0':t=>series(4,i=>{
+      const parts=runs.filter(r=>r.name.startsWith('C'+i));
+      const terms=parts.map(term),ready=parts.map(readyAt),y=10+i*47;
       return text(35,y+23,'C'+i)+terms.map((x,j)=>tile(72+119*j,y,112,37,t>=ready[j]?x:'P'+j,t>=ready[j]?blue:gray)).join('')+
         arrow(427,y+18,481,y+18)+tile(488,y,108,37,'Σ '+sum(terms.filter((_,j)=>t>=ready[j])),i===0&&t>=175?green:gray);
-    }).join('')+text(310,217,t<175?'按候选和分段寻址，拍末更新部分和':'最小值 44，选 C0'),
-    '17/1':t=>[14,21,22].map((cost,i)=>{
-      const a=[40,136,168][i],b=[48,152,176][i];
+    })+text(310,217,t<175?'按候选和分段寻址，拍末更新部分和':'最小值 44，选 C0'),
+    '17/1':t=>runs.map((r,i)=>{
+      const a=r.first,b=readyAt(r)+1,cost=term(r);
       return dial(103+207*i,71,counter(t,a,b),b-a,'P'+i+' 返回组数')+text(103+207*i,171,t>=b-1?'代价 '+cost:'未提交');
-    }).join('')+text(310,205,t>=175?'35 + 22 = 57':t>=151?'保留 14 + 21 = 35，等待 P2 完成':t>=136?'拍末还剩 '+(151-t)+' 组，P2 要到 T152 才能读':t>=128?'P1 尚未首写，等 '+(136-t)+' 拍后再写 16 组':'C3 单独建账，其他候选不得覆盖'),
+    }).join('')+text(310,205,c3Status(t)),
     '17/2':t=>{
       const gaps=[[80,88],[128,152],[160,184],[296,320],[336,368]],lost=gaps.map(([a,b])=>counter(t,a,b));
       return text(310,22,'冻结原因按下一项标签分账')+['C0·P2','C3·P2','BT·C0','BT·C3','QT·C0'].map((s,i)=>text(64+123*i,61,s)+tile(11+123*i,75,107,37,lost[i]+' 拍',lost[i]?gold:gray)).join('')+
@@ -150,11 +178,11 @@ function scheduleViews(container,key,model,view,playerAt){
     '14/0':[40,56,80],'14/1':[56,144,168,316],'14/2':[208,213,285,316],
     '15/0':[2,10,16],'15/1':[23,63,87,103],'15/2':[16,192,200,231],
     '16/0':[8,27,33],'16/1':[19,25,37],'16/2':[37,41,44],
-    '17/0':[23,71,111,175],'17/1':[128,152,168,175],'17/2':[80,320,496,535],
+    '17/0':[23,71,111,175],'17/1':[40,47,128,136,151,152,168,175],'17/2':[80,320,496,535],
     '18/0':[80,112,160,200],'18/1':[112,160,176,200],'18/2':[292,293,294]
   };
-  container.innerHTML='<svg viewBox="0 0 620 244" role="img" aria-label="'+esc(model.title)+'"></svg><small>关键拍　</small>'+focus[key].filter(t=>t<=view.last).map(t=>'<button data-at="'+t+'">T'+t+'</button>').join(' ');
+  container.innerHTML='<svg viewBox="0 0 620 '+(runs?320:244)+'" role="img" aria-label="'+esc(model.title)+'"></svg><small>关键拍　</small>'+focus[key].filter(t=>t<=view.last).map(t=>'<button data-at="'+t+'">T'+t+'</button>').join(' ');
   container.onclick=e=>{if(e.target.dataset.at)playerAt(+e.target.dataset.at)};
-  return t=>{container.firstChild.innerHTML=draw(t)};
+  return t=>{container.firstChild.innerHTML=draw(t)+(runs?samples(t):'')};
 }
 if(typeof module!=='undefined')module.exports=scheduleViews;

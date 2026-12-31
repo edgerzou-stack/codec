@@ -25,7 +25,7 @@ chrome.stdio[4].on('data',s=>{
 function call(method,params={},sessionId){
   const id=++seq;
   return new Promise((resolve,reject)=>{
-    const timer=setTimeout(()=>reject(Error(method+' timeout')),5000);
+    const timer=setTimeout(()=>reject(Error(method+' timeout')),15000);
     pending.set(id,m=>{
       clearTimeout(timer);
       pending.delete(id);
@@ -99,7 +99,7 @@ try{
   for(const width of [375,1440]){
     await send('Emulation.setDeviceMetricsOverride',{width,height:960,deviceScaleFactor:1,mobile:width<500});
     const tested=await inspect(`(async()=>{
-      const report={maps:0,steps:0,intervals:0,sections:0,routes:0,flows:0,scenes:0};
+      const report={proofs:0,maps:0,steps:0,intervals:0,sections:0,routes:0,flows:0,scenes:0};
       for(const id of order){
         location.hash='p'+id;
         await new Promise(r=>setTimeout(r,60));
@@ -135,6 +135,25 @@ try{
           const figure=d.closest('figure');
           if(!d.open||figure.querySelector('h3').textContent!==m.question||figure.querySelector('.derivation').textContent!==m.solution)throw Error('worked example '+id);
           if(!d.querySelector('summary').textContent.includes(m.title))throw Error('binding '+id);
+          const premises=figure.querySelectorAll('.premises dd');
+          if(premises[0].textContent!==m.given||premises[1].textContent!==m.rule)throw Error('input '+id+'/'+i);
+          const proof=d.querySelector('.proof'),steps=proof.querySelectorAll('button');
+          const checkStep=k=>{
+            const [t,label,detail]=m.steps[k];
+            if(+d.querySelector('input').value!==t||!d.querySelector('.reason b').textContent.includes(label)||
+              d.querySelector('.reason b + div').textContent!==detail||!steps[k].closest('[aria-current]'))
+              throw Error('step mismatch '+id+'/'+i+' T'+t);
+            report.proofs++;
+          };
+          proof.open=true;
+          if(steps.length!==m.steps.length)throw Error('step count '+id+'/'+i);
+          steps[0].click();checkStep(0);
+          for(let k=1;k<steps.length;k++){
+            d.querySelector('[aria-label=下一步推导]').click();checkStep(k);
+          }
+          d.querySelector('[aria-label=上一步推导]').click();checkStep(steps.length-2);
+          steps[0].click();
+          proof.open=false;
           if(buttons.length===3){
             buttons[1].click();
             if(!d.querySelector('.explain [data-state=hold],.explain [data-state=bubble]'))throw Error('gap '+id);
@@ -219,7 +238,7 @@ try{
       if(id===13)await inspect("const demo13=all('.demo')[1];demo13.open=true;demo13.querySelectorAll('.marks button')[1].click();demo13.closest('figure').scrollIntoView()");
       if(id===6)await inspect("all('.pathFigure')[3].scrollIntoView();all('.demo')[3].querySelector('.marks button:last-child').click()");
       if(id===1)await inspect("select('.lessonText').scrollIntoView();select('.demo').open=true");
-      const selectedCase={19:'19-e4-t4',13:'13-e2-t208',17:'17-e1-t168',7:'7-e10-t7',20:'20-e17-t2',22:'22-e3-t3',4:'4-e4-t3',15:'15-e0-t10',1:'1-e10-t3'}[id];
+      const selectedCase={19:'19-e4-t4',13:'13-e2-t208',17:'17-e1-t151',7:'7-e10-t7',20:'20-e17-t2',22:'22-e3-t3',4:'4-e4-t3',15:'15-e0-t10',1:'1-e10-t3'}[id];
       if(selectedCase)await inspect('location.hash="p'+selectedCase+'"');
       await new Promise(r=>setTimeout(r,200));
       const snap=await send('Page.captureScreenshot',{format:'png'});

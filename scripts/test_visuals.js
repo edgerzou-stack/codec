@@ -111,3 +111,31 @@ for(const [n,i,fn,t,value] of [
   const demo=example(n,i,fn);
   assert.ok(!demo.frame(t-1).includes(value)&&demo.frame(t).includes(value),value+' T'+t);
 }
+
+// Original pixels are all 100. Only predictor lane 0 differs in each eight-lane group.
+for(const [n,i,totals] of [[15,1,[39,42]],[17,0,[44,47,50,57]],[17,1,[57]]]){
+  const demo=example(n,i,schedule),byCandidate=new Map();
+  for(const r of book[n].cycles[i].runs){
+    const name=r.name.split('·')[0],j=byCandidate.get(name)||0;
+    assert.equal(r.issue+r.pixels.length+8,r.first);
+    let sad=0;
+    r.pixels.forEach((p,k)=>{
+      const diff=Math.abs(100-p);
+      const text=demo.frame(r.first+k);
+      assert.ok(text.includes('段内 '+sad+' + '+diff+' = '+(sad+diff)),r.name+' '+k);
+      sad+=diff;
+    });
+    if(i===1&&n===17){
+      assert.equal(sad,[14,21,22][Number(r.name.at(-1))]);
+      assert.ok(!demo.frame(r.first+r.pixels.length-2).includes('代价 '+sad));
+      assert.ok(demo.frame(r.first+r.pixels.length-1).includes('代价 '+sad));
+    }else{
+      assert.equal(Number(demo.at(r.first+r.pixels.length-1)[n===15?2:3][3]),j+sad);
+    }
+    byCandidate.set(name,j+sad);
+  }
+  assert.deepEqual([...byCandidate.values()],totals);
+}
+for(let t=142;t<=151;t++){
+  assert.equal(book[17].hardware.frames[t-142][0][9],'P1='+(10+t-140));
+}

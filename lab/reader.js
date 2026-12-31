@@ -46,6 +46,12 @@ function clockPanel(panel,last,paint,ms=460,stride=1,origin=0){
   };
   return {go,halt,get time(){return index}};
 }
+// A step stays selected until the next derivation boundary, including on rewind.
+function stepIndex(steps,t){
+  return steps.findLastIndex(row=>row[0]<=t);
+}
+if(typeof module!=='undefined')module.exports.stepIndex=stepIndex;
+
 function pathFigure(route,number,model,key){
   const figure=document.createElement('figure');
   figure.className='pathFigure';
@@ -53,15 +59,25 @@ function pathFigure(route,number,model,key){
   figure.id=caseID;
   const names=model.nodes,edges=route.filter((x,i)=>i%2);
   const view=cycleView(model.events,names.length);
+  const {steps}=model;
+  const stops=[...new Set([...view.boundaries,...steps.map(row=>row[0])])].sort((a,b)=>a-b);
+  const proof=steps.map(([t,title,detail])=>
+    '<li><button data-jump="'+t+'">T'+t+'</button><div><b>'+esc(title)+'</b>　'+esc(detail)+'</div></li>').join('');
   const states={work:'运算',hold:'等待',bubble:'气泡',out:'输出'};
   figure.innerHTML='<figcaption><b>例 '+number+'　'+esc(model.title)+'</b><a class="exampleLink" href="#'+caseID+'">定位此例</a></figcaption>'+
-    '<h3>'+esc(model.question)+'</h3><p class="derivation">'+esc(model.solution)+'</p>'+
+    '<h3>'+esc(model.question)+'</h3>'+
+    '<dl class="premises"><dt>给定输入</dt><dd>'+esc(model.given)+'</dd><dt>规则与假设</dt><dd>'+esc(model.rule)+'</dd></dl>'+
     '<details class="demo" open><summary>逐拍推演　·　'+esc(model.title)+'</summary><p>'+
     (chapter.time?'图示时序与推导':'教学算例 · 局部时钟')+'　'+esc(model.note)+'</p>'+
     '<div class="cycleControls"></div><div class="marks"></div><div class="workArea" data-case="'+key+'"></div>'+
     (key==='19/1'?'<small>横向为 x，纵向为 y，蓝色为当前访问，绿色为已处理。格内标访问拍，非零点判决后改显输入与输出等级。</small>':'')+
+    '<div class="reason"><button aria-label="上一步推导">‹</button><div><b></b><div></div></div><button aria-label="下一步推导">›</button></div>'+
+    '<details class="proof"><summary>展开 '+steps.length+' 步计算与结论</summary><ol>'+proof+'</ol><p class="derivation">'+esc(model.solution)+'</p></details>'+
     '<span class="stageLabel">本拍硬件动作</span><div class="explain" aria-live="polite"></div><details class="samples"><summary>查看相邻时钟与接口</summary><div class="stripe"></div></details></details>';
-  const demo=figure.querySelector('details');
+  const demo=figure.querySelector('.demo');
+  const reason=demo.querySelector('.reason'),back=reason.firstElementChild,forward=reason.lastElementChild;
+  const items=Array.from(demo.querySelectorAll('.proof li'));
+  let stage=-1;
   const draw=workedView(figure.querySelector('.workArea'),key,model,view,t=>player.go(t));
   const stripe=demo.querySelector('.stripe'),marks=demo.querySelector('.marks');
   const next=(times,t)=>times.find(x=>x>t)??times[0];
@@ -75,13 +91,29 @@ function pathFigure(route,number,model,key){
       names.map((name,i)=>'<div><b>'+esc(name)+(edges[i]?'<br>→ '+esc(edges[i]):'')+'</b>'+frames.map((f,j)=>
         '<span data-state="'+(f[i]?.[5]||'idle')+'" class="'+(ticks[j]===t?'here':'')+'">'+esc(f[i]?.[3]??'·')+'</span>').join('')+'</div>').join('');
     draw(t);
+    const current=stepIndex(steps,t);
+    if(stage!==current){
+      if(stage>=0)items[stage].removeAttribute('aria-current');
+      stage=current;
+      const [start,title,detail]=steps[stage];
+      reason.querySelector('b').textContent='推导 '+(stage+1)+' / '+steps.length+'　T'+start+' · '+title;
+      reason.querySelector('b + div').textContent=detail;
+      items[stage].setAttribute('aria-current','step');
+      back.disabled=stage===0;
+      forward.disabled=stage===steps.length-1;
+    }
     figure.querySelector('.exampleLink').href='#'+caseID+'-t'+t;
     const lines=now.map((e,i)=>e?'<div><strong data-state="'+e[5]+'">'+states[e[5]]+'</strong><span><b>'+esc(names[i])+' · '+esc(e[3])+'</b>　'+esc(e[4])+
       (e[1]-e[0]>1?'　［第 '+(t-e[0]+1)+' / '+(e[1]-e[0])+' 拍］':'')+'</span></div>':'').join('');
     const upcoming=model.events.find(e=>e[0]>t);
     demo.querySelector('.explain').innerHTML=lines||(upcoming?
       '当前无节点更新。再过 '+(upcoming[0]-t)+' 拍，'+esc(names[upcoming[2]])+' 将在 T'+upcoming[0]+' 处理 '+esc(upcoming[3])+'。':'本次推演结束。');
-  },650,t=>Math.min(t+Math.ceil((view.last+1)/90),view.boundaries.find(x=>x>t)??view.last));
+  },650,t=>Math.min(t+Math.ceil((view.last+1)/90),stops.find(x=>x>t)??view.last));
+  back.onclick=()=>player.go(steps[stage-1][0]);
+  forward.onclick=()=>player.go(steps[stage+1][0]);
+  demo.querySelector('.proof').onclick=ev=>{
+    if(ev.target.dataset.jump!==undefined)player.go(Number(ev.target.dataset.jump));
+  };
   stripe.onclick=ev=>{if(ev.target.dataset.time)player.go(+ev.target.dataset.time)};
   for(const [label,times] of [['下一变化',view.boundaries],['等待 / 气泡',view.waits],['查看输出',view.outputs]]){
     if(!times.length){marks.append('未标注停顿');continue}

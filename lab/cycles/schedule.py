@@ -23,7 +23,7 @@ def tree(tracks):
         e(s,end,1,'CU16','128 + 16² = 384'),e(256,end,2,'4/5','子项齐，父代价未到','hold'),
         e(256,end,3,'空128拍','CU8 已空闲，区域号仍锁定','bubble'),
         e(end,end+64,3,'CU8 #5','父子均已完成，进入区域 1','out')]
-    ideal=case('四路在 T4096 一起交卷','理想图取消跨组约束。示例设四路独立版本，索引从 0 起，代价为教学输入，末拍组合决选。',
+    ideal=case('四路在 T4096 一起交卷','理想图取消跨组约束。示例设四路独立版本，索引从 0 起，用教学输入 D、R 计算代价，末拍组合决选。',
 
         e(0,4096,1,'64/16/4/1','各路工作量为块数 × 边长平方，均为 4096'),
         e(4095,4096,2,'min=73','比较 [89,73,91,86]，选索引 1'),
@@ -138,11 +138,13 @@ def ports(tracks,n):
 
 
 def candidates(tracks,n):
+    from .derive_schedule import segment,sad,formula
     note='输入和返回取自原图。红条只证明入口冻结，具体互锁信号未知。'
     count=case('160 次握手与 40 拍尾段' if n==15 else '384 次握手与五段冻结',note+' 每拍 8 点，Delay 和输出重叠。')
-    sums=case('TT_H 和 TT_V 分开存代价' if n==15 else '四候选独立累加 TT 代价',note+' 示例给第 k 笔分段代价 10+k，末拍组合更新。这里只比较 TT。')
+    sums=case('TT_H 和 TT_V 分开存代价' if n==15 else '四候选独立累加 TT 代价',note+' 只比较 TT。用教学像素的 SAD 演示返回代价，不包含码率和变换误差。')
     busy=p=gap=0
     costs={}
+    sums['runs']=[]
     for k,t in enumerate(tracks[::2],1):
         (s,r,_),(a,b,_)=t['bars'][-2:]
         tag=t['name'].split(' (')[0].replace(' Part','·')
@@ -160,10 +162,13 @@ def candidates(tracks,n):
         count['events'].append(e(a,b,3,tag,f'T{b} 完成第 {k} 项','out'))
         if tag.startswith('TT'):
             key=tag[:4] if n==15 else tag[:5]
-            cost=costs.get(key,0)+10+k
+            run=segment(n,k,tag,s,a,b)
+            sums['runs'].append(run)
+            term=sad(run)
+            cost=costs.get(key,0)+term
             costs[key]=cost
             sums['events'] += [e(s,r,0,tag,f'分段编号 {tag[-1]}'),e(s,s+1,1,key,f'选择 {key} 对应的表项'),
-                e(b-1,b,2 if n==15 else 3,cost,f'{key} 累加 {cost-10-k}+{10+k}={cost}')]
+                e(b-1,b,2 if n==15 else 3,cost,f'{formula(run)}={term}，{key} 累加 {cost-term}+{term}={cost}')]
             if n==17:
                 sums['events'].append(e(a,b,2,tag,f'输出 {b-a} 组，返回第 {k} 笔'))
             last=b
@@ -178,9 +183,11 @@ def candidates(tracks,n):
             e(48,112,0,'001','保存 C3 P0，入口先处理其他候选'),
             e(160,168,2,'P2 在途','T160 输入结束，T168 首组返回'),
             e(24,32,0,'C3·0','读 64 点'),
-            e(47,48,0,'001','P0 返回，示例代价 14'),e(112,128,1,'C3·1','发 128 点'),
-            e(128,136,1,'等首写','P1 已读完，尚需等到 T136 才出首组','hold'),e(136,152,1,'收 P1','每拍返回一组，T151 末锁存 14+21=35','hold'),e(128,152,2,'空24拍','尾段等待前段','bubble'),
+            e(47,48,0,'001','P0 末组到达，6×2+2×1=14'),e(112,128,1,'C3·1','发 128 点'),
+            e(128,136,1,'等首写','P1 已读完，尚需等到 T136 才出首组','hold'),e(136,152,1,'收 P1','每拍返回一组，前五组各加 2，余下各加 1。末组到齐再合并','hold'),e(128,152,2,'空24拍','尾段等待前段','bubble'),
             e(152,160,2,'C3·2','P1 已返回，发末段 64 点'),e(168,175,3,'保留35','P2 返回中，未收齐八组，部分和 14+21=35 不变'),e(175,176,3,57,'第八组到达，14+21+22=57','out'))
+        tail['runs']=[r for r in sums['runs'] if r['name'].startswith('C3')]
+        assert [sad(r) for r in tail['runs']]==[14,21,22]
         return [sums,tail,count]
     sums['events'] += [e(16,24,0,'等 H1','H0 正在返回，H1 尚未获准','hold'),
         e(56,64,0,'等 H2','H1 输出尚未完成','hold'),e(72,80,0,'等 V2','V1 输出尚未完成','hold'),

@@ -43,3 +43,17 @@ def add_examples(book):
             assert question not in seen and question and solution,(n,question)
             seen.add(question)
             case.update(question=question,solution=solution)
+    from . import derive_core,derive_entropy,derive_front,derive_schedule
+    remaining=set(questions)
+    for pages in (derive_schedule.build(book),derive_core.build(),derive_entropy.build(),derive_front.build()):
+        for n,rows in pages.items():
+            remaining.remove(n)
+            cases=book[str(n)]['cycles']
+            assert len(rows)==len(cases),n
+            for i,((given,rule,steps),case) in enumerate(zip(rows,cases)):
+                ticks=[t for t,label,text in steps]
+                last=max(row[1] for row in case['events'])-1
+                assert given and rule and all(type(t)==int and label and text for t,label,text in steps),(n,i)
+                assert ticks==sorted(set(ticks)) and ticks[0]==0 and ticks[-1]==last,(n,i,ticks,last)
+                case.update(given=given,rule=rule,steps=steps)
+    assert not remaining

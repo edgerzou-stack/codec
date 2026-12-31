@@ -69,3 +69,25 @@ assert.equal(questions.size,181);
 assert.match(book[6].cycles[3].solution,/0.5×100/);
 assert.match(book[20].cycles[20].solution,/0、4、8、12/);
 assert.equal(new Set(book[19].cycles[1].events.filter(e=>e[2]===1 && /^\d,\d$/.test(e[3])).map(e=>e[3])).size,64);
+
+// Check every interval in both directions, independently of browser playback speed.
+const {stepIndex}=require('../lab/reader.js');
+let derivations=0,beats=0;
+for(const chapter of Object.values(book)){
+  for(const {given,rule,steps,events,title} of chapter.cycles){
+    const end=Math.max(...events.map(e=>e[1]));
+    assert.ok(given && rule && steps.length>=2,title);
+    assert.equal(steps[0][0],0,title);
+    assert.equal(steps.at(-1)[0],end-1,title);
+    for(const [i,[start,label,detail]] of steps.entries()){
+      const stop=steps[i+1]?.[0]??end;
+      assert.ok(label && detail && start<stop,title);
+      for(let t=stop-1;t>=start;t--){
+        assert.equal(stepIndex(steps,t),i,title+' T'+t);
+        beats++;
+      }
+      derivations++;
+    }
+  }
+}
+console.log({derivations,beats});
