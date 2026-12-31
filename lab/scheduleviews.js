@@ -148,6 +148,11 @@ function scheduleViews(container,key,model,view,playerAt){
     container.onclick=e=>{
       const b=e.target.closest('button,.pipelineSvg [data-at]');
       if(!b)return;
+      if(b.dataset.pan!=null)return controlPan(b);
+      if(b.matches('.ctrlZoom')){
+        container.classList.toggle('controlFit');
+        return;
+      }
       if(b.dataset.projection){
         model.projection=b.dataset.projection;
         target.innerHTML=frame(now);
@@ -185,9 +190,12 @@ function scheduleViews(container,key,model,view,playerAt){
         model.track=selected.t0;
         if(t===selected.t0)pinned=true;
       }
+      const sheet=target.querySelector?.('.ctrlSheet');
       const prev=interactive&&target.querySelector?.('.rdCells');
       if(prev?.clientWidth){scrollX=prev.scrollLeft;scrollY=prev.scrollTop}
+      const x=sheet?.scrollLeft;
       target.innerHTML=frame(t);
+      if(x)target.querySelector('.ctrlSheet').scrollLeft=x;
       if(prev){
         const current=target.querySelector('.rdCells');
         current.scrollLeft=scrollX;current.scrollTop=scrollY;

@@ -132,3 +132,61 @@ function renderHardware(model,startTick){
   player.go(startTick===null?0:startTick-origin);
   return player;
 }
+
+// The chapter view delegates every action to the example's one player.
+function mountTailControl(){
+  const panel=$('hardware'),figure=()=>$('p17-e0');
+  panel.classList.add('tailMirror');
+  panel.innerHTML='<h2>C3 尾段控制 · 为什么 T152 才能读 P2？</h2>'+
+    '<div class="ctrlTools"><button data-input="0">竖直边界</button><button data-input="1">水平边界</button>'+
+    '<label>λ <output></output> <input type="range" min="0" max="4" step=".01" aria-label="控制图每比特代价"></label>'+
+    '<button class="ctrlGoto">在算例中对照其他视图 ↗</button></div>'+
+    '<div class="ctrlTools"><button class="ctrlPlay">▶ 播放</button><button data-move="-1">−1</button><button data-move="1">+1</button>'+
+    '<input class="ctrlTime" type="range" min="0" max="175" aria-label="控制图时钟"><b></b></div><div class="ctrlCopy"></div>';
+  const one=q=>panel.querySelector(q),clock=()=>figure().sharedClock;
+  const play=()=>one('.ctrlPlay').textContent=figure().querySelector('.localControls button').textContent;
+  const observer=new MutationObserver(play);
+  let current;
+  root.syncControl=(f,model,t)=>{
+    if(current!==f){
+      observer.disconnect();
+      current=f;
+      observer.observe(f.querySelector('.cycleControls'),{attributes:true,attributeFilter:['class']});
+    }
+    one('.ctrlTime').value=t;
+    one('b').textContent='T '+t+' / 175';
+    one('output').value=model.lambda;
+    one('label input').value=model.lambda;
+    const copy=one('.ctrlCopy'),left=copy.querySelector('.ctrlSheet')?.scrollLeft;
+    copy.replaceChildren(f.querySelector('.rdControl').cloneNode(true));
+    if(left)one('.ctrlSheet').scrollLeft=left;
+    panel.querySelectorAll('[data-input]').forEach(b=>b.setAttribute('aria-pressed',
+      String((f.dataset.scene==='horizontal')===Boolean(+b.dataset.input))));
+    one('.ctrlPlay').textContent=f.querySelector('.localControls button').textContent;
+  };
+  one('.ctrlTime').oninput=e=>clock().go(+e.target.value);
+  one('label input').oninput=e=>{
+    const slider=figure().querySelector('.rdTune input');
+    slider.value=e.target.value;
+    slider.dispatchEvent(new Event('input'));
+  };
+  panel.onclick=e=>{
+    const b=e.target.closest('button');
+    if(!b)return;
+    const f=figure();
+    if(b.dataset.pan!=null)return controlPan(b);
+    if(b.matches('.ctrlPlay'))f.querySelector('.localControls button').click();
+    if(b.matches('.ctrlZoom'))panel.classList.toggle('controlFit');
+    if(b.matches('.ctrlGoto')){
+      f.querySelector('.demo').open=true;
+      f.querySelector('[data-pane="7"]').click();
+      f.querySelector('.cycleControls').scrollIntoView();
+    }
+    if(b.dataset.input!=null)f.querySelectorAll('.calcPick button')[+b.dataset.input].click();
+    if(b.dataset.move)clock().go(clock().time+Number(b.dataset.move));
+    if(b.dataset.at!=null)clock().go(+b.dataset.at);
+  };
+  const go=i=>clock().go(i+chapter.hardware.origin);
+  go(0);
+  return {go,halt:()=>clock().halt()};
+}

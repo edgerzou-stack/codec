@@ -21,6 +21,11 @@ function rdWave(state,model,t,selected){
   bus('issue_tag',f=>f.read,tag);
   bus('issue_addr',f=>f.read,x=>x.g.y*16+x.g.x);
   bus('orig[0]',f=>f.read,x=>x.g.src[0]);
+  group('C3 尾段控制   ·   完成位按 P2、P1、P0 排列');
+  const binary=v=>v.toString(2).padStart(3,'0');
+  bus('done_q',f=>f,f=>binary(f.ctrl.before[3]));
+  for(const key of ['req','dep','grant'])bit('p2_'+key,f=>f.ctrl[key]);
+  bus('done_d',f=>f,f=>binary(f.ctrl.after[3]));
   group('流水级　标签随组传递，数值取首点或首系数');
   for(const [s,name,key] of [[0,'pred','pred'],[3,'coeff','coeff'],[4,'quant','q'],[6,'recon','recon']]){
     bit(name+'_valid',stage(s));

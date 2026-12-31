@@ -150,7 +150,7 @@ function updateTime(){
   $('seek').max=limit;
   jump(0);
   chapterBody();
-  const hw=renderHardware(chapter.hardware,null);
+  const hw=page===17?mountTailControl():renderHardware(chapter.hardware,null);
   $('jumpSpecial').textContent=chapter.time?'区间明细':page===20?'FLOW 八路回放':'专项动画';
   $('jumpSpecial').href='#p'+page+'-view';
 

@@ -30,6 +30,19 @@ function circuitSvg(){
   }
   const mux=(x,y,w,h,value,c=idle)=>path('M'+x+' '+(y-h/2)+'l'+w+' '+h*.18+'v'+h*.64+'l-'+w+' '+h*.18+'Z',c,2,'#edf7f7')+label(x+w/2,y+6,value,17,c);
   const op=(x,y,s,c=idle,r=18)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="white" stroke="'+c+'" stroke-width="2"/>'+label(x,y+6,s,20,c,700);
-  return {svg,label,path,box,dot,wire,reg,memory,mux,op};
+  // Logic symbols use a left-centre origin. Feedback wraps a register output.
+  function andGate(x,y,value,c=idle){
+    return path('M'+x+' '+(y-22)+'h32a22 22 0 0 1 0 44h-32Z',c,2,'#edf7f7')+
+      label(x+24,y+6,value,16,c);
+  }
+  const compare=(x,y,reference,c=idle)=>box(x,y-22,76,44,c,'#f2f6fb')+
+    label(x+38,y+6,'= '+reference,16,c);
+  const counter=(x,y,w,name,before,after,c=idle)=>reg(x,y,w,name,before+' → '+after,c);
+  const decoder=(x,y,w,name,value,c=idle)=>box(x,y-25,w,50,c,'#eff6fa')+
+    label(x+w/2,y-4,name,15,ink)+label(x+w/2,y+16,value,16,c);
+  function feedback(x,y,viaY,toX,toY,c=idle){
+    return dot(x,y,c)+wire([x,y,x,viaY,toX,viaY,toX,toY],c);
+  }
+  return {svg,label,path,box,dot,wire,reg,memory,mux,op,andGate,compare,counter,decoder,feedback};
 }
 if(typeof module!=='undefined')module.exports=circuitSvg;

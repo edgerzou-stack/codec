@@ -25,12 +25,23 @@ for(const model of [base,base.alternate]){
     assert.ok(queue.length<=16);
     assert.deepEqual(s.pipe,expected);
     const out=expected[8];
+    assert.equal(s.ctrl.grant,t===152);
+    assert.equal(s.ctrl.req,t>=128&&t<=152);
+    assert.equal(s.ctrl.dep,t>=152);
+    if(t>=142&&t<=152){
+      assert.equal(s.ctrl.before[3],t<152?1:3);
+      assert.equal(s.ctrl.after[3],t<151?1:3);
+      if(t<152)assert.equal(s.ctrl.count,t-135);
+    }
     if(out){
       if(!out.i)d=r=0;
       assert.deepEqual([s.d,s.r],[d,r]);
       d+=out.g.src.reduce((n,p,i)=>n+(p-out.g.recon[i])**2,0);
       r+=out.g.bits.join('').length+(out.i?0:out.r.prefix.length);
       assert.deepEqual([s.D,s.R],[d,r]);
+      assert.equal(s.ctrl.accJ,d+2*r);
+      assert.equal(s.ctrl.oldJ+s.ctrl.groupJ,s.ctrl.accJ);
+      assert.equal(s.ctrl.prior,bank[s.ctrl.writeId]);
       if(out.i===out.r.groups.length-1)bank[+out.r.mode[1]]+=d+2*r;
     }
     assert.deepEqual(s.bank.map(b=>b.j),bank);

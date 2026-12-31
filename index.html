@@ -312,6 +312,27 @@ article .pixelGroups div:not(.plate){margin:0}
 #p17-e0 .plWhy{margin:5px 0 10px}
 #p17-e0 .pipelineSvg{display:block;width:100%;height:auto;cursor:default}
 @media(max-width:570px){#p17-e0 .rdTabs{grid-template-columns:repeat(4,minmax(0,1fr))}#p17-e0 .rdTabs button{font-size:13px;padding:5px 0}}
+#p17-e0:not([data-pane="7"]) .rdControl{display:none}
+#hardware.tailMirror{background:white;color:#16384a;border:1px solid #b6d0d3;padding:14px}
+.tailMirror h2{font-size:20px;margin:0 0 10px}
+.ctrlTools,.ctrlTools label{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin:6px 0}
+.ctrlTools button{font-size:13px;padding:5px 8px}
+.ctrlTools input{min-width:75px;flex:1;accent-color:#076b67}
+.ctrlTools label{flex:1;min-width:165px}
+.ctrlTools button[aria-pressed=true]{background:#174554;color:white}
+.ctrlTools output{min-width:40px}
+.ctrlTools b,.ctrlExplain,.gateStatus{font:600 14px/1.55 system-ui;font-variant-numeric:tabular-nums}
+.gateStatus,.ctrlExplain{padding:6px 10px;background:#fff2d7;color:#743d0a;margin:6px 0}
+.ctrlExplain{background:#e7f4f0;color:#075d55}
+.ctrlSheet{overflow-x:auto;overscroll-behavior-x:contain}
+.rdControl .ctrlSheet svg{width:100%;min-width:855px;height:auto;display:block;cursor:default}
+.controlFit .rdControl .ctrlSheet svg{min-width:0}
+.rdControl small{font:13px/1.55 system-ui;color:#496171}
+
+.rdControl{container-type:inline-size}
+.ctrlPan{display:none}
+@container(max-width:854px){.ctrlPan{display:flex;gap:4px;flex-wrap:wrap}.ctrlPan button{font-size:12px;padding:5px}}
+.controlFit .ctrlPan{display:none}
 </style></head>
 <body><header><a href="#p6" class="brand">▥　CODEC <b>LAB</b></a><span>视频编码算法与实现</span><a href="#basics">14 个配套实验 ↓</a></header>
 <div class="shell"><aside><label for="find">22 篇算法讲义</label><input id="find" type="search" placeholder="检索章节和正文"><nav></nav></aside>
@@ -4148,7 +4169,20 @@ function circuitSvg(){
   }
   const mux=(x,y,w,h,value,c=idle)=>path('M'+x+' '+(y-h/2)+'l'+w+' '+h*.18+'v'+h*.64+'l-'+w+' '+h*.18+'Z',c,2,'#edf7f7')+label(x+w/2,y+6,value,17,c);
   const op=(x,y,s,c=idle,r=18)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="white" stroke="'+c+'" stroke-width="2"/>'+label(x,y+6,s,20,c,700);
-  return {svg,label,path,box,dot,wire,reg,memory,mux,op};
+  // Logic symbols use a left-centre origin. Feedback wraps a register output.
+  function andGate(x,y,value,c=idle){
+    return path('M'+x+' '+(y-22)+'h32a22 22 0 0 1 0 44h-32Z',c,2,'#edf7f7')+
+      label(x+24,y+6,value,16,c);
+  }
+  const compare=(x,y,reference,c=idle)=>box(x,y-22,76,44,c,'#f2f6fb')+
+    label(x+38,y+6,'= '+reference,16,c);
+  const counter=(x,y,w,name,before,after,c=idle)=>reg(x,y,w,name,before+' → '+after,c);
+  const decoder=(x,y,w,name,value,c=idle)=>box(x,y-25,w,50,c,'#eff6fa')+
+    label(x+w/2,y-4,name,15,ink)+label(x+w/2,y+16,value,16,c);
+  function feedback(x,y,viaY,toX,toY,c=idle){
+    return dot(x,y,c)+wire([x,y,x,viaY,toX,viaY,toX,toY],c);
+  }
+  return {svg,label,path,box,dot,wire,reg,memory,mux,op,andGate,compare,counter,decoder,feedback};
 }
 if(typeof module!=='undefined')module.exports=circuitSvg;
 
@@ -4385,6 +4419,11 @@ function rdWave(state,model,t,selected){
   bus('issue_tag',f=>f.read,tag);
   bus('issue_addr',f=>f.read,x=>x.g.y*16+x.g.x);
   bus('orig[0]',f=>f.read,x=>x.g.src[0]);
+  group('C3 尾段控制   ·   完成位按 P2、P1、P0 排列');
+  const binary=v=>v.toString(2).padStart(3,'0');
+  bus('done_q',f=>f,f=>binary(f.ctrl.before[3]));
+  for(const key of ['req','dep','grant'])bit('p2_'+key,f=>f.ctrl[key]);
+  bus('done_d',f=>f,f=>binary(f.ctrl.after[3]));
   group('流水级　标签随组传递，数值取首点或首系数');
   for(const [s,name,key] of [[0,'pred','pred'],[3,'coeff','coeff'],[4,'quant','q'],[6,'recon','recon']]){
     bit(name+'_valid',stage(s));
@@ -4416,6 +4455,85 @@ function rdWave(state,model,t,selected){
     '<p>issue_fire 仅表示本拍发射，无法据此还原 valid 和 ready。acc_j 为更新后的段内部分和，首组另计模式前缀。bank_j 为候选已提交的累计值，四路的三段全齐后才决选。</p></div>';
 }
 if(typeof module!=='undefined')module.exports=rdWave;
+
+'use strict';
+// Single pending tail request. The issue slots are prescribed by the trace.
+// No unobserved ready signal or priority policy is inferred.
+function rdControl(f,model,t,selected){
+  const {svg,label:L,box:B,wire:W,reg:R,andGate:G,mux,compare:Q,counter,decoder,feedback,op,dot}=
+    (typeof module==='undefined'?circuitSvg:require('./circuitSvg.js'))();
+  const {before,after,req,dep,grant,mask,oldJ,groupJ,accJ,previous,count,limit,writeId,prior}=f.ctrl;
+  const out=f.pipe[8],read=f.read,tag=x=>x.r.name+' #'+(x.i+1);
+  const green='#006858',blue='#1c518e',muted='#627587',amber='#9d450e',ink='#19394e';
+  const active=out?blue:muted,permit=grant?green:req?amber:muted,write=f.commit?green:muted;
+  const text=(x,y,v,c=ink,size=16)=>L(x,y,v,size,c,650);
+  const line=(points,color=active)=>W(points,color);
+  const bits=v=>v.toString(2).padStart(3,'0');
+  const b3=before[3],a3=after[3];
+  const status=req&&!dep?'缺 P1，申请保持':grant?'本拍授予 C3·P2':read?.r.name==='C3·P2'?'已授权，连续读组':t<128?'尚未申请':'申请已撤销';
+  let a=B(2,2,1016,238,'#b8cdd7','#f6fafc',8)+B(2,252,1016,338,'#b8cdd7','#fbfcfd',8);
+  const head=(y,s)=>L(20,y,s,18,ink,750,'start');
+  a+=head(29,'01   发射控制   /   C3·P2 的依赖检查')+text(800,29,'拍初读取   ·   P2  P1  P0',muted);
+  a+=B(20,47,170,174,blue,'white')+text(105,69,'完成位表  4 × 3',blue);
+  before.forEach((v,i)=>{
+    const y=91+i*35;
+    a+=B(24,y-16,162,32,'none',i===3?'#ffefce':'#edf3f9')+text(54,y+6,'C'+i)+text(130,y+6,bits(v),i===3?amber:blue,18)+
+      line([190,y,246,y],i===3?amber:muted);
+  });
+  a+=mux(246,143,60,140,'4:1',blue)+text(276,56,'ID = 11',blue)+line([276,61,276,84],blue)+
+    line([306,143,406,143,406,130,434,130],blue)+text(366,129,bits(b3),blue,18)+
+    text(369,169,'需 011',ink)+line([400,163,416,163,416,152,434,152],blue)+
+    G(434,141,'&',blue)+line([488,141,569,141],blue)+text(528,129,bits(mask),blue,18)+
+    Q(569,141,'011',blue)+line([645,141,732,141],dep?green:amber)+text(688,128,'dep '+Number(dep),dep?green:amber)+
+    R(460,76,185,'尾段请求   C3·P2','req = '+Number(req),req?blue:muted)+
+    line([645,76,711,76,711,119,732,119],req?blue:muted)+G(732,130,'&',permit)+
+    line([786,130,840,130],permit)+decoder(840,130,154,'单请求仲裁','grant = '+Number(grant),permit)+
+    text(859,182,status,permit,17)+text(472,209,'完成位表 C3    '+bits(b3)+'   →   '+bits(a3),b3===a3?ink:green)+
+    text(832,212,'读口   '+(read?tag(read):'本拍无读'),read?green:muted);
+  a+=head(282,'02   返回通路   /   按标签累加，末组写回')+
+    text(809,282,'拍末更新   ·   λ = '+(model.lambda??2),blue);
+  a+=decoder(20,342,166,'S8  返回标签',out?tag(out):'无返回',active)+line([186,342,233,342])+
+    counter(233,342,146,'已收组数',previous,count,active)+line([379,342,440,342])+
+    Q(440,342,limit,active)+line([516,342,526,342,526,351,536,351],active)+
+    G(536,342,'&',write)+line([590,342,620,342],write)+
+    text(477,313,'valid '+Number(!!out),active,13)+line([504,309,523,309,523,333,536,333],active)+
+    text(599,330,'末组',write,12)+
+    decoder(620,342,158,'写地址译码',out?out.r.name:'无标签',write)+
+    line([778,342,841,342],write)+R(841,342,154,'完成位置位',f.commit?'写 '+out.r.name:'保持',write)+
+    W([103,317,103,294,700,294,700,317],active)+
+    text(285,310,'返回标签  /  候选与分段',active,13);
+  a+=B(20,399,189,78,active,'#eef5fb')+text(114,421,'组代价   D + λR',active)+
+    text(114,446,out?out.g.d+' + '+(model.lambda??2)+' × '+(out.g.r+f.header):'无有效组',active)+
+    text(114,468,out?'= '+groupJ:'—',active,18)+line([209,438,282,438])+
+    op(304,438,'+',active,22)+line([326,438,386,438])+
+    R(386,438,156,'段累加寄存器',accJ,active)+text(464,399,'写使能 '+Number(!!out),active)+
+    W([542,438,568,438],active,false)+feedback(568,438,514,304,460,active)+
+    text(433,504,'旧值 '+oldJ+'  ·  首组清零',active)+
+    W([356,438,356,380,628,380,628,438,678,438],write)+dot(356,438,active)+
+    text(658,416,'新和',write)+op(700,438,'+',write,22)+line([722,438,793,438],write)+
+    R(793,438,175,'候选表 C'+writeId,f.bank[writeId].j,write)+dot(810,342,write)+line([810,342,810,413],write)+
+    text(850,395,'WE '+Number(!!f.commit),write)+
+    W([968,438,987,438],write,false)+feedback(987,438,514,700,460,write)+text(843,504,'原已提交值 '+prior,write);
+  const calc=out?tag(out)+'　'+oldJ+' + '+groupJ+' = '+accJ+'　'+(f.commit?'提交 '+prior+' + '+accJ+' = '+f.bank[writeId].j:'仅更新段内和'):'无组返回，累加寄存器与候选表保持';
+  const received=t<136?0:count;
+  const focus='跟踪 '+tag(selected)+'　·　T'+selected.t0+' 预测   →   T'+(selected.t0+8)+' 写回';
+  a+=B(19,535,980,40,'none','#eaf1f6')+text(510,561,focus,ink,17);
+  const note=t===151?'末组到达，拍末置 P1。依赖比较仍用拍初 001。':grant?'读到 011，P2 首组发射。后续读组沿用本次授权。':
+    req?'缺 P1，已收 '+received+'/16 组。本拍计入等待，距 T152 还有 '+(152-t)+' 拍。':status;
+  const selectedTime=selected.t0+8;
+  return '<div class="rdControl" data-tick="'+t+'"><div class="ctrlTools">'+
+    [[142,'等待'],[150,'倒数第二组'],[151,'置位'],[152,'放行'],[168,'首回'],[selectedTime,'跟踪组写回']].map(([at,n])=>
+      '<button data-at="'+at+'" '+(n==='跟踪组写回'?'data-group="'+selected.t0+'"':'')+'>'+n+' T'+at+'</button>').join('')+
+    '<button class="ctrlZoom">切换缩放</button></div>'+
+    '<div class="ctrlPan"><button data-pan="0">完成位与输入</button><button data-pan=".52">比较与累加</button><button data-pan="1">授权与写回</button></div>'+
+    '<div class="gateStatus">T'+t+'　'+note+'</div><div class="ctrlSheet">'+svg(1020,592,'发射依赖与段末提交 T'+t,a)+'</div>'+
+    '<div class="ctrlExplain">'+calc+'</div><small>教学假设：T128 起仅 C3·P2 请求尾段，须等 P1 提交。grant 只在首组读入时有效。上图只判定这笔请求，下图跟踪全部返回。蓝色为运算，橙色为等待，绿色为授权或提交，灰色为未启用。实际资料只规定读写窗口。</small></div>';
+}
+function controlPan(button){
+  const view=button.closest('.rdControl').querySelector('.ctrlSheet');
+  view.scrollLeft=(view.scrollWidth-view.clientWidth)*Number(button.dataset.pan);
+}
+if(typeof module!=='undefined')module.exports=rdControl;
 
 'use strict';
 // One sampled cell per physical stage per clock. Reproject, never reschedule.
@@ -4541,6 +4659,9 @@ function rdDatapath(runs,groups,lane,input,model={}){
   const color=x=>x?colors[+x.r.mode[1]]:dim;
   const sum=a=>a.reduce((p,v)=>p+v,0);
   const last=r=>r.first+r.groups.length-1;
+  const middle=runs.find(x=>x.name==='C3·P1');
+  const tail=runs.find(x=>x.name==='C3·P2');
+  const control=typeof module==='undefined'?rdControl:require('./rdControl.js');
   function state(t){
     const pipe=Array.from({length:9},(_,s)=>lane.get(t-s));
     const out=pipe[8],read=input.get(t);
@@ -4554,7 +4675,21 @@ function rdDatapath(runs,groups,lane,input,model={}){
     const d=sum(old.map(g=>g.d)),r=sum(old.map(g=>g.r))+(out?.i?out.r.prefix.length:0);
     const header=out&&out.i===0?out.r.prefix.length:0;
     const D=d+(out?.g.d??0),R=r+(out?.g.r??0)+header;
-    return {pipe,read,pending,bank,winner,d,r,D,R,header,commit:out&&t===last(out.r)};
+    const commit=out&&t===last(out.r);
+    const after=bank.map(b=>Array.from(b.mask).reduce((v,k)=>v|(1<<Number(k)),0));
+    const before=after.slice();
+    const held=out||groups.findLast(x=>x.t0+8<t);
+    const writeId=held?+held.r.mode[1]:3;
+    if(commit)before[writeId]&=~(1<<Number(out.r.name.at(-1)));
+    const mask=before[3]&3,dep=mask===3;
+    const req=t>=middle.issue+middle.groups.length&&t<=tail.issue;
+    const prior=commit?price(...['d','r'].map(k=>sum(runs.filter(x=>x.mode===out.r.mode&&last(x)<t).map(x=>x[k])))):bank[writeId].j;
+    const accJ=out?price(D,R):held?price(held.r.d,held.r.r):0;
+    const count=held?held.i+1:0;
+    const ctrl={before,after,mask,req,dep,grant:req&&dep,prior,writeId,accJ,
+      oldJ:out?price(d,r):accJ,groupJ:out?price(out.g.d,out.g.r+header):0,
+      previous:out?out.i:count,count,limit:held?.r.groups.length??8};
+    return {pipe,read,pending,bank,winner,d,r,D,R,header,commit,ctrl};
   }
   const schematic=typeof module==='undefined'?rdSchematic:require('./rdSchematic.js');
   const waves=typeof module==='undefined'?rdWave:require('./rdWave.js');
@@ -4598,7 +4733,7 @@ function rdDatapath(runs,groups,lane,input,model={}){
       '<div class="rdZoom"><button data-scale="fit">全图</button><button data-scale="detail">原尺寸</button><button data-scale="large">放大</button>　圆点表示分支，交叉无点不连接</div>'+
       '<div class="rdCells" tabindex="0" aria-label="微架构图，可滚动查看局部">'+schematic(s,selected,model)+'</div>'+
       '<small>从上至下沿折返路径阅读。寄存器为本拍更新值，下级消费前一拍的值。X、P、Q 分别表示原像素、预测与量化等级。地址为组首像素的线性编号。段末采用本拍新和计算 J，末段写入时按新值比较。</small></div>'+
-      (model.runs?waves(state,model,t,selected)+pipeline(state,model,t,selected,follow,color,width):'');
+      (model.runs?waves(state,model,t,selected)+pipeline(state,model,t,selected,follow,color,width)+control(s,model,t,selected):'');
   }
   return {state,paint};
 }
@@ -4754,6 +4889,11 @@ function scheduleViews(container,key,model,view,playerAt){
     container.onclick=e=>{
       const b=e.target.closest('button,.pipelineSvg [data-at]');
       if(!b)return;
+      if(b.dataset.pan!=null)return controlPan(b);
+      if(b.matches('.ctrlZoom')){
+        container.classList.toggle('controlFit');
+        return;
+      }
       if(b.dataset.projection){
         model.projection=b.dataset.projection;
         target.innerHTML=frame(now);
@@ -4791,9 +4931,12 @@ function scheduleViews(container,key,model,view,playerAt){
         model.track=selected.t0;
         if(t===selected.t0)pinned=true;
       }
+      const sheet=target.querySelector?.('.ctrlSheet');
       const prev=interactive&&target.querySelector?.('.rdCells');
       if(prev?.clientWidth){scrollX=prev.scrollLeft;scrollY=prev.scrollTop}
+      const x=sheet?.scrollLeft;
       target.innerHTML=frame(t);
+      if(x)target.querySelector('.ctrlSheet').scrollLeft=x;
       if(prev){
         const current=target.querySelector('.rdCells');
         current.scrollLeft=scrollX;current.scrollTop=scrollY;
@@ -6075,6 +6218,7 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
         '<span data-state="'+(f[i]?.[5]||'idle')+'" class="'+(ticks[j]===t?'here':'')+'">'+esc(f[i]?.[3]??'·')+'</span>').join('')+'</div>').join('');
     draw(t);
     figure.dataset.tick=t;
+    if(sample)root.syncControl?.(figure,model,t);
     timeBar.querySelector('b').textContent='T'+t+' · '+(now.some(e=>e?.[5]==='hold')?'有等待':now.some(e=>e?.[5]==='bubble')?'有气泡':'当前拍');
     priorBeat.disabled=t===0;nextBeat.disabled=t===view.last;
     const current=stepIndex(steps,t);
@@ -6108,7 +6252,7 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
   });
   if(sample){
     const panel=demo.querySelector('.cycleControls');
-    const tabs=['像素空间','数学推导','RD 决策','事务关联','硬件架构','信号波形','流水时空'];
+    const tabs=['像素空间','数学推导','RD 决策','事务关联','硬件架构','信号波形','流水时空','控制逻辑'];
     panel.insertAdjacentHTML('beforeend','<div class="rdTune"><label>λ <output>'+model.lambda+'</output><input type="range" min="0" max="4" step="0.01" value="'+model.lambda+'" aria-label="每比特代价"></label>'+
       [0,0.12,0.56,2].map(n=>'<button data-price="'+n+'">'+n+'</button>').join('')+'</div>'+
       '<div class="rdTabs">'+tabs.map((n,i)=>'<button data-pane="'+i+'">'+n+'</button>').join('')+'</div>');
@@ -6185,6 +6329,7 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
       '<p>行蝶形的四组权重依次为 ++++、+−+−、++−−、+−−+。列蝶形把上下两行相加与相减。逆向先列后行，再除以 8。等级 q 为正时序号 n=2q−1，否则 n=−2q。把 n+1 写成二进制，在前面补“位数减一”个零。例如 −2 → 4 → 101 → 00101，占 5 bit。零也占 1 bit。</p>'+
       '<p>这是简化的整数变换和码字模型。只计模式与系数，省略共同的划分语法。时序沿用原图读写窗口，内部八级为教学假设。</p></details>');
   }
+  if(sample)figure.sharedClock=player;
   player.go(position??0);
   return figure;
 }
@@ -6600,6 +6745,64 @@ function renderHardware(model,startTick){
   return player;
 }
 
+// The chapter view delegates every action to the example's one player.
+function mountTailControl(){
+  const panel=$('hardware'),figure=()=>$('p17-e0');
+  panel.classList.add('tailMirror');
+  panel.innerHTML='<h2>C3 尾段控制 · 为什么 T152 才能读 P2？</h2>'+
+    '<div class="ctrlTools"><button data-input="0">竖直边界</button><button data-input="1">水平边界</button>'+
+    '<label>λ <output></output> <input type="range" min="0" max="4" step=".01" aria-label="控制图每比特代价"></label>'+
+    '<button class="ctrlGoto">在算例中对照其他视图 ↗</button></div>'+
+    '<div class="ctrlTools"><button class="ctrlPlay">▶ 播放</button><button data-move="-1">−1</button><button data-move="1">+1</button>'+
+    '<input class="ctrlTime" type="range" min="0" max="175" aria-label="控制图时钟"><b></b></div><div class="ctrlCopy"></div>';
+  const one=q=>panel.querySelector(q),clock=()=>figure().sharedClock;
+  const play=()=>one('.ctrlPlay').textContent=figure().querySelector('.localControls button').textContent;
+  const observer=new MutationObserver(play);
+  let current;
+  root.syncControl=(f,model,t)=>{
+    if(current!==f){
+      observer.disconnect();
+      current=f;
+      observer.observe(f.querySelector('.cycleControls'),{attributes:true,attributeFilter:['class']});
+    }
+    one('.ctrlTime').value=t;
+    one('b').textContent='T '+t+' / 175';
+    one('output').value=model.lambda;
+    one('label input').value=model.lambda;
+    const copy=one('.ctrlCopy'),left=copy.querySelector('.ctrlSheet')?.scrollLeft;
+    copy.replaceChildren(f.querySelector('.rdControl').cloneNode(true));
+    if(left)one('.ctrlSheet').scrollLeft=left;
+    panel.querySelectorAll('[data-input]').forEach(b=>b.setAttribute('aria-pressed',
+      String((f.dataset.scene==='horizontal')===Boolean(+b.dataset.input))));
+    one('.ctrlPlay').textContent=f.querySelector('.localControls button').textContent;
+  };
+  one('.ctrlTime').oninput=e=>clock().go(+e.target.value);
+  one('label input').oninput=e=>{
+    const slider=figure().querySelector('.rdTune input');
+    slider.value=e.target.value;
+    slider.dispatchEvent(new Event('input'));
+  };
+  panel.onclick=e=>{
+    const b=e.target.closest('button');
+    if(!b)return;
+    const f=figure();
+    if(b.dataset.pan!=null)return controlPan(b);
+    if(b.matches('.ctrlPlay'))f.querySelector('.localControls button').click();
+    if(b.matches('.ctrlZoom'))panel.classList.toggle('controlFit');
+    if(b.matches('.ctrlGoto')){
+      f.querySelector('.demo').open=true;
+      f.querySelector('[data-pane="7"]').click();
+      f.querySelector('.cycleControls').scrollIntoView();
+    }
+    if(b.dataset.input!=null)f.querySelectorAll('.calcPick button')[+b.dataset.input].click();
+    if(b.dataset.move)clock().go(clock().time+Number(b.dataset.move));
+    if(b.dataset.at!=null)clock().go(+b.dataset.at);
+  };
+  const go=i=>clock().go(i+chapter.hardware.origin);
+  go(0);
+  return {go,halt:()=>clock().halt()};
+}
+
 const $=id=>root.getElementById(id);
 const select=s=>root.querySelector(s);
 const all=s=>[...root.querySelectorAll(s)];
@@ -6752,7 +6955,7 @@ function updateTime(){
   $('seek').max=limit;
   jump(0);
   chapterBody();
-  const hw=renderHardware(chapter.hardware,null);
+  const hw=page===17?mountTailControl():renderHardware(chapter.hardware,null);
   $('jumpSpecial').textContent=chapter.time?'区间明细':page===20?'FLOW 八路回放':'专项动画';
   $('jumpSpecial').href='#p'+page+'-view';
 
@@ -7387,12 +7590,12 @@ function locate(){
     target=c.$('hardware');
     c.hw.go(Number(suffix.slice(1))-(c.chapter.hardware.origin||0));
   }
-  const detail=id===17&&suffix.match(/^e0-t(\d+)-(hw|wave|pipe|groups)$/);
+  const detail=id===17&&suffix.match(/^e0-t(\d+)-(hw|wave|pipe|groups|ctrl)$/);
   if(detail){
     c.$('p17-e0').seekScene(null,+detail[1]);
     const f=c.$('p17-e0');
     f.querySelector('.demo').open=true;
-    f.querySelectorAll('.rdTabs button')[{hw:4,wave:5,pipe:6,groups:6}[detail[2]]].click();
+    f.querySelectorAll('.rdTabs button')[{hw:4,wave:5,pipe:6,groups:6,ctrl:7}[detail[2]]].click();
     if(['groups','pipe'].includes(detail[2]))f.querySelector('[data-projection="'+(detail[2]==='groups'?'group':'stage')+'"]').click();
     f.querySelector('.cycleControls').scrollIntoView();
     return;

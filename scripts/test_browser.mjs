@@ -135,7 +135,7 @@ async function checkCase(send,inspect,fid,width){
   assert.equal(samples,10);
   console.log('Focused',fid,width,'two inputs, samples',samples);
   if(fid==='p17-e0'){
-    for(const [suffix,pane,t] of [['groups',6,23],['pipe',6,40],['wave',5,80],['hw',4,23]]){
+    for(const [suffix,pane,t] of [['ctrl',7,142],['groups',6,23],['pipe',6,40],['wave',5,80],['hw',4,23]]){
       await inspect("location.hash='p17-e0-t"+t+"-"+suffix+"'");
       await inspect("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))");
       assert.deepEqual(await inspect("(()=>{const f=chapters.get(17).$('p17-e0');return [+f.dataset.pane,+f.querySelector('.rdCircuit').dataset.cycle,f.querySelector('.demo').open]})()"),[pane,t,true]);
@@ -230,11 +230,45 @@ async function checkCase(send,inspect,fid,width){
       }
       figure().querySelectorAll('.calcPick button')[0].click();
       jump(23);
-      for(const [i,css] of ['.rdSpace','.rdMath','.rdDecision','.rdTx','.rdCircuit','.rdWave','.rdPipeline'].entries()){
+      for(const [i,css] of ['.rdSpace','.rdMath','.rdDecision','.rdTx','.rdCircuit','.rdWave','.rdPipeline','.rdControl'].entries()){
         pane(i);
         if(!one(css).clientWidth||one(css).scrollWidth>one(css).clientWidth+1||document.documentElement.scrollWidth>innerWidth)
           throw Error('layout '+css);
       }
+      const panel=chapters.get(17).$('hardware'),ctrl=q=>panel.querySelector(q);
+      for(const v of [1,0]){
+        ctrl('[data-input="'+v+'"]').click();
+        if(figure().dataset.scene!==(v?'horizontal':'vertical'))throw Error('control scene');
+        for(const w of [0.56,2]){
+          ctrl('label input').value=w;
+          ctrl('label input').dispatchEvent(new Event('input'));
+          for(const t of [142,150,151,152,168,175,142]){
+            ctrl('.ctrlTime').value=t;
+            ctrl('.ctrlTime').dispatchEvent(new Event('input'));
+            if(+figure().dataset.tick!==t||+one('.rdTune input').value!==w||
+               one('.ctrlSheet').innerHTML!==ctrl('.ctrlSheet').innerHTML||
+               signal('p2_grant')!==String(+(t===152))||signal('done_q')!==(t<152?'001':'011')||
+               signal('done_d')!==(t<151?'001':t<175?'011':'111'))throw Error('control T'+t);
+            if(!v&&w===2&&t===142&&!ctrl('.ctrlExplain').textContent.includes('500 + 62 = 562'))throw Error('sum');
+            for(const el of ctrl('.ctrlSheet').querySelectorAll('text')){
+              const b=el.getBBox();
+              if(b.x<0||b.x+b.width>1020||b.y<0||b.y+b.height>592)throw Error('control bounds '+el.textContent);
+            }
+          }
+        }
+      }
+      if(!ctrl('.gateStatus').textContent.includes('缺 P1'))throw Error('missing dependency');
+      if(innerWidth<500){
+        ctrl('[data-pan="1"]').click();
+        if(!ctrl('.ctrlSheet').scrollLeft)throw Error('pan');
+        ctrl('[data-pan="0"]').click();
+      }
+      ctrl('[data-move="1"]').click();
+      if(figure().dataset.tick!=='143')throw Error('mirror step');
+      one('.rdControl [data-at="151"]').click();
+      if(ctrl('.ctrlTime').value!=='151'||!ctrl('.gateStatus').textContent.includes('置 P1'))throw Error('control rewind');
+      pane(6);
+      jump(23);
       one('[data-projection="group"]').click();
       const trace=one('.pipelineSvg');
       const n=trace.querySelectorAll('[data-group="15"][data-unit]').length;
@@ -248,6 +282,9 @@ async function checkCase(send,inspect,fid,width){
   }
   if(process.env.TEACH_CAPTURE){
     if(fid==='p17-e0'){
+      await inspect("chapters.get(17).hw.go(0);chapters.get(17).$('hardware').scrollIntoView()");
+      const controlShot=await send('Page.captureScreenshot',{format:'png'});
+      writeFileSync(new URL('../build/'+fid+'-'+width+'-control.png',import.meta.url),Buffer.from(controlShot.data,'base64'));
       for(const i of [6,7]){
         const projection=i===6?'stage':'group';
         const stop=i===6?'.plTools [data-at="40"]':'.rdStops [data-at="23"]';
@@ -330,6 +367,17 @@ async function checkAll(send,inspect){
           await new Promise(resolve=>setTimeout(resolve,65));
           const {$,all,select,chapter}=chapters.get(id);
           const model=chapter.hardware;
+          if(id===17){
+            const slider=select('.ctrlTime');
+            for(let t=142;t<160;t++){
+              slider.value=t;slider.dispatchEvent(new Event('input'));
+              if(+select('#hardware .rdControl').dataset.tick!==t||+$('p17-e0').dataset.tick!==t||
+                 select('#hardware .ctrlSheet').innerHTML!==select('#p17-e0 .ctrlSheet').innerHTML||
+                 document.documentElement.scrollWidth>innerWidth)throw Error('shared clock '+t);
+              total++;
+            }
+            continue;
+          }
           if(page!==id||all('.assembly').length!==model.nodes.length||all('.part').length!==model.signals.length||document.documentElement.scrollWidth>innerWidth)throw Error('hardware width '+id);
           const slider=select('.hwControls input');
           for(const [i,[data,active,why]] of model.frames.entries()){

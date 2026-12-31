@@ -122,6 +122,7 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
         '<span data-state="'+(f[i]?.[5]||'idle')+'" class="'+(ticks[j]===t?'here':'')+'">'+esc(f[i]?.[3]??'·')+'</span>').join('')+'</div>').join('');
     draw(t);
     figure.dataset.tick=t;
+    if(sample)root.syncControl?.(figure,model,t);
     timeBar.querySelector('b').textContent='T'+t+' · '+(now.some(e=>e?.[5]==='hold')?'有等待':now.some(e=>e?.[5]==='bubble')?'有气泡':'当前拍');
     priorBeat.disabled=t===0;nextBeat.disabled=t===view.last;
     const current=stepIndex(steps,t);
@@ -155,7 +156,7 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
   });
   if(sample){
     const panel=demo.querySelector('.cycleControls');
-    const tabs=['像素空间','数学推导','RD 决策','事务关联','硬件架构','信号波形','流水时空'];
+    const tabs=['像素空间','数学推导','RD 决策','事务关联','硬件架构','信号波形','流水时空','控制逻辑'];
     panel.insertAdjacentHTML('beforeend','<div class="rdTune"><label>λ <output>'+model.lambda+'</output><input type="range" min="0" max="4" step="0.01" value="'+model.lambda+'" aria-label="每比特代价"></label>'+
       [0,0.12,0.56,2].map(n=>'<button data-price="'+n+'">'+n+'</button>').join('')+'</div>'+
       '<div class="rdTabs">'+tabs.map((n,i)=>'<button data-pane="'+i+'">'+n+'</button>').join('')+'</div>');
@@ -232,6 +233,7 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
       '<p>行蝶形的四组权重依次为 ++++、+−+−、++−−、+−−+。列蝶形把上下两行相加与相减。逆向先列后行，再除以 8。等级 q 为正时序号 n=2q−1，否则 n=−2q。把 n+1 写成二进制，在前面补“位数减一”个零。例如 −2 → 4 → 101 → 00101，占 5 bit。零也占 1 bit。</p>'+
       '<p>这是简化的整数变换和码字模型。只计模式与系数，省略共同的划分语法。时序沿用原图读写窗口，内部八级为教学假设。</p></details>');
   }
+  if(sample)figure.sharedClock=player;
   player.go(position??0);
   return figure;
 }
