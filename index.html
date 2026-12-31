@@ -333,6 +333,17 @@ article .pixelGroups div:not(.plate){margin:0}
 .ctrlPan{display:none}
 @container(max-width:854px){.ctrlPan{display:flex;gap:4px;flex-wrap:wrap}.ctrlPan button{font-size:12px;padding:5px}}
 .controlFit .ctrlPan{display:none}
+#p15-e2 .stripe{display:block;scroll-margin-top:12px;overflow:visible}
+.stallPanel{padding:6px;background:white;color:#193b4d;border:1px solid #cbdcd9;border-radius:9px;font-variant-numeric:tabular-nums}
+.stOps,.stSteps,.stInputs{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-bottom:7px}
+.stOps strong{margin-left:auto;color:#176859;font-size:13px}
+.stallPanel button:not([data-time]),.stSteps button,.stOps button{font:600 13px system-ui;padding:5px 8px;white-space:nowrap}
+.stallPanel [aria-pressed=true]{background:#153e50;color:white}
+.stallPanel .timingSvg svg{cursor:default}
+.stallPanel p{padding:6px 8px;margin:5px 0;line-height:1.6}
+.stallPanel .stRead{color:#733704;background:#fff4da;font-size:14px}
+.stallPanel .stLegend{color:#43606a;font-size:13px}
+.stallPanel .stTotal{background:#e6f5ef;color:#085847;font-size:14px;font-weight:600}
 </style></head>
 <body><header><a href="#p6" class="brand">▥　CODEC <b>LAB</b></a><span>视频编码算法与实现</span><a href="#basics">14 个配套实验 ↓</a></header>
 <div class="shell"><aside><label for="find">22 篇算法讲义</label><input id="find" type="search" placeholder="检索章节和正文"><nav></nav></aside>
@@ -3868,6 +3879,154 @@ function liveExample(key,v){
 if(typeof module!=='undefined')module.exports=liveExample;
 
 'use strict';
+// Sampled inputs are stable across the rising edge. Outputs change after it.
+// Offsets are illustrative, not measured setup or clock-to-Q delays.
+function timingSvg({rows,first=0,tick,width=850,mode='spec',intervals=[],title='同步时序'}){
+  const debug=mode==='debug',length=rows[0]?.values.length;
+  if(!['spec','debug'].includes(mode)||!Number.isSafeInteger(first)||!Number.isSafeInteger(tick)||
+    !length||tick<first||tick>=first+length||!Number.isFinite(width)||width<224)throw RangeError('Invalid timing window');
+  const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+  const ink=debug?'#e0edf6':'#18384a',grid=debug?'#46617a':'#b2c1cb',accent=debug?'#ffd171':'#ad4707';
+  const left=debug?132:96,right=width-9;
+  const count=Math.max(1,Math.min(length,13,Math.floor((right-left)/52)));
+  const focus=intervals.find(([a,b])=>a<=tick&&tick<=b&&b-a+3<=count);
+  const mid=focus?Math.floor((focus[0]+focus[1])/2):tick;
+  const start=Math.max(0,Math.min(mid-first-Math.floor(count/2),length-count));
+  const pitch=(right-left)/(count+.26),edge=i=>left+(i-start+.26)*pitch;
+  const last=start+count,H=84+rows.length*42,cursor=edge(tick-first);
+  const text=(x,y,v,c=ink,anchor='middle',size=13)=>'<text x="'+x+'" y="'+y+'" font-size="'+size+'" text-anchor="'+anchor+'" fill="'+c+'">'+esc(v)+'</text>';
+  const line=(d,c,w=2,dash='')=>'<path d="'+d+'" stroke="'+c+'" stroke-width="'+w+'" stroke-dasharray="'+dash+'" fill="none"/>';
+  const rect=(x,y,w,h,c)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+c+'"/>';
+  let body=rect(0,0,width,H,debug?'#101f2f':'white')+rect(cursor-3,0,6,H,debug?'#463b31':'#fff0cb');
+  const label=(name,y,v)=>text(6,y+4,name,ink,'start',12)+(debug?text(left-5,y+4,v??'—',accent,'end',12):'');
+  body+=label('clk',64,'↑')+text(6,20,debug?'游标':'采样沿',ink,'start',12);
+  let clock='M'+left+' 76';
+  for(let i=start;i<last;i++){
+    const x=edge(i);
+    body+=line('M'+x+' 27V'+(H-3),grid,1,'3 4')+text(x,20,'T'+(first+i),i===tick-first?accent:ink);
+    clock+='H'+x+'V52H'+(x+pitch*.5)+'V76';
+  }
+  body+=line(clock+'H'+right,ink);
+  // Half-open trace: the right edge is not an additional sample.
+  if(last===length){
+    body+=line('M'+right+' 25V'+(H-2),accent,1.5)+
+      text(right,20,'T'+(first+length),accent,'end',12);
+  }
+  for(const [lo,hi,name] of intervals){
+    if(lo>=hi||lo<first+start||hi>=first+last)continue;
+    const a=edge(lo-first),b=edge(hi-first);
+    body+=line('M'+a+' 38v-7H'+b+'v7',accent,1.5);
+    if(b-a>String(name).length*13+10)body+=text((a+b)/2,42,name,accent,'middle',11);
+  }
+  rows.forEach(({name,type,values,phase='in',initial,mark},j)=>{
+    if(!['bit','bus'].includes(type)||!['in','q'].includes(phase)||values.length!==length)throw TypeError('Invalid signal '+name);
+    const y=106+j*42,c=debug?(type==='bit'?'#65eab2':'#9ddaff'):ink;
+    body+='<g data-signal="'+esc(name)+'" data-value="'+esc(values[tick-first]??'—')+'">'+label(name,y,values[tick-first]);
+    const change=i=>edge(i)+(phase==='q'?0.12:-0.18)*pitch;
+    let v=phase==='q'?(start?values[start-1]:initial):values[start],x=left;
+    const level=b=>{if(![0,1,false,true].includes(b))throw TypeError('Expected bit');return y+(b?-12:12)};
+    let d=type==='bit'?'M'+left+' '+level(v):'';
+    function bus(a,b,value){
+      const dx=a===left?0:4,dy=b===right?0:4;
+      if(value==null)body+=rect(a+dx,y-11,Math.max(0,b-a-dx-dy),22,debug?'#344352':'#dfe6eb');
+      for(const sign of [-1,1]){
+        const level=y+11*sign;
+        body+=line('M'+a+' '+(dx?y:level)+'L'+(a+dx)+' '+level+'H'+(b-dy)+'L'+b+' '+(dy?y:level),c,1.5);
+      }
+      if(value!=null&&b-a>=String(value).length*8+7){
+        const mid=(a+b)/2,space=(String(value).length*8+9)/2;
+        const fit=Math.abs(mid-cursor)<space&&b-cursor>2*space?cursor+space:mid;
+        body+=text(fit,y+5,value,c);
+      }
+    }
+    for(let i=start;i<last;i++){
+      const z=change(i),next=values[i];
+      if(type==='bit'&&mark&&next)body+='<circle cx="'+edge(i)+'" cy="'+(y-12)+'" r="3.5" fill="'+accent+'"/>';
+      if(next===v)continue;
+      if(type==='bit')d+='H'+z+'V'+level(next);
+      else bus(x,z,v);
+      x=z;v=next;
+    }
+    if(type==='bit')body+=line(d+'H'+right,c,2.2);
+    else bus(x,right,v);
+    body+='</g>';
+  });
+  body+=line('M'+cursor+' 25V'+(H-2),accent,1.2,'4 4');
+  let hits='';
+  for(let i=start;i<last;i++){
+    const x=i===start?left:edge(i)-pitch/2,b=i+1===last?right:edge(i)+pitch/2;
+    hits+='<button type="button" data-time="'+(first+i)+'" aria-label="跳到 T'+(first+i)+'" class="'+(i===tick-first?'here':'')+'" style="left:'+100*x/width+'%;width:'+100*(b-x)/width+'%">T'+(first+i)+'</button>';
+  }
+  return '<section class="timingSvg" style="position:relative;font:600 13px monospace"><svg xmlns="http://www.w3.org/2000/svg" role="img" style="display:block;width:100%;height:auto" viewBox="0 0 '+width+' '+H+'"><title>'+esc(title)+'</title>'+body+'</svg>'+
+    '<style>.timingSvg button[data-time]{position:absolute;top:0;height:100%;border:0;padding:0;color:transparent!important;background:transparent!important;box-shadow:none!important;cursor:pointer}.timingSvg button[data-time]:is(:hover,:focus-visible){outline:1px solid #5196af}</style>'+hits+'</section>';
+}
+if(typeof module!=='undefined')module.exports=timingSvg;
+
+'use strict';
+// Use the replay's transfer events. The original exercise has its own lane
+// numbers and also reports earlier blocks writing during an input pause.
+function stallTiming(model,view){
+  const rows=[],samples=[],gaps=[];
+  let accepted=0,frozen=0,written=0,end=0,write=-1;
+  for(let t=0;t<=view.last;t++){
+    const e=view.at(t);
+    const fire=model.trace?e[0]?.[3]==='读':e[2]?.[5]==='work';
+    const halt=model.trace?e[0]?.[3]==='停':e[2]?.[5]==='bubble';
+    const we=model.trace?e[3]?.[5]==='out':e[3]?.[3]==='QT'&&e[3]?.[5]==='out';
+    if(fire){accepted++;end=t+1}
+    if(halt){
+      if(!samples.at(-1)?.halt)gaps.push([t,t]);
+      gaps.at(-1)[1]++;
+      frozen++;
+    }
+    if(we){if(write<0)write=t;written++}
+    samples.push({fire,halt,we,accepted,frozen,written});
+  }
+  const finish=samples.length,ppc=1280/accepted;
+  const add=(name,type,get,phase='in',mark=false)=>rows.push({name,type,values:samples.map(get),phase,mark,initial:0});
+  add('input_fire','bit',s=>+s.fire,'in',true);
+  add('stall','bit',s=>+s.halt);
+  add('in_group','bus',s=>s.fire?s.accepted:null);
+  add('accept_cnt','bus',s=>s.accepted,'q');
+  add('stall_cnt','bus',s=>s.frozen,'q');
+  add('qt_wr_en','bit',s=>+s.we,'in',true);
+  add('qt_wr_cnt','bus',s=>s.written,'q');
+  const intervals=[...gaps.map(([a,b])=>[a,b,'冻结 '+(b-a)+' 拍']),[end,write,'排空等待 '+(write-end)+' 拍']];
+  const jumps=[...gaps.flat(),end,write,finish-1];
+  function describe(t){
+    const s=samples[t],prev=samples[t-1]??{accepted:0,frozen:0,written:0};
+    if(s.halt){
+      const [a,b]=gaps.find(([a,b])=>a<=t&&t<b);
+      return '冻结第 '+(t-a+1)+' / '+(b-a)+' 拍　已收 '+s.accepted+' × '+ppc+' = '+s.accepted*ppc+' 点。接收计数保持，冻结计数 '+prev.frozen+' → '+s.frozen+'。T'+b+' 恢复。';
+    }
+    if(s.fire)return (prev.halt?'恢复接收':'接收')+'第 '+s.accepted+' 组　接收计数 '+prev.accepted+' → '+s.accepted+'，共 '+s.accepted*ppc+' 点。冻结计数保持 '+s.frozen+'。';
+    if(!s.we)return '排空等待　入口已收 '+accepted+' 组，T'+end+' 关读口。再过 '+(write-t)+' 拍，T'+write+' 开始写 QT。';
+    return 'QT 写回　写计数 '+prev.written+' → '+s.written+'，'+s.written+' × '+ppc+' = '+s.written*ppc+' 点。'+
+      (t===finish-1?'最后一组在本拍写入，T'+finish+' 完成，不再多算一拍。':'还剩 '+(written-s.written)+' 组。');
+  }
+  const render=typeof module==='undefined'?timingSvg:require('./timingSvg.js');
+  function paint(t,mode,width){
+    const gap=gaps.findIndex(([a,b])=>t>=a&&t<b);
+    const k=gap>=0?gap:Math.max(0,gaps.findLastIndex(([a])=>t>=a));
+    const [,hi]=gaps[k];
+    const key=(at,label)=>'<button data-time="'+at+'">'+label+'</button>';
+    const choice=(id,name)=>'<button data-style="'+id+'" aria-pressed="'+(mode===id)+'">'+name+'</button>';
+    return '<section class="stallPanel" data-mode="'+mode+'"><section class="stOps">'+
+      choice('spec','Spec 时序图')+choice('debug','调试波形')+
+      '<strong>'+ppc+' 点 / 拍</strong>'+key(Math.max(0,t-1),'−1')+key(Math.min(t+1,finish-1),'+1')+'</section>'+
+      '<section class="stSteps">'+gaps.map(([a],i)=>key(a,'冻结 '+(i+1)+' · T'+a)).join('')+
+      key(hi,'恢复 T'+hi)+key(end,'排空 T'+end)+key(write,'首写 T'+write)+key(finish-1,'末写 T'+(finish-1))+'</section>'+
+      '<p class="stRead"><strong>T'+t+'</strong>　'+describe(t)+'</p>'+
+      render({first:0,tick:t,rows,mode,width,intervals,title:'冻结与 QT 写回，T'+t})+
+      '<p class="stLegend">上升沿采样，圆点标记接收或写入。组号从 1 开始，灰区无有效输入。计数器显示沿后值。'+
+      '已知的是接收事件，不单独推断 valid 和 ready。写口只画末块 QT。</p>'+
+      '<p class="stTotal">T'+end+' 停读 → T'+write+' 首写 → T'+finish+' 完成　·　'+accepted+' 有效 + '+frozen+' 冻结 + '+(write-end)+' 等待 + '+written+' 写回 = '+finish+' 拍。写回已含在 '+(finish-end)+' 拍排空中。</p></section>';
+  }
+  return {samples,rows,gaps,ppc,end,write,finish,jumps,paint};
+}
+if(typeof module!=='undefined')module.exports=stallTiming;
+
+'use strict';
 // Prices in hundredths avoid drift when summing groups and segments.
 function rdModel(source,initial=2){
   const runs=source.runs.map(r=>({...r}));
@@ -6167,6 +6326,8 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
   figure.id=caseID;
   const names=model.nodes,edges=model.trace?[]:route.filter((x,i)=>i%2);
   const view=cycleView(model.events,names.length);
+  const timing=key==='15/2'?stallTiming(model,view):null;
+  let style=settings.style??'spec';
   const {steps}=model;
   const story=storyFor(key,variant,model);
   const stops=[...new Set([...view.boundaries,...steps.map(row=>row[0])])].sort((a,b)=>a-b);
@@ -6206,6 +6367,23 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
   }:workedView(figure.querySelector('.workArea'),key,model,view,t=>player.go(t));
   if(key==='17/0')area.before(demo.querySelector('.cycleControls'));
   const stripe=demo.querySelector('.stripe'),marks=demo.querySelector('.marks');
+  let timingWidth=0;
+  function paintTiming(t){
+    timingWidth=stripe.clientWidth||timingWidth||800;
+    stripe.innerHTML=timing.paint(t,style,Math.max(224,timingWidth));
+    stripe.querySelector('.stOps').insertAdjacentHTML('afterend','<section class="stInputs"><button data-run="1">'+demo.querySelector('.cycleControls .localControls button').textContent+'</button>'+
+      ['A · 8 点','B · 4 点','原题'].map((n,i)=>'<button data-input="'+i+'" aria-pressed="'+(i===variant)+'">'+n+'</button>').join('')+'</section>');
+  }
+  if(timing){
+    demo.querySelector('.samples summary').textContent='接口时序 · 点击采样沿回看';
+    const panel=demo.querySelector('.cycleControls');
+    new MutationObserver(()=>{
+      stripe.querySelector('[data-run]').textContent=panel.querySelector('.localControls button').textContent;
+    }).observe(panel,{attributes:true,attributeFilter:['class']});
+    new ResizeObserver(()=>{
+      if(stripe.clientWidth&&stripe.clientWidth!==timingWidth)paintTiming(player.time);
+    }).observe(stripe);
+  }
   const next=(times,t)=>times.find(x=>x>t)??times[0];
   const player=clockPanel(demo.querySelector('.cycleControls'),view.last,t=>{
     const count=Math.min(view.last+1,innerWidth<670?3:5);
@@ -6213,7 +6391,8 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
     const ticks=Array.from({length:count},(_,j)=>left+j);
     const frames=ticks.map(view.at),now=frames[t-left];
     stripe.style.setProperty('--ticks',count);
-    stripe.innerHTML='<div><b>时钟</b>'+ticks.map(x=>'<button data-time="'+x+'" class="'+(x===t?'here':'')+'">T'+x+'</button>').join('')+'</div>'+
+    if(timing)paintTiming(t);
+    else stripe.innerHTML='<div><b>时钟</b>'+ticks.map(x=>'<button data-time="'+x+'" class="'+(x===t?'here':'')+'">T'+x+'</button>').join('')+'</div>'+
       names.map((name,i)=>'<div><b>'+esc(name)+(edges[i]?'<br>→ '+esc(edges[i]):'')+'</b>'+frames.map((f,j)=>
         '<span data-state="'+(f[i]?.[5]||'idle')+'" class="'+(ticks[j]===t?'here':'')+'">'+esc(f[i]?.[3]??'·')+'</span>').join('')+'</div>').join('');
     draw(t);
@@ -6246,7 +6425,7 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
     demo.querySelector('.explain').innerHTML=lines||(upcoming?
       '当前无节点更新。再过 '+(upcoming[0]-t)+' 拍，'+esc(names[upcoming[2]])+' 将在 T'+upcoming[0]+' 处理 '+esc(upcoming[3])+'。':'本次推演结束。');
   },model.trace&&view.last<50?1100:650,t=>{
-    const stride=model.runs?1:Math.ceil((view.last+1)/90);
+    const stride=model.runs||timing?1:Math.ceil((view.last+1)/90);
     const marks=model.trace?important:stops;
     return Math.min(t+stride,marks.find(x=>x>t)??view.last);
   });
@@ -6286,7 +6465,13 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
   rail.onclick=demo.querySelector('.proof').onclick=ev=>{
     if(ev.target.dataset.jump!==undefined)player.go(Number(ev.target.dataset.jump));
   };
-  stripe.onclick=ev=>{if(ev.target.dataset.time)player.go(+ev.target.dataset.time)};
+  stripe.onclick=ev=>{
+    const {time,style:mode,input}=ev.target.dataset;
+    if(ev.target.dataset.run)demo.querySelector('.cycleControls .localControls button').click();
+    if(time!=null)player.go(+time);
+    if(mode){style=mode;paintTiming(player.time)}
+    if(input!=null&&+input!==variant)switchTo(+input,null);
+  };
   for(const [label,times] of [['下一变化',view.boundaries],['等待 / 气泡',view.waits],['查看输出',view.outputs]]){
     if(!times.length){marks.append('未标注停顿');continue}
     const btn=document.createElement('button');
@@ -6294,14 +6479,14 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
     btn.onclick=()=>player.go(next(times,player.time));
     marks.append(btn);
   }
-  if(view.last>=90&&!model.runs)marks.append('长区间加速播放，±1 精确单步');
+  if(view.last>=90&&!model.runs&&!timing)marks.append('长区间加速播放，±1 精确单步');
   demo.ontoggle=()=>{if(!demo.open)player.halt()};
 
   figure.dataset.scene=suffix.slice(1)||'vertical';
   function switchTo(i,t){
     player.halt();
     if(i===variant){player.go(t);return}
-    const replacement=pathFigure(route,number,base,key,i,t,{lambda:model.lambda,pane:figure.dataset.pane,track:model.track,scale:model.scale,projection:model.projection});
+    const replacement=pathFigure(route,number,base,key,i,t,{lambda:model.lambda,pane:figure.dataset.pane,track:model.track,scale:model.scale,projection:model.projection,style,from:t==null&&timing?{trace:timing,t:player.time}:null});
     replacement.querySelector('.samples').open=demo.querySelector('.samples').open;
     replacement.querySelector('.proof').open=demo.querySelector('.proof').open;
     const restoreFocus=figure.contains(figure.getRootNode().activeElement);
@@ -6318,7 +6503,7 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
       b.setAttribute('aria-pressed',String(i===variant));
       b.onclick=()=>{
         if(i===variant)return;
-        switchTo(i,model.runs?player.time:0);
+        switchTo(i,model.runs?player.time:timing?null:0);
       };
       chooser.append(b);
     });
@@ -6330,6 +6515,23 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
       '<p>这是简化的整数变换和码字模型。只计模式与系数，省略共同的划分语法。时序沿用原图读写窗口，内部八级为教学假设。</p></details>');
   }
   if(sample)figure.sharedClock=player;
+  if(timing){
+    figure.showTiming=mode=>{
+      style=mode;
+      demo.open=true;
+      demo.querySelector('.samples').open=true;
+      paintTiming(player.time);
+      stripe.scrollIntoView({block:'start'});
+    };
+    if(settings.from){
+      const {trace,t}=settings.from;
+      const k=trace.jumps.findLastIndex(a=>a<=t);
+      const a=trace.jumps[k]??0,b=timing.jumps[k]??0;
+      const freeze=k>=0&&k<8&&k%2===0;
+      const offset=freeze||a===trace.end?t-a:Math.floor((t-a)*trace.ppc/timing.ppc);
+      position=Math.min(b+offset,(timing.jumps[k+1]??timing.finish)-1);
+    }
+  }
   player.go(position??0);
   return figure;
 }
@@ -7598,6 +7800,12 @@ function locate(){
     f.querySelectorAll('.rdTabs button')[{hw:4,wave:5,pipe:6,groups:6,ctrl:7}[detail[2]]].click();
     if(['groups','pipe'].includes(detail[2]))f.querySelector('[data-projection="'+(detail[2]==='groups'?'group':'stage')+'"]').click();
     f.querySelector('.cycleControls').scrollIntoView();
+    return;
+  }
+  const timing=id===15&&suffix.match(/^e2-t(\d+)-(a|b|ref)-(spec|debug)$/);
+  if(timing){
+    c.$('p15-e2').seekScene(timing[2],+timing[1]);
+    c.$('p15-e2').showTiming(timing[3]);
     return;
   }
   const ex=suffix.match(/^e(\d+)(?:-t(\d+))?(?:-(a|b|horizontal|ref))?$/);

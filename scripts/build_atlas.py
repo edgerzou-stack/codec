@@ -49,7 +49,7 @@ def build():
 
     # One copy of the algorithms, distinct chapter controls and SVG namespaces.
     scripts=[sources('teachPixels','teachSyntax','teachMatrix','teachOrder','teachRate','teaching','book','calccore','calcfront','calcentropy','calcschedule',
-                     'replaycore','replayfront','replayentropy','replayschedule','calculator',
+                     'replaycore','replayfront','replayentropy','replayschedule','calculator','timingSvg','stallTiming',
                      'rdDecision','rdPixels','rdTimeline','circuitSvg','signalWave','rdSchematic','rdWave','rdControl','pipelineSvg','rdPipeline','rdDatapath','scheduleviews','coreviews','frontviews','entropyviews','worked'),
              'function mountChapter(root,page){',
              sources('reader','observations','hardware','atlas'),'}',

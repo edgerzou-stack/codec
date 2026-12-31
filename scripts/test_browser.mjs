@@ -134,6 +134,61 @@ async function checkCase(send,inspect,fid,width){
   })()`);
   assert.equal(samples,10);
   console.log('Focused',fid,width,'two inputs, samples',samples);
+  if(fid==='p15-e2'){
+    for(const [mode,t] of [['debug',200],['spec',16]]){
+      await inspect("location.hash='p15-e2-t"+t+"-a-"+mode+"'");
+      await inspect("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))");
+      await inspect(`(()=>{
+        const f=()=>chapters.get(15).$('p15-e2'),q=css=>f().querySelector(css);
+        const check=(t,mode)=>{
+          if(+f().dataset.tick!==t||q('.stallPanel').dataset.mode!==mode||q('.stripe .here').textContent!=='T'+t||
+            document.documentElement.scrollWidth>innerWidth||q('.stripe').scrollWidth>q('.stripe').clientWidth+1)throw Error('timing '+t+' '+mode);
+          const current=getComputedStyle(q('.timingSvg .here'));
+          if(current.backgroundColor!=='rgba(0, 0, 0, 0)'||current.color!=='rgba(0, 0, 0, 0)')throw Error('cursor occlusion');
+          const svg=q('.timingSvg svg');
+          for(const label of svg.querySelectorAll('text')){
+            const b=label.getBBox();
+            if(b.x<0||b.x+b.width>svg.viewBox.baseVal.width||b.y<0||b.y+b.height>svg.viewBox.baseVal.height)throw Error('bounds '+label.textContent);
+          }
+        };
+        check(${t},'${mode}');
+        const hit=n=>q('.stSteps [data-time="'+n+'"]').click();
+        const sig=n=>+q('.timingSvg [data-signal="'+n+'"]').dataset.value;
+        hit(16);
+        q('.stInputs [data-input="1"]').click();
+        check(32,'${mode}');
+        q('.stInputs [data-input="0"]').click();
+        check(16,'${mode}');
+        if(sig('accept_cnt')!==16||sig('stall_cnt')!==1||sig('input_fire')!==0)throw Error('stall');
+        q('.timingSvg [data-time="17"]').click();
+        if(sig('stall_cnt')!==2)throw Error('cursor');
+        hit(24);
+        if(sig('accept_cnt')!==17||sig('stall_cnt')!==8||sig('stall')!==0)throw Error('resume');
+        hit(192);
+        if(sig('input_fire')||sig('qt_wr_en'))throw Error('drain');
+        hit(200);
+        if(sig('qt_wr_en')!==1||sig('qt_wr_cnt')!==1)throw Error('write');
+        q('[data-style="debug"]').click();
+        q('.stInputs [data-input="1"]').click();
+        check(360,'debug');
+        hit(423);
+        if(!q('.timingSvg svg').textContent.includes('T424')||sig('qt_wr_cnt')!==64||!q('.stRead').textContent.includes('T424'))throw Error('end B');
+        q('.stInputs [data-input="2"]').click();
+        check(231,'debug');
+        if(!q('.timingSvg svg').textContent.includes('T232')||sig('qt_wr_cnt')!==32||!q('.stRead').textContent.includes('T232'))throw Error('end ref');
+        q('.stInputs [data-input="0"]').click();
+        q('[data-style="${mode}"]').click();
+        hit(${t});
+        check(${t},'${mode}');
+        q('.stripe').scrollIntoView({block:'start'});
+      })()`);
+      if(process.env.TEACH_CAPTURE){
+        const snap=await send('Page.captureScreenshot',{format:'png'});
+        writeFileSync(new URL('../build/'+fid+'-'+width+'-'+mode+'.png',import.meta.url),Buffer.from(snap.data,'base64'));
+      }
+    }
+    return;
+  }
   if(fid==='p17-e0'){
     for(const [suffix,pane,t] of [['ctrl',7,142],['groups',6,23],['pipe',6,40],['wave',5,80],['hw',4,23]]){
       await inspect("location.hash='p17-e0-t"+t+"-"+suffix+"'");

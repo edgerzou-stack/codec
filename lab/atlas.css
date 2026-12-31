@@ -331,3 +331,14 @@ article .pixelGroups div:not(.plate){margin:0}
 .ctrlPan{display:none}
 @container(max-width:854px){.ctrlPan{display:flex;gap:4px;flex-wrap:wrap}.ctrlPan button{font-size:12px;padding:5px}}
 .controlFit .ctrlPan{display:none}
+#p15-e2 .stripe{display:block;scroll-margin-top:12px;overflow:visible}
+.stallPanel{padding:6px;background:white;color:#193b4d;border:1px solid #cbdcd9;border-radius:9px;font-variant-numeric:tabular-nums}
+.stOps,.stSteps,.stInputs{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-bottom:7px}
+.stOps strong{margin-left:auto;color:#176859;font-size:13px}
+.stallPanel button:not([data-time]),.stSteps button,.stOps button{font:600 13px system-ui;padding:5px 8px;white-space:nowrap}
+.stallPanel [aria-pressed=true]{background:#153e50;color:white}
+.stallPanel .timingSvg svg{cursor:default}
+.stallPanel p{padding:6px 8px;margin:5px 0;line-height:1.6}
+.stallPanel .stRead{color:#733704;background:#fff4da;font-size:14px}
+.stallPanel .stLegend{color:#43606a;font-size:13px}
+.stallPanel .stTotal{background:#e6f5ef;color:#085847;font-size:14px;font-weight:600}

@@ -66,6 +66,12 @@ function locate(){
     f.querySelector('.cycleControls').scrollIntoView();
     return;
   }
+  const timing=id===15&&suffix.match(/^e2-t(\d+)-(a|b|ref)-(spec|debug)$/);
+  if(timing){
+    c.$('p15-e2').seekScene(timing[2],+timing[1]);
+    c.$('p15-e2').showTiming(timing[3]);
+    return;
+  }
   const ex=suffix.match(/^e(\d+)(?:-t(\d+))?(?:-(a|b|horizontal|ref))?$/);
   if(ex){
     const fid='p'+id+'-e'+ex[1];
