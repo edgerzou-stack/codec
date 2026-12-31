@@ -59,8 +59,11 @@ function stepIndex(steps,t){
 }
 if(typeof module!=='undefined')module.exports.stepIndex=stepIndex;
 
-function pathFigure(route,number,base,key,variant=0,position=null){
-  const model=base.runs?(variant?base.alternate:base):variant===2?base:liveExample(key,variant);
+function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
+  const sample=key==='17/0';
+  const source=base.runs?(variant?base.alternate:base):variant===2?base:liveExample(key,variant);
+  const model=sample?rdModel(source,settings.lambda):source;
+  if(sample)model.track=settings.track;
   const suffix=base.runs?(variant?'-horizontal':''):['-a','-b','-ref'][variant];
   const figure=document.createElement('figure');
   figure.className='pathFigure';
@@ -150,6 +153,37 @@ function pathFigure(route,number,base,key,variant=0,position=null){
     const marks=model.trace?important:stops;
     return Math.min(t+stride,marks.find(x=>x>t)??view.last);
   });
+  if(sample){
+    const panel=demo.querySelector('.cycleControls');
+    const tabs=['像素空间','数学推导','RD 决策','事务关联','硬件架构'];
+    panel.insertAdjacentHTML('beforeend','<div class="rdTune"><label>λ <output>'+model.lambda+'</output><input type="range" min="0" max="4" step="0.01" value="'+model.lambda+'" aria-label="每比特代价"></label>'+
+      [0,0.12,0.56,2].map(n=>'<button data-price="'+n+'">'+n+'</button>').join('')+'</div>'+
+      '<div class="rdTabs">'+tabs.map((n,i)=>'<button data-pane="'+i+'">'+n+'</button>').join('')+'</div>');
+    const choose=i=>{
+      figure.dataset.pane=i;
+      panel.querySelectorAll('[data-pane]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pane===String(i))));
+    };
+    choose(settings.pane??0);
+    panel.querySelectorAll('[data-pane]').forEach(b=>b.onclick=()=>choose(b.dataset.pane));
+    const slider=panel.querySelector('.rdTune input');
+    slider.oninput=()=>{
+      model.reprice(+slider.value);
+      panel.querySelector('.rdTune output').textContent=slider.value;
+      const next=storyFor(key,variant,model);
+      figure.querySelector('.motivation').textContent=next.why;
+      figure.querySelector('.effect').textContent=next.effect;
+      figure.querySelector('.derivation').textContent=model.solution;
+      figure.querySelector('.premises dd:last-child').textContent=model.rule;
+      items.forEach((li,i)=>li.querySelector('div').lastChild.textContent='　'+steps[i][2]);
+      if(stage>=0)items[stage].removeAttribute('aria-current');
+      stage=-1;
+      player.go(player.time);
+    };
+    panel.querySelectorAll('[data-price]').forEach(b=>b.onclick=()=>{
+      slider.value=b.dataset.price;
+      slider.oninput();
+    });
+  }
   back.onclick=()=>player.go(steps[stage-1][0]);
   forward.onclick=()=>player.go(steps[stage+1][0]);
   rail.onclick=demo.querySelector('.proof').onclick=ev=>{
@@ -170,7 +204,7 @@ function pathFigure(route,number,base,key,variant=0,position=null){
   function switchTo(i,t){
     player.halt();
     if(i===variant){player.go(t);return}
-    const replacement=pathFigure(route,number,base,key,i,t);
+    const replacement=pathFigure(route,number,base,key,i,t,{lambda:model.lambda,pane:figure.dataset.pane,track:model.track});
     replacement.querySelector('.samples').open=demo.querySelector('.samples').open;
     replacement.querySelector('.proof').open=demo.querySelector('.proof').open;
     const restoreFocus=figure.contains(figure.getRootNode().activeElement);

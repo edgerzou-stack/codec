@@ -1,7 +1,8 @@
 'use strict';
 // Only the four-way TT example. Each entry describes the group at a different
 // pipeline boundary. Reconstruct state from the chosen trace, even on rewind.
-function rdDatapath(runs,groups,lane,input){
+function rdDatapath(runs,groups,lane,input,model={}){
+  const price=model.price??((d,r)=>d+2*r);
   const colors=['#086b68','#295cb0','#a64a12','#77429e'];
   const dim='#637989',ink='#17344a',back='#edf2f5';
   const tag=x=>x?x.r.name+' #'+(x.i+1):'空拍';
@@ -14,7 +15,7 @@ function rdDatapath(runs,groups,lane,input){
     const pending=groups.filter(x=>x.r.issue+x.i<=t&&x.t0>t);
     const bank=colors.map((_,i)=>{
       const done=runs.filter(r=>r.mode==='C'+i&&last(r)<=t);
-      return {j:sum(done.map(r=>r.j)),mask:done.map(r=>r.name.at(-1)).join('')};
+      return {j:price(sum(done.map(r=>r.d)),sum(done.map(r=>r.r))),mask:done.map(r=>r.name.at(-1)).join('')};
     });
     const winner=bank.every(b=>b.mask==='012')?bank.findIndex(b=>b.j===Math.min(...bank.map(v=>v.j))):-1;
     const old=out?out.r.groups.slice(0,out.i):[];
@@ -89,7 +90,7 @@ function rdDatapath(runs,groups,lane,input){
   }
   function feedback(s){
     const {pipe,d,r,D,R,header,bank,winner,commit}=s;
-    const x=pipe[8],c=color(x),j=D+2*R;
+    const x=pipe[8],c=color(x),j=price(D,R);
     let v=badge(6,21,x)+text(197,26,x?(commit?'段末写候选表':'段内暂存'):'无有效返回',c,16)+
       text(331,26,x?'J段 '+j:'J段 —',ink,16);
     for(const [i,name] of ['D','R'].entries()){
@@ -100,16 +101,16 @@ function rdDatapath(runs,groups,lane,input){
       v+=path('M233 '+y+'h12v-30H112v13',c)+text(63,y-23,x?'旧 '+old:'旧 —',c,14);
       v+=path('M108 '+(y-23)+'l4 6 4 -6',c);
     }
-    v+=text(120,196,header?'首组 R 含模式 '+header+' bit':x?'本段累计 '+D+' + 2×'+R:'无写使能，候选表保持',ink,15);
+    v+=text(120,196,header?'首组 R 含模式 '+header+' bit':x?'本段累计 '+D+' + '+(model.lambda??2)+'×'+R:'无写使能，候选表保持',ink,15);
     for(let i=0;i<4;i++){
       const y=44+i*39,write=commit&&x.r.mode==='C'+i;
       v+=rect(262,y,132,35,write?colors[i]:back,'none',4)+text(284,y+23,'C'+i,write?'white':colors[i],15);
       for(let j=0;j<3;j++)v+=rect(306+9*j,y+10,6,15,bank[i].mask.includes(String(j))?(write?'white':colors[i]):'#c6d2d8','none',1);
-      v+=text(361,y+23,bank[i].mask?bank[i].j:'—',write?'white':ink,16);
+      v+=text(362,y+23,bank[i].mask?bank[i].j:'—',write?'white':ink,bank[i].j%1?13:16);
       if(write)v+=arrow(247,y+17,262,c);
     }
     return panel('04　段内反馈与候选 J 表 · S8',v,winner>=0?'三段齐全　C'+winner+' 最小，J = '+bank[winner].j:
-      commit?x.r.mode+' 写入　'+(bank[+x.r.mode[1]].j-j)+' + '+j+' = '+bank[+x.r.mode[1]].j:'每行三格依次标记 P0、P1、P2，段末才更新 J');
+      commit?x.r.mode+' 写入　'+Number((bank[+x.r.mode[1]].j-j).toFixed(2))+' + '+j+' = '+bank[+x.r.mode[1]].j:'每行三格依次标记 P0、P1、P2，段末才更新 J');
   }
   function chain(pipe,selected){
     const names=['预测','残差','行变换','列变换','量化','逆列','重建','D / R','写回'];
@@ -134,7 +135,7 @@ function rdDatapath(runs,groups,lane,input){
       '('+g.q[0]+' + '+g.q[4]+') × 16 = '+g.inv[0],
       '逆行归一得到 '+g.restored[0]+'，加预测 '+g.pred[0]+'，限幅得 '+g.recon[0],
       '('+g.src[0]+' − '+g.recon[0]+')² = '+g.sq[0]+'，八点合计 D = '+g.d+'，R = '+g.r+' bit',
-      '本组 J = '+g.d+' + 2 × ('+g.r+' + '+s.header+') = '+(g.d+2*(g.r+s.header))
+      '本组 J = '+g.d+' + '+(model.lambda??2)+' × ('+g.r+' + '+s.header+') = '+price(g.d,g.r+s.header)
     ];
     return '<b>'+tag(selected)+'　S'+stage+'</b>　'+explain[stage];
   }

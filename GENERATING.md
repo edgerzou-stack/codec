@@ -87,6 +87,15 @@ node scripts/test_browser.mjs --case p6-e0 --width 375
 
 保留页面标识、检查范围、浏览器和脚本退出状态及外层回执。Assertions complete 表示已执行的断言通过，Browser closed cleanly 表示浏览器正常关闭。还要核对脚本和外层退出码。外层异常时保存首错与回执，按资源规则处理，不自动重投。相同页面、测试和环境的有效检查结果可按项目要求复用。
 
+### 四候选联动样板
+
+在 p17-e0 切换边界方向、拍号、八点组与视图。λ 取 0 到 4，按百分位定价。固定量化下只重算各级 J、说明与排名，写回窗口保持原样。全块预测、残差、重建和 RD 散点为完整输入的预演，已提交段和候选表按当前拍显示。只核此例时可在同一浏览器中重复指定屏宽。
+
+```sh
+node scripts/test_rd_datapath.js
+node scripts/test_browser.mjs --case p17-e0 --width 1320 --width 850 --width 390
+```
+
 ### 全套课程验收
 
 在仓库根目录运行以下命令。浏览器测试使用 Node 22 或更新版本，并通过 CHROME 环境变量指定 Chrome 可执行文件，默认调用 chromium。浏览器配置保存在忽略的 build 目录下。在线对照仅通过已配置的 gh 读取固定版本的公开表。

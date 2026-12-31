@@ -45,3 +45,34 @@ for(const model of [base,base.alternate]){
   assert.equal(node.firstChild.innerHTML,first);
   console.log('176 clocks, bank',bank);
 }
+
+const {rdModel,rdDecision}=require('../lab/rdDecision.js');
+for(const source of [base,base.alternate]){
+  const model=rdModel(source);
+  assert.deepEqual(model.steps,source.steps);
+  assert.deepEqual(model.events,source.events);
+  assert.equal(model.solution,source.solution);
+  const grouped=model.runs.flatMap(r=>r.groups.map((g,i)=>({r,g,i,t0:r.first-8+i})));
+  const hw=make(model.runs,grouped,new Map(grouped.map(x=>[x.t0,x])),new Map(grouped.map(x=>[x.r.issue+x.i,x])),model);
+  const costs=model.totals.map(({d,r})=>[d,r]);
+  for(const hundredths of [0,11,12,55,56,99,200,400]){
+    model.reprice(hundredths/100);
+    const winner=hundredths<=(source===base?11:55)?0:source===base?1:2;
+    const values=costs.map(([d,r])=>(100*d+hundredths*r)/100);
+    assert.equal(model.events.at(-1)[3],'TT_C'+winner);
+    assert.equal(hw.state(175).winner,winner);
+    assert.deepEqual(hw.state(175).bank.map(v=>v.j),values);
+    assert.equal(hw.state(174).winner,-1);
+    assert.ok(rdDecision(model,175,grouped.at(-1)).includes('硬件决选 C'+winner));
+    for(const run of model.runs){
+      const end=run.first+run.groups.length-1, first=run.groups[0];
+      const returned=(first.d*100+hundredths*(first.r+run.prefix.length))/100;
+      assert.ok(model.steps.find(s=>s[0]===run.first)[2].includes('D+'+model.lambda+'R='+returned+'。'));
+      assert.ok(model.steps.find(s=>s[0]===end)[2].includes('='+run.j+'。'));
+      assert.equal(+model.events.find(e=>e[0]===end&&e[2]===3)[3],hw.state(end).bank[+run.mode[1]].j);
+    }
+  }
+  model.reprice(2);
+  assert.deepEqual(model.steps,source.steps);
+}
+console.log('PASS λ boundaries, staged feedback and revert');

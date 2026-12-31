@@ -139,6 +139,8 @@ async function checkCase(send,inspect,fid,width){
       const figure=()=>chapters.get(17).$('p17-e0');
       const one=q=>figure().querySelector(q);
       const jump=t=>one('.rdStops [data-at="'+t+'"]').click();
+      const pane=i=>one('.rdTabs [data-pane="'+i+'"]').click();
+      pane(4);
       jump(23);
       for(const variant of [1,0]){
         figure().querySelectorAll('.calcPick button')[variant].click();
@@ -161,11 +163,58 @@ async function checkCase(send,inspect,fid,width){
       one('[aria-label=下拍]').click();
       if(one('.rdChain [aria-pressed=true]').dataset.stage!=='2'||!one('.rdProbe').textContent.includes('C1·P0 #7')||
          !one('.rdCells rect[fill="#ffedbf"]'))throw Error('tracking');
+      pane(0);
+      one('.rpCompare button:nth-child(2)').click();
+      pane(1);
+      one('.rpSteps button:nth-child(5)').click();
+      if(!one('.rpFormula').textContent.includes('16')||one('.rpWork').querySelectorAll('.rpNums span').length!==24)throw Error('matrices');
+      pane(3);
+      let edge=-Infinity;
+      for(const tick of figure().querySelectorAll('.txAxis i')){
+        const box=tick.getBoundingClientRect();
+        if(!box.width)continue;
+        if(box.height>24||box.left<edge)throw Error('timeline tick '+tick.textContent);
+        edge=box.right;
+      }
+      one('.txSteps button:first-child').click();
+      if(!one('.txInfo').textContent.includes('C1'))throw Error('lost issue');
+      one('.txSteps button:last-child').click();
+      if(!one('.rdProbe').textContent.includes('S8'))throw Error('lost return');
+      pane(2);
+      jump(175);
+      for(const [v,lo,hi] of [[0,0.11,0.12],[1,0.55,0.56]]){
+        const old=one('.rdTune input').value;
+        figure().querySelectorAll('.calcPick button')[v].click();
+        if(one('.rdTune input').value!==old||figure().dataset.pane!=='2')throw Error('lost price');
+        for(const lambda of [0,lo,hi,4,2]){
+          const w=one('.rdTune input');
+          w.value=lambda;w.dispatchEvent(new Event('input'));
+          const winner=lambda<=lo?'C0':v?'C2':'C1';
+          if(!one('.rdRank').textContent.includes('硬件决选 '+winner)||!one('.rdCircuit').textContent.includes(winner+' 最小')||
+            !one('.derivation').textContent.includes('选 '+winner)||!one('.effect').textContent.startsWith(winner)||
+            !one('.explain').textContent.includes('TT_'+winner)||!one('.rpFormula').textContent.includes(' + '+lambda+' × ')||
+            !one('.proof li:last-child').textContent.includes('选 '+winner))throw Error('λ '+lambda+' '+winner);
+        }
+      }
+      figure().querySelectorAll('.calcPick button')[0].click();
       jump(23);
+      for(const [i,css] of ['.rdSpace','.rdMath','.rdDecision','.rdTx','.rdCircuit'].entries()){
+        pane(i);
+        if(!one(css).clientWidth||one(css).scrollWidth>one(css).clientWidth+1||document.documentElement.scrollWidth>innerWidth)
+          throw Error('layout '+css);
+      }
       one('.cycleControls').scrollIntoView();
     })()`);
   }
   if(process.env.TEACH_CAPTURE){
+    if(fid==='p17-e0'){
+      for(const i of [0,1,2,3,4]){
+        await inspect("chapters.get(17).$('p17-e0').querySelectorAll('.rdTabs button')["+i+"].click()");
+        const capture=await send('Page.captureScreenshot',{format:'png'});
+        writeFileSync(new URL('../build/'+fid+'-'+width+'-pane'+i+'.png',import.meta.url),Buffer.from(capture.data,'base64'));
+      }
+      return;
+    }
     if(fid!=='p17-e0')await inspect("chapters.get("+id+").$('"+fid+"').querySelector('.stepRail').scrollIntoView()");
     const shot=await send('Page.captureScreenshot',{format:'png'});
     writeFileSync(new URL('../build/'+fid+'-'+width+'.png',import.meta.url),Buffer.from(shot.data,'base64'));
@@ -202,7 +251,7 @@ async function checkAll(send,inspect){
         if(!(c.$('reader').compareDocumentPosition(c.$('hardware'))&4))throw Error('order '+id);
         if(c.select('.tutorial,.walkControls'))throw Error('detached example '+id);
         for(const f of c.all('.pathFigure')){
-          if(f.querySelectorAll('.calcPick').length!==1||f.querySelectorAll('input').length!==1||
+          if(f.querySelectorAll('.calcPick').length!==1||f.querySelectorAll('input').length!==(f.id==='p17-e0'?2:1)||
             !f.querySelector('.effect').textContent||!f.querySelector('.mapping').textContent||
             !f.querySelector('[data-case]').clientWidth)throw Error('incomplete '+f.id);
           const sets=f.querySelector('.pixelGroups');

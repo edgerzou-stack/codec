@@ -30,6 +30,7 @@ function explainRD(key,model){
   for(const run of model.runs){
     const row=totals.get(run.mode)??{mode:run.mode,d:0,r:0,j:0};
     for(const field of ['d','r','j'])row[field]+=run[field];
+    if(model.price)row.j=model.price(row.d,row.r);
     totals.set(run.mode,row);
   }
   const [best,next]=[...totals.values()].sort((a,b)=>a.j-b.j);
@@ -46,8 +47,8 @@ function explainRD(key,model){
   }
   return {
     scene:orientation+'明暗边界穿过当前块。'+(key==='15/1'?'交替算两个方向，哪个更省？':'四个预测候选复用一套变换核，谁能用更低的代价保住边缘？'),
-    why:'对相同原像素逐组做预测、残差、变换量化和重建。每个模式头只付一次，每一段都要累计平方误差 D 和比特数 R。将 1 bit 换成 2 点失真后再比较。',
-    effect:best.mode+' 胜过次优的 '+next.mode+'。两者差额为 ('+next.d+'−'+best.d+') + 2×('+next.r+'−'+best.r+') = '+(next.j-best.j)+'。比较的是三段合计，不能只挑开头误差最小的一组。',
+    why:'对相同原像素逐组做预测、残差、变换量化和重建。每个模式头只付一次，每一段都要累计平方误差 D 和比特数 R。将 1 bit 换成 '+(model.lambda??2)+' 点失真后再比较。',
+    effect:best.mode+' 胜过次优的 '+next.mode+'。两者差额为 ('+next.d+'−'+best.d+') + '+(model.lambda??2)+'×('+next.r+'−'+best.r+') = '+Number((next.j-best.j).toFixed(2))+'。比较的是三段合计，不能只挑开头误差最小的一组。',
     hardware:'以候选和段号索引部分和。点击在途组可追踪同一批八个像素，段末回写后才参与整块决选。'
   };
 }

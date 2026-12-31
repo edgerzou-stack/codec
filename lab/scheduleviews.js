@@ -36,7 +36,12 @@ function scheduleViews(container,key,model,view,playerAt){
     const groups=runs.flatMap(r=>r.groups.map((g,i)=>({r,g,i,t0:r.first-8+i})));
     const lane=new Map(groups.map(x=>[x.t0,x]));
     const input=new Map(groups.map(x=>[x.r.issue+x.i,x]));
-    const circuit=key==='17/0'?(typeof module==='undefined'?rdDatapath:require('./rdDatapath.js'))(runs,groups,lane,input):null;
+    const circuit=key==='17/0'?(typeof module==='undefined'?rdDatapath:require('./rdDatapath.js'))(runs,groups,lane,input,model):null;
+    const price=model.price??((d,r)=>d+2*r);
+    const interactive=circuit&&model.price;
+    const pixelsView=interactive?(typeof module==='undefined'?rdPixels:require('./rdPixels.js'))(runs,groups):null;
+    const timeline=interactive?(typeof module==='undefined'?rdTimeline:require('./rdTimeline.js'))(runs,groups):null;
+    const decision=interactive?(typeof module==='undefined'?rdDecision:require('./rdDecision.js').rdDecision):null;
     const tag=x=>x.r.name+' #'+(x.i+1);
     const vec=a=>a.join(' ');
     const row=(name,val)=>'<div><b>'+name+'</b> '+esc(val)+'</div>';
@@ -65,7 +70,7 @@ function scheduleViews(container,key,model,view,playerAt){
         '反量化 '+vec(g.iq)+'，首列 '+g.iq[0]+' + '+g.iq[4]+' = '+g.inv[0],
         '逆行和 '+sum(g.inv.slice(0,4))+' ÷ 8 取整为 '+g.restored[0]+'，加预测 '+p+' 后限幅得 '+g.recon[0],
         '('+g.src[0]+' − '+g.recon[0]+')² = '+g.sq[0]+'，D组 = '+g.d+'。等级 '+first+' → 序号 '+n+' → '+g.bits[0],
-        'D组 '+g.d+'，R组 '+g.r+(prefix?' + 模式 '+prefix+' 占 '+prefix.length+' bit':' bit')+'，J组 = '+(g.d+2*(g.r+prefix.length))
+        'D组 '+g.d+'，R组 '+g.r+(prefix?' + 模式 '+prefix+' 占 '+prefix.length+' bit':' bit')+'，J组 = '+price(g.d,g.r+prefix.length)
       ];
       return row('首点复算',details[s])+(s>=7?row('等级码字',g.bits.join(' · ')+' 共 '+g.r+' bit'):'');
     }
@@ -74,7 +79,7 @@ function scheduleViews(container,key,model,view,playerAt){
         const parts=runs.filter(r=>r.mode===key);
         const done=parts.filter(r=>r.first+r.groups.length<=t+1);
         const d=sum(done.map(r=>r.d)),b=sum(done.map(r=>r.r));
-        return {key,d,b,j:d+2*b,parts};
+        return {key,d,b,j:price(d,b),parts};
       });
       const winner=t===view.last?stats.reduce((a,b)=>a.j<=b.j?a:b).key:'';
       return '<div class="rdScore"><b>段末提交</b><b>P0</b><b>P1</b><b>P2</b><b>D</b><b>R</b><b>J</b>'+
@@ -91,7 +96,7 @@ function scheduleViews(container,key,model,view,playerAt){
       if(out){
         const {r,i}=out,got=r.groups.slice(0,i+1);
         const d=sum(got.map(g=>g.d)),b=r.prefix.length+sum(got.map(g=>g.r));
-        partial=tag(out)+' · 本段已收 '+got.length+'/'+r.groups.length+' 组，'+d+' + 2×'+b+' = '+(d+2*b)+(got.length===r.groups.length?'，拍末提交':'，暂存');
+        partial=tag(out)+' · 本段已收 '+got.length+'/'+r.groups.length+' 组，'+d+' + '+(model.lambda??2)+'×'+b+' = '+price(d,b)+(got.length===r.groups.length?'，拍末提交':'，暂存');
       }
       const stageRows=stages.map((label,s)=>{
         const x=lane.get(t-s);
@@ -101,7 +106,10 @@ function scheduleViews(container,key,model,view,playerAt){
       const {g,t0}=selected,k=t-t0;
       const s=Math.min(k,8);
       const diagram='<svg viewBox="0 0 16 16" aria-label="16×16 原始像素和选区">'+matrix+'<rect x="'+g.x+'" y="'+g.y+'" width="4" height="2" fill="#ffa83055" stroke="#ffb545" stroke-width=".23"/></svg>';
-      return (circuit?circuit.paint(t,selected):'')+'<div class="rdInput">T'+t+'　'+reason+'</div><div class="rdSplit"><div class="rdPipe">'+stageRows+'</div>'+
+      const extra=interactive?'<div class="rdTracking">T'+t+'　'+tag(selected)+'　'+
+        (k<0?'等待预测 · T'+t0:'S'+s+' '+stages[s])+'　·　λ = '+model.lambda+'</div>'+
+        pixelsView(t,selected,model.lambda)+decision(model,t,selected)+timeline(t,selected):'';
+      return extra+(circuit?circuit.paint(t,selected):'')+'<div class="rdInput">T'+t+'　'+reason+'</div><div class="rdSplit"><div class="rdPipe">'+stageRows+'</div>'+
         '<div class="rdFocus">'+diagram+'<b>'+tag(selected)+'　('+g.x+','+g.y+')</b>'+
         row('原值',vec(g.src))+row('上邻',vec(g.top.slice(0,4)))+row('左邻',g.left[0]+' / '+g.left[4])+(s<0?row('等待','T'+t0+' 进入预测级'):row(stages[s],s===8?'本组已返回':vec(g[fields[s]]))+math(selected,s))+
         '<div>'+pill(t0,'从预测跟踪')+pill(t0+8,'到写回')+'</div></div></div>'+
@@ -111,10 +119,14 @@ function scheduleViews(container,key,model,view,playerAt){
     container.innerHTML='<div></div><div class="rdJump">首组预测　'+runs.map(r=>pill(r.first-8,r.name)).join('')+'</div><small>点击任一在途组跟踪它。每行对应同一拍的不同组，八点按上下两行排列。候选表只计已提交段。</small>';
     const target=container.firstChild;
     if(circuit&&container.insertAdjacentHTML){
-      container.insertAdjacentHTML('afterbegin','<div class="rdGuide"><b>四路交织 · 一套八点变换核</b>'+
-        '<span>点选一级，金色标记跟随该组。图中取左上点或首系数，D、R 汇总八点。下表可选中在途组。</span>'+
-        '<small>教学微架构 · 缓存格为拍末待预测组，按队首先后排列。S0–S8 每拍前进一级，寄存器显示拍末值，空拍不代表写零。</small></div>'+
+      container.insertAdjacentHTML('afterbegin','<div class="rdGuide"><b>四路交织 · 共享一套八点变换核</b>'+
+        '<span>换视图保留拍号与组号。λ 只改变每比特代价，不改变像素、码字和发射顺序。</span>'+
+        '<small>教学微架构 · 点选流水级跟踪该组。图取首点，D、R 汇总八点。缓存格为拍末待预测组，按队首先后排列。S0–S8 每拍前进一级，寄存器显示拍末值，空拍不代表写零。</small></div>'+
         '<div class="rdStops">'+[[0,'读源块'],[8,'预测'],[16,'首回'],[23,'交织'],[80,'冻结'],[142,'等前段'],[175,'比代价']].map(([t,n])=>pill(t,n+' '+t)).join('')+'</div>');
+    }
+    if(interactive&&model.track!=null&&lane.has(model.track)){
+      selected=lane.get(model.track);
+      pinned=true;
     }
     let now=0;
     container.onclick=e=>{
@@ -126,6 +138,7 @@ function scheduleViews(container,key,model,view,playerAt){
         playerAt(now);
       }else if(b.dataset.at!==undefined){
         const t=+b.dataset.at;
+        if(b.dataset.group!==undefined)selected=lane.get(+b.dataset.group);
         if(b.closest('.rdJump'))selected=lane.get(t);
         if(b.closest('.rdStops')){
           selected=lane.get(t-8)||lane.get(t)||input.get(t)||groups[0];
@@ -137,10 +150,15 @@ function scheduleViews(container,key,model,view,playerAt){
     };
     return t=>{
       now=t;
-      if(t<selected.t0||t>selected.t0+8)pinned=false;
+      const start=interactive?selected.r.issue+selected.i:selected.t0;
+      if((t<start&&!(interactive&&((t>=80&&start===88)||(t>=128&&start===152))))||t>selected.t0+8)pinned=false;
       if(!pinned){
         const head=runs.find(r=>t>=r.first-8&&t<r.first);
         selected=(head&&lane.get(head.first-8))||lane.get(t-8)||input.get(t)||groups.find(x=>x.t0>=t)||groups.at(-1);
+      }
+      if(interactive){
+        model.track=selected.t0;
+        if(t===selected.t0)pinned=true;
       }
       target.innerHTML=frame(t);
     };

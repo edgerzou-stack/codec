@@ -273,6 +273,29 @@ article .pixelGroups div:not(.plate){margin:0}
 #p17-e0 .rdChain span{display:block;font-weight:500}
 @container(max-width:760px){#p17-e0 .rdChain{grid-template-columns:repeat(3,minmax(0,1fr))}#p17-e0 .rdChain button:nth-child(3n):after{display:none}}
 #p17-e0 .rdProbe{background:#fff7e5;border-left:3px solid #d58b1e;padding:5px 10px;font-size:14px;color:#69400d;font-variant-numeric:tabular-nums}
+
+#p17-e0 .rdTabs,#p17-e0 .rdTune{display:flex;gap:6px;align-items:center;margin:3px 0}
+#p17-e0 .rdTune label{display:flex;flex:1;min-width:0;gap:6px;align-items:center;color:#085d58;font:700 15px system-ui}
+#p17-e0 .rdTune output{min-width:38px;font-variant-numeric:tabular-nums}
+#p17-e0 .rdTune input{accent-color:#b6631e;flex:1;min-width:0}
+#p17-e0 .rdTune button{padding:4px 9px}
+#p17-e0 .rdTabs button{flex:1;line-height:1.4;padding:8px 1px;border:0}
+#p17-e0 .rdTabs button[aria-pressed=true]{background:#163e51;color:white}
+#p17-e0:not([data-pane="0"]) .rdSpace,#p17-e0:not([data-pane="1"]) .rdMath,
+#p17-e0:not([data-pane="2"]) .rdDecision,#p17-e0:not([data-pane="3"]) .rdTx,
+#p17-e0:not([data-pane="4"]) .rdCircuit,#p17-e0:not([data-pane="4"]) .rdGuide small{display:none}
+#p17-e0 .rdDecision h4{font-size:17px;margin:10px 0 4px}
+#p17-e0 .rdPlot{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:14px}
+#p17-e0 .rdPlot svg{width:100%;cursor:default}
+#p17-e0 .rdRank>*:not(p){display:grid;grid-template-columns:1fr 1fr 1fr 1.6fr 1fr;text-align:center;font-size:14px;width:100%;font-variant-numeric:tabular-nums;align-items:center}
+#p17-e0 .rdRank button{background:#f1f5f7;padding:7px 1px;border:1px solid transparent;color:var(--candidate);margin:2px 0}
+#p17-e0 .rdRank button[aria-pressed=true]{border-color:var(--candidate)}
+#p17-e0 .rdCross{background:#fff4d9;padding:9px 12px;border-radius:6px}
+@container(max-width:710px){#p17-e0 .rdPlot{grid-template-columns:1fr;gap:0}#p17-e0 .rdPlot svg{max-width:440px;margin:auto}}
+@media(max-width:570px){#p17-e0 .rdTabs{gap:3px}#p17-e0 .rdTabs button{font-size:12px}#p17-e0 .rdTune button{font-size:12px;padding:4px 6px}}
+
+#p17-e0 .rdTracking{background:#e5f3f1;color:#134f4b;font-weight:650;font-variant-numeric:tabular-nums;padding:6px 9px;border-radius:5px}
+@media(max-width:570px){#p17-e0 .rdScore{font-size:11px;grid-template-columns:1fr repeat(3,1.2fr) .85fr .85fr 1.4fr}#p17-e0 .rdScore>*{padding:2px 0}}
 </style></head>
 <body><header><a href="#p6" class="brand">▥　CODEC <b>LAB</b></a><span>视频编码算法与实现</span><a href="#basics">14 个配套实验 ↓</a></header>
 <div class="shell"><aside><label for="find">22 篇算法讲义</label><input id="find" type="search" placeholder="检索章节和正文"><nav></nav></aside>
@@ -1208,6 +1231,7 @@ function explainRD(key,model){
   for(const run of model.runs){
     const row=totals.get(run.mode)??{mode:run.mode,d:0,r:0,j:0};
     for(const field of ['d','r','j'])row[field]+=run[field];
+    if(model.price)row.j=model.price(row.d,row.r);
     totals.set(run.mode,row);
   }
   const [best,next]=[...totals.values()].sort((a,b)=>a.j-b.j);
@@ -1224,8 +1248,8 @@ function explainRD(key,model){
   }
   return {
     scene:orientation+'明暗边界穿过当前块。'+(key==='15/1'?'交替算两个方向，哪个更省？':'四个预测候选复用一套变换核，谁能用更低的代价保住边缘？'),
-    why:'对相同原像素逐组做预测、残差、变换量化和重建。每个模式头只付一次，每一段都要累计平方误差 D 和比特数 R。将 1 bit 换成 2 点失真后再比较。',
-    effect:best.mode+' 胜过次优的 '+next.mode+'。两者差额为 ('+next.d+'−'+best.d+') + 2×('+next.r+'−'+best.r+') = '+(next.j-best.j)+'。比较的是三段合计，不能只挑开头误差最小的一组。',
+    why:'对相同原像素逐组做预测、残差、变换量化和重建。每个模式头只付一次，每一段都要累计平方误差 D 和比特数 R。将 1 bit 换成 '+(model.lambda??2)+' 点失真后再比较。',
+    effect:best.mode+' 胜过次优的 '+next.mode+'。两者差额为 ('+next.d+'−'+best.d+') + '+(model.lambda??2)+'×('+next.r+'−'+best.r+') = '+Number((next.j-best.j).toFixed(2))+'。比较的是三段合计，不能只挑开头误差最小的一组。',
     hardware:'以候选和段号索引部分和。点击在途组可追踪同一批八个像素，段末回写后才参与整块决选。'
   };
 }
@@ -3807,9 +3831,280 @@ function liveExample(key,v){
 if(typeof module!=='undefined')module.exports=liveExample;
 
 'use strict';
+// Prices in hundredths avoid drift when summing groups and segments.
+function rdModel(source,initial=2){
+  const runs=source.runs.map(r=>({...r}));
+  const model={...source,runs,events:source.events.map(e=>e.slice()),steps:source.steps.map(s=>s.slice())};
+  const names=['直流','上邻垂直复制','左邻水平复制','双向均值'];
+  const totals=names.map((name,i)=>({name,mode:'C'+i,d:0,r:0,j:0}));
+  model.totals=totals;
+  model.price=(d,r)=>(100*d+Math.round(model.lambda*100)*r)/100;
+  model.reprice=lambda=>{
+    model.lambda=lambda;
+    model.rule=source.rule.replace('J=D+2R','J=D+'+lambda+'R');
+    for(const v of totals)v.d=v.r=v.j=0;
+    for(const run of runs){
+      const v=totals[+run.mode[1]],prev=v.j;
+      run.j=model.price(run.d,run.r);
+      v.d+=run.d;v.r+=run.r;v.j=model.price(v.d,v.r);
+      const end=run.first+run.groups.length-1;
+      const formula='D='+run.d+'，R='+run.r+'，J='+run.d+'+'+lambda+'×'+run.r+'='+run.j;
+      const e=model.events.find(e=>e[0]===end&&e[2]===3);
+      e[3]=String(v.j);
+      e[4]=formula+'，TT_'+v.mode+' 累加 '+prev+'+'+run.j+'='+v.j;
+      const g=run.groups[0],first=model.steps.findIndex(s=>s[0]===run.first);
+      model.steps[first][2]=source.steps[first][2].replace(/D\+2R=\d+/, 'D+'+lambda+'R='+model.price(g.d,g.r+run.prefix.length));
+      const idx=model.steps.findIndex(s=>s[0]===end);
+      const rest=end===175?'':source.steps[idx][2].split('。').slice(2).join('。');
+      model.steps[idx][2]=formula+'。'+v.mode+' 从 '+prev+' 加到 '+v.j+'。'+rest;
+    }
+    const best=totals.reduce((a,b)=>a.j<=b.j?a:b);
+    const summary=totals.map(v=>v.mode+' 的 J='+v.d+'+'+lambda+'×'+v.r+'='+v.j).join('；')+'。选 '+best.mode+'（'+best.name+'）。';
+    model.solution='候选按各自的分段标签写回，比较四个完整的 J。'+summary;
+    model.steps.at(-1)[2]+=summary;
+    const final=model.events.find(e=>e[2]===4);
+    final[3]='TT_'+best.mode;
+    final[4]='比较 ['+totals.map(v=>v.j).join(', ')+']，取最小值';
+  };
+  model.reprice(initial);
+  return model;
+}
+
+function rdDecision(model,t,selected){
+  const {totals,lambda,runs}=model;
+  const colors=['#086b68','#295cb0','#a64a12','#77429e'];
+  const [best,second]=totals.slice().sort((a,b)=>a.j-b.j);
+  const minR=totals.reduce((a,b)=>a.r<b.r?a:b),minD=totals.reduce((a,b)=>a.d<b.d?a:b);
+  const delta=minR.d-minD.d,save=minD.r-minR.r;
+  const left=minR.r-20,right=Math.max(...totals.map(v=>v.r))+25;
+  const low=minD.d-12,high=Math.max(...totals.map(v=>v.d))+15;
+  const X=r=>48+320*(r-left)/(right-left),Y=d=>205-178*(d-low)/(high-low);
+  const line=(x,y,u,v,c,w=1)=>'<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+v+'" stroke="'+c+'" stroke-width="'+w+'"/>';
+  const label=(x,y,v,c='#446373',anchor='middle')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" fill="'+c+'" stroke="white" stroke-width="3" paint-order="stroke" font-size="14">'+v+'</text>';
+  let graph=label(8,16,'失真 D ↓','#29404d','start')+label(374,247,'码率 R / bit →','#29404d','end');
+  for(let i=0;i<=4;i++){
+    const d=Math.round(low+(high-low)*i/4),r=Math.round(left+(right-left)*i/4);
+    graph+=line(48,Y(d),368,Y(d),'#dae5e9')+label(25,Y(d)+5,d)+line(X(r),27,X(r),205,'#dae5e9')+label(X(r),224,r);
+  }
+  const start=lambda?Math.max(left,(best.j-high)/lambda):left;
+  const end=lambda?Math.min(right,(best.j-low)/lambda):right;
+  graph+=line(X(start),Y(best.j-lambda*start),X(end),Y(best.j-lambda*end),'#bd780c',2.5);
+  let rows='';
+  totals.forEach((v,i)=>{
+    const x=X(v.r),y=Y(v.d),active=v.mode===selected.r.mode;
+    const complete=runs.filter(r=>r.mode===v.mode&&r.first+r.groups.length<=t+1).length;
+    if(v===best)graph+='<circle cx="'+x+'" cy="'+y+'" r="11" fill="#ffedbf" stroke="#bd780c"/>';
+    graph+='<circle cx="'+x+'" cy="'+y+'" r="6" fill="'+colors[i]+'"/>'+label(x,y+(i===3?-11:21),v.mode,colors[i]);
+    const group=runs.find(r=>r.mode===v.mode&&r.name.at(-1)===selected.r.name.at(-1));
+    const t0=group.first-8+selected.i;
+    rows+='<button data-at="'+t0+'" data-group="'+t0+'" style="--candidate:'+colors[i]+'" aria-pressed="'+active+'"><b>'+v.mode+'</b><span>'+v.r+'</span><span>'+v.d+'</span><b>'+v.j+(best===v?' ✓':'')+'</b><span>'+complete+'/3</span></button>';
+  });
+  return '<section class="rdDecision"><h4>同一个块，哪一路更值得编码？</h4>'+
+    '<p>全块试算 · 金线 D = '+best.j+' − '+lambda+'R，向下平移到最后接触的点即为最低代价。点选表中候选可跳到同位置的预测拍。</p>'+
+    '<div class="rdPlot"><svg viewBox="0 0 390 252" role="img" aria-label="四候选码率失真散点与最低等代价线">'+graph+'</svg>'+
+    '<div class="rdRank"><div><b>模式</b><b>R</b><b>D</b><b>最终 J</b><b>已交段</b></div>'+rows+
+    '<p>T'+t+' · '+(t===175?'硬件决选 '+best.mode:'仍在计算，尚未决选')+'。试算第一名 '+best.mode+' 比 '+second.mode+' 低 '+Number((second.j-best.j).toFixed(2))+'。</p></div></div>'+
+    '<p class="rdCross">'+minR.mode+' 比 '+minD.mode+' 少 '+save+' bit，但多 '+delta+' 点失真。两者在 λ = '+delta+' ÷ '+save+' ≈ '+(delta/save).toFixed(4)+' 时等价。试着把 λ 从 0 慢慢调高。</p></section>';
+}
+if(typeof module!=='undefined')module.exports={rdModel,rdDecision};
+
+'use strict';
+// A complete image is an offline comparison. Only the selected 4×2 tile below
+// advances with the clock. Group identity comes from the pipeline, not the UI.
+function rdPixels(runs,groups){
+  const styles=`<style>
+  .rpView{color:#17384b;font-size:14px;line-height:1.55;font-variant-numeric:tabular-nums}
+  .rpView h4{margin:10px 0 6px;font-size:16px;color:#153d50}
+  .rpView .rpSource{display:grid;grid-template-columns:86px 1fr;align-items:center;gap:14px;background:#f2f6f7;padding:10px;border-radius:8px}
+  .rpView .rpCompare{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:4px 0}
+  .rpView .rpCompare button{display:grid;gap:6px;background:#fff;padding:8px 5px;color:#264557;border:1px solid #c7d6db;line-height:1.4}
+  .rpView .rpCompare button[aria-pressed=true]{background:#fff7e4;border-color:#c98a21;box-shadow:inset 0 0 0 1px #c98a21}
+  .rpView .rpCompare button:hover,.rpView .rpSteps button:hover{border-color:#0a7568}
+  .rpView .rpTriplet{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;font-size:12px}
+  .rpView .rpTriplet span{display:grid;gap:3px;min-width:0}
+  .rpView svg{width:100%;height:auto;display:block;cursor:inherit}
+  .rpView .rpSteps{display:flex;flex-wrap:wrap;gap:5px}
+  .rpView .rpSteps button{padding:4px 7px;font-size:13px;background:white}
+  .rpView .rpSteps button[aria-current=step]{background:#0a665e;border-color:#0a665e;color:white}
+  .rpView .rpWork{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:5px 0}
+  .rpView .rpTile{display:grid;gap:4px;text-align:center}
+  .rpView .rpNums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
+  .rpView .rpNums span{font:600 14px/2 ui-monospace,monospace;border-radius:3px;background:#e8f0f4;color:#1e394d}
+  .rpView .rpTile:last-child .rpNums span{background:#cdeee4;color:#12554a}
+  .rpView .rpNums span:first-child{box-shadow:inset 0 0 0 2px #e49d2f}
+  .rpView .rpFormula{padding:8px 12px;background:#fff7e5;border-left:3px solid #d58b1e;color:#69400d;overflow-wrap:anywhere}
+  @container(max-width:720px){.rpView .rpCompare{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @container(max-width:540px){.rpView .rpWork{grid-template-columns:repeat(2,minmax(0,1fr))}.rpView .rpTile:last-child{grid-column:1/-1}.rpView .rpNums span{font-size:12px}.rpView .rpSource{grid-template-columns:68px 1fr;gap:8px}}
+  @container(max-width:390px){.rpView .rpWork{grid-template-columns:1fr}.rpView .rpNums span{font-size:14px}}
+  </style>`;
+  const types=['直流','上邻复制','左邻复制','双向均值'];
+  const names=['预测','残差','行蝶形','列蝶形','量化','逆列','重建','计分','写回'];
+  const sum=a=>a.reduce((x,y)=>x+y,0);
+  const modes=types.map((_,i)=>groups.filter(x=>x.r.mode==='C'+i));
+  const gray=v=>'rgb('+v+','+v+','+v+')';
+  function heat(v){
+    const k=Math.min(1,Math.abs(v)/80);
+    return 'rgb('+(v<0?[30,99,161]:[202,67,16]).map(c=>Math.round(248+(c-248)*k)).join(',')+')';
+  }
+  // Coalesce equal values into paths once per input instead of 3328 DOM cells per frame.
+  function image(items,field){
+    const bins=new Map();
+    for(const {g} of items)g[field].forEach((v,i)=>{
+      const addr='M'+(g.x+i%4)+' '+(g.y+(i>>2))+'h1v1h-1Z';
+      bins.set(v,(bins.get(v)||'')+addr);
+    });
+    return [...bins].map(([v,d])=>'<path fill="'+(field==='err'?heat(v):gray(v))+'" d="'+d+'"/>').join('');
+  }
+  const original=image(modes[0],'src');
+  const pictures=modes.map(items=>['pred','err','recon'].map(k=>image(items,k)));
+  const lookup=new Map(groups.map(item=>[item.r.mode+'/'+item.g.x+'/'+item.g.y,item]));
+  const dcSum=sum(modes[0].filter(x=>x.g.y===0).flatMap(x=>x.g.top.slice(0,4)))+
+    sum(modes[0].filter(x=>x.g.x===0).flatMap(x=>[x.g.left[0],x.g.left[4]]));
+  const tile=(name,data)=>'<span class="rpTile"><b>'+name+'</b><span class="rpNums">'+
+    data.map(v=>'<span>'+v+'</span>').join('')+'</span></span>';
+  const total=a=>a.map(x=>x<0?'('+x+')':x).join(' + ');
+  return (t,selected,lambda=2)=>{
+    const {r,g,i,t0}=selected,s=t-t0;
+    const stage=Math.min(8,s),header=i===0?r.prefix.length:0;
+    const imageAt=(title,paths)=>'<svg viewBox="0 0 16 16" role="img" aria-label="'+title+'"><title>'+title+'</title>'+
+      '<g shape-rendering="crispEdges">'+paths+'</g><rect x="'+(g.x+.12)+'" y="'+(g.y+.12)+'" width="3.76" height="1.76" fill="none" stroke="#ffc929" stroke-width=".24"/></svg>';
+    const cards=modes.map((_,m)=>{
+      const other=lookup.get('C'+m+'/'+g.x+'/'+g.y);
+      const at=other.t0+Math.max(0,stage);
+      return '<button data-at="'+at+'" data-group="'+other.t0+'" aria-pressed="'+(r.mode==='C'+m)+'">'+
+        '<b>C'+m+' · '+types[m]+'</b><span class="rpTriplet">'+['预测','残差','重建'].map((v,j)=>
+          '<span>'+imageAt('C'+m+' '+v,pictures[m][j])+v+'</span>').join('')+'</span>'+
+          '<span>首点残差 '+other.g.err[0]+' · T'+at+'</span></button>';
+    }).join('');
+    const predict=['上、左 32 点求均值，'+dcSum+' ÷ 32 取整','沿列向下复制上邻 '+g.top[0],
+      '沿行向右复制左邻 '+g.left[0],'('+g.top[0]+' + '+g.left[0]+' + 1) >> 1'][+r.mode[1]];
+    const lengths=g.bits.map(v=>v.length);
+    const firstRate=g.r+header,J=Number((g.d+lambda*firstRate).toFixed(6));
+    const pairs=[0,4].flatMap(k=>{
+      const [a,b,c,d]=g.err.slice(k,k+4);
+      return [a+b,c+d,a-b,c-d];
+    });
+    const matrices=[
+      [['上邻展开',g.top],['左邻展开',g.left],['预测 P',g.pred]],
+      [['原块 X',g.src],['预测 P',g.pred],['残差 X − P',g.err]],
+      [['残差',g.err],['两对和、两对差',pairs],['两行独立变换',g.row]],
+      [['上行同列操作数',[...g.row.slice(0,4),...g.row.slice(0,4)]],['下行同列操作数',[...g.row.slice(4),...g.row.slice(4)]],['变换系数',g.coeff]],
+      [['变换系数',g.coeff],['量化步长',Array(8).fill(16)],['等级 Q',g.q]],
+      [['等级 Q',g.q],['反量化 Q × 16',g.iq],['逆列和差',g.inv]],
+      [['逆行归一',g.restored],['预测 P',g.pred],['重建像素',g.recon]],
+      [['原块 X',g.src],['重建像素',g.recon],['平方误差',g.sq]],
+      [['平方误差',g.sq],['等级 Q',g.q],['码长 / bit',lengths]]
+    ];
+    const formula=[
+      predict+' → '+g.pred[0],
+      g.src[0]+' − '+g.pred[0]+' = '+g.err[0]+'。正值表示预测偏暗，负值表示偏亮。',
+      total(g.err.slice(0,4))+' = '+g.row[0]+'。每行依次用 ++++、+−+−、++−−、+−−+ 求和。',
+      total([g.row[0],g.row[4]])+' = '+g.coeff[0]+'。上排加，下排减，首列之差为 '+g.coeff[4]+'。',
+      g.coeff[0]+' ÷ 16 取最近整数得 '+g.q[0]+'，正负半值向远离零的方向取整。',
+      g.q[0]+' × 16 = '+g.iq[0]+'，逆列首项 '+total([g.iq[0],g.iq[4]])+' = '+g.inv[0]+'。',
+      '('+total(g.inv.slice(0,4))+') ÷ 8 取整得 '+g.restored[0]+'，加预测 '+g.pred[0]+' 后限幅至 0～255，得到 '+g.recon[0]+'。',
+      '('+g.src[0]+' − '+g.recon[0]+')² = '+g.sq[0]+'。D = '+total(g.sq)+' = '+g.d+'。等级 '+g.q[0]+' 编成 '+g.bits[0]+'，占 '+lengths[0]+' bit。',
+      '等级码长 '+total(lengths)+' = '+g.r+' bit，另计模式前缀 '+header+' bit。本组 J = '+g.d+' + '+lambda+' × '+firstRate+' = '+J+'。'
+    ];
+    const ready=t>=r.issue+i;
+    const waiting=ready?'已读入，T'+t0+' 开始预测。':'等待 T'+(r.issue+i)+' 读入原块。';
+    return styles+'<section class="rpView" data-rp-tick="'+t+'"><div class="rdSpace"><h4>同一条'+(runs[0].v?'水平':'竖直')+'边缘，谁预测得更准？</h4>'+
+      '<div class="rpSource">'+imageAt('16×16 原始亮度',original)+'<span><b>原块 16×16　·　黄框起点 ('+g.x+', '+g.y+')</b><br>'+
+      '整块离线预览。残差越接近白色，预测越准。<b style="color:#205c96">蓝 −80</b> 至 <b style="color:#b63e0b">橙 +80</b>，超出范围按端点着色。点击候选追踪同一位置。</span></div>'+
+      '<div class="rpCompare">'+cards+'</div></div><div class="rdMath"><h4>八点演算　'+r.name+' #'+(i+1)+'　·　T'+t+'</h4>'+
+      '<div class="rpSteps">'+names.map((n,k)=>'<button data-group="'+t0+'" data-at="'+(t0+k)+'"'+
+      (stage===k?' aria-current="step"':'')+'>S'+k+' '+n+'</button>').join('')+'</div>'+
+      '<div class="rpWork">'+(s<0?tile('原块预览',g.src):matrices[stage].map(pair=>tile(...pair)).join(''))+'</div>'+
+      '<div class="rpFormula">'+(s<0?waiting:formula[stage])+'</div></div></section>';
+  };
+}
+if(typeof module!=='undefined')module.exports=rdPixels;
+
+'use strict';
+// Horizontal distance is elapsed time. Vertical distance separates the three
+// sampling ports; all groups in a segment share the same scheduling offsets.
+function rdTimeline(runs,groups){
+  const colors=['#086b68','#295cb0','#a64a12','#77429e'];
+  const names=['发射','预测','写回'];
+  const start=r=>[r.issue,r.first-8,r.first];
+  const end=Math.max(...runs.map(r=>r.first+r.groups.length));
+  const pos=n=>100*n/end+'%';
+  const first=new Map(groups.filter(x=>x.i===0).map(x=>[x.r.name,x]));
+  const styles=`<style>
+    .rdTx{font-size:14px;line-height:1.55;font-variant-numeric:tabular-nums;color:#203e51}
+    .rdTx .txInfo{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}
+    .rdTx .txInfo b{font-size:16px;color:#104252}
+    .rdTx .txInfo span{color:#734208;background:#fff0c9;padding:3px 8px;border-radius:5px;font-weight:650}
+    .rdTx .txArea{display:grid;grid-template-columns:46px minmax(0,1fr);padding:0 8px 0 0}
+    .rdTx .txAxis,.rdTx .txNames{position:relative;height:210px}
+    .rdTx .txAxis{background:linear-gradient(#eaf1f4 28px,transparent 28px) 0 32px/100% 66px;border-radius:4px}
+    .rdTx .txAxis i,.rdTx .txNames b{position:absolute;font-style:normal;font-size:13px}
+    .rdTx .txAxis i{top:4px;white-space:nowrap;transform:translateX(-50%);color:#59717d}
+    .rdTx .txAxis i:first-child{transform:none}
+    .rdTx .txAxis i.txEnd{transform:translateX(-100%)}
+    .rdTx .txAxis button{position:absolute;height:28px;min-width:0;padding:0;margin:0;border:1px solid white;border-radius:4px;
+      font-size:13px;line-height:1;color:white;background:var(--tx);overflow:hidden}
+    .rdTx .txAxis button:hover,.rdTx .txAxis button:focus-visible{box-shadow:inset 0 0 0 2px #ffcd60}
+    .rdTx button.txSelected{border:2px solid #ffbd48}
+    .rdTx .txAxis button.txGap{color:#914518;background:repeating-linear-gradient(120deg,#fff3d9 0 4px,#ffdeb1 4px 6px)}
+    .rdTx .txAxis svg{position:absolute;inset:0;display:block;width:100%;height:210px;pointer-events:none;cursor:default}
+    .rdTx .txAxis .txDot{position:absolute;width:10px;height:10px;border-radius:50%;transform:translate(-50%,-50%);background:#ffbc43;border:2px solid #62400c;pointer-events:none}
+    .rdTx .txAxis .txCursor{position:absolute;top:26px;height:172px;transform:translateX(-50%);width:2px;background:#ad2340;box-shadow:0 0 0 1px #fff9;pointer-events:none}
+    .rdTx .txCursor:before{position:absolute;content:"";border:5px solid transparent;border-top:7px solid #ad2340;left:-4px;top:-3px}
+    .rdTx .txSteps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+    .rdTx .txSteps button{font-size:14px;padding:6px 2px;color:#164754;background:white}
+    .rdTx .txSteps button[aria-current=true]{background:#173e50;color:white}
+    .rdTx .txNote{background:#f1f6f7;border-radius:6px;padding:7px 10px}
+    @container(max-width:630px){.rdTx .txAxis button span,.rdTx .txAxis i.txOdd,.rdTx .txAxis i:nth-child(11){display:none}.rdTx .txSteps button{font-size:13px}}
+  </style>`;
+  const ticks=Array.from({length:12},(_,i)=>'<i class="'+(i===11?'txEnd':i%2?'txOdd':'')+'" style="left:'+pos(i*16)+'">'+(i===11?'175':i*16)+'</i>').join('');
+  const gaps=runs.flatMap((r,i)=>{
+    const lo=i?runs[i-1].issue+runs[i-1].groups.length:0;
+    return r.issue>lo?[{lo,hi:r.issue,x:first.get(r.name)}]:[];
+  });
+  const gapBars=gaps.map(({lo,hi,x})=>
+    '<button class="txGap" data-at="'+lo+'" data-group="'+x.t0+'" style="top:32px;left:'+pos(lo)+';width:'+pos(hi-lo)+'" title="T'+lo+'–'+(hi-1)+' 发射停顿" aria-label="跳到 T'+lo+' 等待"><span>'+(hi-lo)+'</span></button>').join('');
+  return (t,selected)=>{
+    const {r,i,t0}=selected;
+    const times=[r.issue+i,t0,t0+8],cx=times.map(a=>a+.5);
+    const bars=runs.map(run=>{
+      const focus=r.name===run.name;
+      const index=focus?i:0;
+      return start(run).map((s,k)=>{
+        const name=run.name+' '+names[k]+' T'+s+'–'+(s+run.groups.length-1);
+        return '<button class="'+(focus?'txSelected':'')+'" data-at="'+(s+index)+'" data-group="'+(run.first-8+index)+
+          '" aria-label="'+name+'" title="'+name+'" style="top:'+(32+k*66)+'px;left:'+pos(s)+';width:'+pos(run.groups.length)+';--tx:'+colors[+run.mode[1]]+'"><span>'+run.mode+'</span></button>';
+      }).join('');
+    }).join('');
+    const connectors=[0,1].map(k=>{
+      const y=60+66*k;
+      const d='M'+cx[k]+' '+y+' C'+cx[k]+' '+(y+21)+' '+cx[k+1]+' '+(y+17)+' '+cx[k+1]+' '+(y+38);
+      return '<path d="'+d+'" fill="none" stroke="#bb7600" stroke-width="2.5" vector-effect="non-scaling-stroke"/>';
+    }).join('');
+    const dot=cx.map((v,k)=>'<span class="txDot" style="left:'+pos(v)+';top:'+(46+66*k)+'px"></span>').join('');
+    const paused=gaps.find(g=>t>=g.lo&&t<g.hi);
+    const status=paused?'入口还需等 '+(paused.hi-t)+' 拍。'+(paused.lo===128?'教学假设为 C3·P1 全部写回后才能发 P2。':'原始时序未说明冻结原因。'):
+      t<times[0]?'该组尚未发射。':t<t0?'已读入，距预测还有 '+(t0-t)+' 拍。':
+      t<t0+8?'正在 S'+(t-t0)+'，距写回还有 '+(t0+8-t)+' 拍。':t===t0+8?'本拍写回。':'该组已写回。';
+    const output=groups.find(x=>x.t0+8===t);
+    const tag=x=>x.r.name+' #'+(x.i+1);
+    return '<div class="rdTx" data-tick="'+t+'">'+styles+'<div class="txInfo"><b>事务关联 · T'+t+'</b><span>'+tag(selected)+'</span>'+
+      '发射至预测 '+(t0-times[0])+' 拍，预测至写回 8 拍</div>'+
+      '<div class="txArea"><div class="txNames">'+names.map((n,k)=>'<b style="top:'+(36+66*k)+'px">'+n+'</b>').join('')+
+      '</div><div class="txAxis">'+ticks+gapBars+bars+'<svg aria-hidden="true" viewBox="0 0 '+end+' 210" preserveAspectRatio="none">'+connectors+'</svg>'+
+      '<span class="txCursor" style="left:'+pos(t+.5)+'"></span>'+dot+'</div></div>'+
+      '<div class="txSteps">'+times.map((v,k)=>'<button data-at="'+v+'" data-group="'+t0+'" aria-current="'+(t===v)+'">'+names[k]+' T'+v+'</button>').join('')+'</div>'+
+      '<div class="txNote">'+status+(output?'当前写回 '+tag(output)+'。':'本拍无写回。')+'</div>'+
+      '<small>红线为当前拍，金线追踪同一组。色条覆盖整段，点其他段跳到首组。斜纹标记入口停顿，空白表示该口无事务。</small></div>';
+  };
+}
+if(typeof module!=='undefined')module.exports=rdTimeline;
+
+'use strict';
 // Only the four-way TT example. Each entry describes the group at a different
 // pipeline boundary. Reconstruct state from the chosen trace, even on rewind.
-function rdDatapath(runs,groups,lane,input){
+function rdDatapath(runs,groups,lane,input,model={}){
+  const price=model.price??((d,r)=>d+2*r);
   const colors=['#086b68','#295cb0','#a64a12','#77429e'];
   const dim='#637989',ink='#17344a',back='#edf2f5';
   const tag=x=>x?x.r.name+' #'+(x.i+1):'空拍';
@@ -3822,7 +4117,7 @@ function rdDatapath(runs,groups,lane,input){
     const pending=groups.filter(x=>x.r.issue+x.i<=t&&x.t0>t);
     const bank=colors.map((_,i)=>{
       const done=runs.filter(r=>r.mode==='C'+i&&last(r)<=t);
-      return {j:sum(done.map(r=>r.j)),mask:done.map(r=>r.name.at(-1)).join('')};
+      return {j:price(sum(done.map(r=>r.d)),sum(done.map(r=>r.r))),mask:done.map(r=>r.name.at(-1)).join('')};
     });
     const winner=bank.every(b=>b.mask==='012')?bank.findIndex(b=>b.j===Math.min(...bank.map(v=>v.j))):-1;
     const old=out?out.r.groups.slice(0,out.i):[];
@@ -3897,7 +4192,7 @@ function rdDatapath(runs,groups,lane,input){
   }
   function feedback(s){
     const {pipe,d,r,D,R,header,bank,winner,commit}=s;
-    const x=pipe[8],c=color(x),j=D+2*R;
+    const x=pipe[8],c=color(x),j=price(D,R);
     let v=badge(6,21,x)+text(197,26,x?(commit?'段末写候选表':'段内暂存'):'无有效返回',c,16)+
       text(331,26,x?'J段 '+j:'J段 —',ink,16);
     for(const [i,name] of ['D','R'].entries()){
@@ -3908,16 +4203,16 @@ function rdDatapath(runs,groups,lane,input){
       v+=path('M233 '+y+'h12v-30H112v13',c)+text(63,y-23,x?'旧 '+old:'旧 —',c,14);
       v+=path('M108 '+(y-23)+'l4 6 4 -6',c);
     }
-    v+=text(120,196,header?'首组 R 含模式 '+header+' bit':x?'本段累计 '+D+' + 2×'+R:'无写使能，候选表保持',ink,15);
+    v+=text(120,196,header?'首组 R 含模式 '+header+' bit':x?'本段累计 '+D+' + '+(model.lambda??2)+'×'+R:'无写使能，候选表保持',ink,15);
     for(let i=0;i<4;i++){
       const y=44+i*39,write=commit&&x.r.mode==='C'+i;
       v+=rect(262,y,132,35,write?colors[i]:back,'none',4)+text(284,y+23,'C'+i,write?'white':colors[i],15);
       for(let j=0;j<3;j++)v+=rect(306+9*j,y+10,6,15,bank[i].mask.includes(String(j))?(write?'white':colors[i]):'#c6d2d8','none',1);
-      v+=text(361,y+23,bank[i].mask?bank[i].j:'—',write?'white':ink,16);
+      v+=text(362,y+23,bank[i].mask?bank[i].j:'—',write?'white':ink,bank[i].j%1?13:16);
       if(write)v+=arrow(247,y+17,262,c);
     }
     return panel('04　段内反馈与候选 J 表 · S8',v,winner>=0?'三段齐全　C'+winner+' 最小，J = '+bank[winner].j:
-      commit?x.r.mode+' 写入　'+(bank[+x.r.mode[1]].j-j)+' + '+j+' = '+bank[+x.r.mode[1]].j:'每行三格依次标记 P0、P1、P2，段末才更新 J');
+      commit?x.r.mode+' 写入　'+Number((bank[+x.r.mode[1]].j-j).toFixed(2))+' + '+j+' = '+bank[+x.r.mode[1]].j:'每行三格依次标记 P0、P1、P2，段末才更新 J');
   }
   function chain(pipe,selected){
     const names=['预测','残差','行变换','列变换','量化','逆列','重建','D / R','写回'];
@@ -3942,7 +4237,7 @@ function rdDatapath(runs,groups,lane,input){
       '('+g.q[0]+' + '+g.q[4]+') × 16 = '+g.inv[0],
       '逆行归一得到 '+g.restored[0]+'，加预测 '+g.pred[0]+'，限幅得 '+g.recon[0],
       '('+g.src[0]+' − '+g.recon[0]+')² = '+g.sq[0]+'，八点合计 D = '+g.d+'，R = '+g.r+' bit',
-      '本组 J = '+g.d+' + 2 × ('+g.r+' + '+s.header+') = '+(g.d+2*(g.r+s.header))
+      '本组 J = '+g.d+' + '+(model.lambda??2)+' × ('+g.r+' + '+s.header+') = '+price(g.d,g.r+s.header)
     ];
     return '<b>'+tag(selected)+'　S'+stage+'</b>　'+explain[stage];
   }
@@ -3998,7 +4293,12 @@ function scheduleViews(container,key,model,view,playerAt){
     const groups=runs.flatMap(r=>r.groups.map((g,i)=>({r,g,i,t0:r.first-8+i})));
     const lane=new Map(groups.map(x=>[x.t0,x]));
     const input=new Map(groups.map(x=>[x.r.issue+x.i,x]));
-    const circuit=key==='17/0'?(typeof module==='undefined'?rdDatapath:require('./rdDatapath.js'))(runs,groups,lane,input):null;
+    const circuit=key==='17/0'?(typeof module==='undefined'?rdDatapath:require('./rdDatapath.js'))(runs,groups,lane,input,model):null;
+    const price=model.price??((d,r)=>d+2*r);
+    const interactive=circuit&&model.price;
+    const pixelsView=interactive?(typeof module==='undefined'?rdPixels:require('./rdPixels.js'))(runs,groups):null;
+    const timeline=interactive?(typeof module==='undefined'?rdTimeline:require('./rdTimeline.js'))(runs,groups):null;
+    const decision=interactive?(typeof module==='undefined'?rdDecision:require('./rdDecision.js').rdDecision):null;
     const tag=x=>x.r.name+' #'+(x.i+1);
     const vec=a=>a.join(' ');
     const row=(name,val)=>'<div><b>'+name+'</b> '+esc(val)+'</div>';
@@ -4027,7 +4327,7 @@ function scheduleViews(container,key,model,view,playerAt){
         '反量化 '+vec(g.iq)+'，首列 '+g.iq[0]+' + '+g.iq[4]+' = '+g.inv[0],
         '逆行和 '+sum(g.inv.slice(0,4))+' ÷ 8 取整为 '+g.restored[0]+'，加预测 '+p+' 后限幅得 '+g.recon[0],
         '('+g.src[0]+' − '+g.recon[0]+')² = '+g.sq[0]+'，D组 = '+g.d+'。等级 '+first+' → 序号 '+n+' → '+g.bits[0],
-        'D组 '+g.d+'，R组 '+g.r+(prefix?' + 模式 '+prefix+' 占 '+prefix.length+' bit':' bit')+'，J组 = '+(g.d+2*(g.r+prefix.length))
+        'D组 '+g.d+'，R组 '+g.r+(prefix?' + 模式 '+prefix+' 占 '+prefix.length+' bit':' bit')+'，J组 = '+price(g.d,g.r+prefix.length)
       ];
       return row('首点复算',details[s])+(s>=7?row('等级码字',g.bits.join(' · ')+' 共 '+g.r+' bit'):'');
     }
@@ -4036,7 +4336,7 @@ function scheduleViews(container,key,model,view,playerAt){
         const parts=runs.filter(r=>r.mode===key);
         const done=parts.filter(r=>r.first+r.groups.length<=t+1);
         const d=sum(done.map(r=>r.d)),b=sum(done.map(r=>r.r));
-        return {key,d,b,j:d+2*b,parts};
+        return {key,d,b,j:price(d,b),parts};
       });
       const winner=t===view.last?stats.reduce((a,b)=>a.j<=b.j?a:b).key:'';
       return '<div class="rdScore"><b>段末提交</b><b>P0</b><b>P1</b><b>P2</b><b>D</b><b>R</b><b>J</b>'+
@@ -4053,7 +4353,7 @@ function scheduleViews(container,key,model,view,playerAt){
       if(out){
         const {r,i}=out,got=r.groups.slice(0,i+1);
         const d=sum(got.map(g=>g.d)),b=r.prefix.length+sum(got.map(g=>g.r));
-        partial=tag(out)+' · 本段已收 '+got.length+'/'+r.groups.length+' 组，'+d+' + 2×'+b+' = '+(d+2*b)+(got.length===r.groups.length?'，拍末提交':'，暂存');
+        partial=tag(out)+' · 本段已收 '+got.length+'/'+r.groups.length+' 组，'+d+' + '+(model.lambda??2)+'×'+b+' = '+price(d,b)+(got.length===r.groups.length?'，拍末提交':'，暂存');
       }
       const stageRows=stages.map((label,s)=>{
         const x=lane.get(t-s);
@@ -4063,7 +4363,10 @@ function scheduleViews(container,key,model,view,playerAt){
       const {g,t0}=selected,k=t-t0;
       const s=Math.min(k,8);
       const diagram='<svg viewBox="0 0 16 16" aria-label="16×16 原始像素和选区">'+matrix+'<rect x="'+g.x+'" y="'+g.y+'" width="4" height="2" fill="#ffa83055" stroke="#ffb545" stroke-width=".23"/></svg>';
-      return (circuit?circuit.paint(t,selected):'')+'<div class="rdInput">T'+t+'　'+reason+'</div><div class="rdSplit"><div class="rdPipe">'+stageRows+'</div>'+
+      const extra=interactive?'<div class="rdTracking">T'+t+'　'+tag(selected)+'　'+
+        (k<0?'等待预测 · T'+t0:'S'+s+' '+stages[s])+'　·　λ = '+model.lambda+'</div>'+
+        pixelsView(t,selected,model.lambda)+decision(model,t,selected)+timeline(t,selected):'';
+      return extra+(circuit?circuit.paint(t,selected):'')+'<div class="rdInput">T'+t+'　'+reason+'</div><div class="rdSplit"><div class="rdPipe">'+stageRows+'</div>'+
         '<div class="rdFocus">'+diagram+'<b>'+tag(selected)+'　('+g.x+','+g.y+')</b>'+
         row('原值',vec(g.src))+row('上邻',vec(g.top.slice(0,4)))+row('左邻',g.left[0]+' / '+g.left[4])+(s<0?row('等待','T'+t0+' 进入预测级'):row(stages[s],s===8?'本组已返回':vec(g[fields[s]]))+math(selected,s))+
         '<div>'+pill(t0,'从预测跟踪')+pill(t0+8,'到写回')+'</div></div></div>'+
@@ -4073,10 +4376,14 @@ function scheduleViews(container,key,model,view,playerAt){
     container.innerHTML='<div></div><div class="rdJump">首组预测　'+runs.map(r=>pill(r.first-8,r.name)).join('')+'</div><small>点击任一在途组跟踪它。每行对应同一拍的不同组，八点按上下两行排列。候选表只计已提交段。</small>';
     const target=container.firstChild;
     if(circuit&&container.insertAdjacentHTML){
-      container.insertAdjacentHTML('afterbegin','<div class="rdGuide"><b>四路交织 · 一套八点变换核</b>'+
-        '<span>点选一级，金色标记跟随该组。图中取左上点或首系数，D、R 汇总八点。下表可选中在途组。</span>'+
-        '<small>教学微架构 · 缓存格为拍末待预测组，按队首先后排列。S0–S8 每拍前进一级，寄存器显示拍末值，空拍不代表写零。</small></div>'+
+      container.insertAdjacentHTML('afterbegin','<div class="rdGuide"><b>四路交织 · 共享一套八点变换核</b>'+
+        '<span>换视图保留拍号与组号。λ 只改变每比特代价，不改变像素、码字和发射顺序。</span>'+
+        '<small>教学微架构 · 点选流水级跟踪该组。图取首点，D、R 汇总八点。缓存格为拍末待预测组，按队首先后排列。S0–S8 每拍前进一级，寄存器显示拍末值，空拍不代表写零。</small></div>'+
         '<div class="rdStops">'+[[0,'读源块'],[8,'预测'],[16,'首回'],[23,'交织'],[80,'冻结'],[142,'等前段'],[175,'比代价']].map(([t,n])=>pill(t,n+' '+t)).join('')+'</div>');
+    }
+    if(interactive&&model.track!=null&&lane.has(model.track)){
+      selected=lane.get(model.track);
+      pinned=true;
     }
     let now=0;
     container.onclick=e=>{
@@ -4088,6 +4395,7 @@ function scheduleViews(container,key,model,view,playerAt){
         playerAt(now);
       }else if(b.dataset.at!==undefined){
         const t=+b.dataset.at;
+        if(b.dataset.group!==undefined)selected=lane.get(+b.dataset.group);
         if(b.closest('.rdJump'))selected=lane.get(t);
         if(b.closest('.rdStops')){
           selected=lane.get(t-8)||lane.get(t)||input.get(t)||groups[0];
@@ -4099,10 +4407,15 @@ function scheduleViews(container,key,model,view,playerAt){
     };
     return t=>{
       now=t;
-      if(t<selected.t0||t>selected.t0+8)pinned=false;
+      const start=interactive?selected.r.issue+selected.i:selected.t0;
+      if((t<start&&!(interactive&&((t>=80&&start===88)||(t>=128&&start===152))))||t>selected.t0+8)pinned=false;
       if(!pinned){
         const head=runs.find(r=>t>=r.first-8&&t<r.first);
         selected=(head&&lane.get(head.first-8))||lane.get(t-8)||input.get(t)||groups.find(x=>x.t0>=t)||groups.at(-1);
+      }
+      if(interactive){
+        model.track=selected.t0;
+        if(t===selected.t0)pinned=true;
       }
       target.innerHTML=frame(t);
     };
@@ -5319,8 +5632,11 @@ function stepIndex(steps,t){
 }
 if(typeof module!=='undefined')module.exports.stepIndex=stepIndex;
 
-function pathFigure(route,number,base,key,variant=0,position=null){
-  const model=base.runs?(variant?base.alternate:base):variant===2?base:liveExample(key,variant);
+function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
+  const sample=key==='17/0';
+  const source=base.runs?(variant?base.alternate:base):variant===2?base:liveExample(key,variant);
+  const model=sample?rdModel(source,settings.lambda):source;
+  if(sample)model.track=settings.track;
   const suffix=base.runs?(variant?'-horizontal':''):['-a','-b','-ref'][variant];
   const figure=document.createElement('figure');
   figure.className='pathFigure';
@@ -5410,6 +5726,37 @@ function pathFigure(route,number,base,key,variant=0,position=null){
     const marks=model.trace?important:stops;
     return Math.min(t+stride,marks.find(x=>x>t)??view.last);
   });
+  if(sample){
+    const panel=demo.querySelector('.cycleControls');
+    const tabs=['像素空间','数学推导','RD 决策','事务关联','硬件架构'];
+    panel.insertAdjacentHTML('beforeend','<div class="rdTune"><label>λ <output>'+model.lambda+'</output><input type="range" min="0" max="4" step="0.01" value="'+model.lambda+'" aria-label="每比特代价"></label>'+
+      [0,0.12,0.56,2].map(n=>'<button data-price="'+n+'">'+n+'</button>').join('')+'</div>'+
+      '<div class="rdTabs">'+tabs.map((n,i)=>'<button data-pane="'+i+'">'+n+'</button>').join('')+'</div>');
+    const choose=i=>{
+      figure.dataset.pane=i;
+      panel.querySelectorAll('[data-pane]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pane===String(i))));
+    };
+    choose(settings.pane??0);
+    panel.querySelectorAll('[data-pane]').forEach(b=>b.onclick=()=>choose(b.dataset.pane));
+    const slider=panel.querySelector('.rdTune input');
+    slider.oninput=()=>{
+      model.reprice(+slider.value);
+      panel.querySelector('.rdTune output').textContent=slider.value;
+      const next=storyFor(key,variant,model);
+      figure.querySelector('.motivation').textContent=next.why;
+      figure.querySelector('.effect').textContent=next.effect;
+      figure.querySelector('.derivation').textContent=model.solution;
+      figure.querySelector('.premises dd:last-child').textContent=model.rule;
+      items.forEach((li,i)=>li.querySelector('div').lastChild.textContent='　'+steps[i][2]);
+      if(stage>=0)items[stage].removeAttribute('aria-current');
+      stage=-1;
+      player.go(player.time);
+    };
+    panel.querySelectorAll('[data-price]').forEach(b=>b.onclick=()=>{
+      slider.value=b.dataset.price;
+      slider.oninput();
+    });
+  }
   back.onclick=()=>player.go(steps[stage-1][0]);
   forward.onclick=()=>player.go(steps[stage+1][0]);
   rail.onclick=demo.querySelector('.proof').onclick=ev=>{
@@ -5430,7 +5777,7 @@ function pathFigure(route,number,base,key,variant=0,position=null){
   function switchTo(i,t){
     player.halt();
     if(i===variant){player.go(t);return}
-    const replacement=pathFigure(route,number,base,key,i,t);
+    const replacement=pathFigure(route,number,base,key,i,t,{lambda:model.lambda,pane:figure.dataset.pane,track:model.track});
     replacement.querySelector('.samples').open=demo.querySelector('.samples').open;
     replacement.querySelector('.proof').open=demo.querySelector('.proof').open;
     const restoreFocus=figure.contains(figure.getRootNode().activeElement);
