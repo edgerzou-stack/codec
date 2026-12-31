@@ -6,7 +6,8 @@
 <main>
 <div id="eyebrow"></div><h1></h1>
 <div id="summary"></div><p id="intro"></p>
-<div class="anchors"><a href="#reader">分节讲义 ↓</a><a href="#special" id="jumpSpecial">专项动画</a><a href="#scene">架构与时序</a><a href="#worked">算例与约束</a><a href="#legacy">查阅原件</a></div>
+<div class="anchors"><a href="#reader">分节讲义 ↓</a><a href="#special" id="jumpSpecial">专项动画</a><a href="#hardware">内部架构</a><a href="#scene">概览与时序</a><a href="#worked">算例与约束</a><a href="#legacy">查阅原件</a></div>
+<section id="hardware" aria-label="算法与硬件逐拍演示"></section>
 <section id="scene">
 <div class="cap"><b id="kind"></b><span id="clock"></span></div>
 <div id="diagram"></div>
@@ -17,7 +18,7 @@
 <section id="reader"><h2 id="readerTitle"></h2><p id="readerCount"></p>
 <div id="toc"></div><div id="special"></div><article></article></section>
 <section id="legacy"><h2>原始资料</h2><a id="source" target="_blank" rel="noopener">查看历史版本与原始控件 ↗</a></section>
-<footer><a href="#scene">↑ 返回架构图</a><a id="nextPage"></a></footer></main></div>
+<footer><a href="#hardware">↑ 返回架构图</a><a id="nextPage"></a></footer></main></div>
 
 <script id="corpus" type="application/json"><!--data--></script>
 <script><!--js--></script></body></html>

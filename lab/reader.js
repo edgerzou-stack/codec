@@ -15,7 +15,7 @@ function cycleView(events,count){
 }
 if(typeof module!=='undefined')module.exports={cycleView};
 let localStop=()=>{};
-function clockPanel(panel,last,paint,ms=460,stride=1){
+function clockPanel(panel,last,paint,ms=460,stride=1,origin=0){
   let index=0,interval=null;
   const controls=document.createElement('div');
   controls.className='localControls';
@@ -24,12 +24,13 @@ function clockPanel(panel,last,paint,ms=460,stride=1){
   const [start,prev,next,first]=controls.querySelectorAll('button');
   const slider=controls.querySelector('input'),out=controls.querySelector('output');
   function halt(){
+    panel.classList.remove('running');
     clearInterval(interval);interval=null;start.textContent='▶ 播放';
   }
   function render(t){
     index=Math.max(0,Math.min(t,last));
     if(index===last)halt();
-    slider.value=index;out.value='T '+index+' / '+last;
+    slider.value=index;out.value='T '+(origin+index)+' / '+(origin+last);
     paint(index);
   }
   const go=t=>{halt();render(t)};
@@ -40,6 +41,7 @@ function clockPanel(panel,last,paint,ms=460,stride=1){
     stop();localStop();localStop=halt;
     if(index===last)render(0);
     interval=setInterval(()=>render(typeof stride==='function'?stride(index):index+stride),ms);
+    panel.classList.add('running');
     start.textContent='Ⅱ 暂停';
   };
   return {go,halt,get time(){return index}};

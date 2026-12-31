@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 const url=new URL('../experiments.html',import.meta.url);
 const profile=fileURLToPath(new URL('../build/lab-browser',import.meta.url));
 const chrome=spawn(process.env.CHROME || 'chromium',[
-  '--headless','--disable-gpu','--disable-background-networking','--no-first-run',
+  '--headless','--disable-component-update','--disable-background-mode','--disable-gpu','--disable-background-networking','--no-first-run',
   '--user-data-dir='+profile,'--remote-debugging-pipe','about:blank'
 ],{stdio:['ignore','ignore','inherit','pipe','pipe']});
 let seq=0, buffer='';
@@ -49,6 +49,53 @@ try{
   await send('Page.navigate',{url:new URL('../index.html',import.meta.url).href});
   await new Promise(r=>setTimeout(r,650));
   assert.deepEqual(errors,[]);
+  for(const width of [390,850,1320]){
+    await send('Emulation.setDeviceMetricsOverride',{width,height:960,deviceScaleFactor:1,mobile:width<500});
+    for(const first of [1,12]){
+      const checked=await inspect(`(async()=>{
+        let total=0;
+        for(let id=${first};id<${first}+11;id++){
+          location.hash='p'+id;
+          await new Promise(resolve=>setTimeout(resolve,65));
+          const model=chapter.hardware;
+          if(page!==id||all('.part').length!==12||document.documentElement.scrollWidth>innerWidth)throw Error('hardware width '+id);
+          const slider=select('.hwControls input');
+          for(const [i,[data,active,why]] of model.frames.entries()){
+            slider.value=i;slider.dispatchEvent(new Event('input'));
+            if(!select('.reason').textContent.includes(why))throw Error('caption '+id);
+            const drawn=all('.net.live').map(g=>+g.dataset.i);
+            if(drawn.length!==active.length||active.some(j=>!drawn.includes(j)))throw Error('signals '+id);
+            for(const [j,v] of Object.entries(data)){
+              const el=all('.sample')[j];
+              if(!el.textContent.endsWith(String(v).replace(/^[!~=]/,''))) throw Error('value '+id);
+            }
+            total++;
+          }
+          for(const el of all('.part text')){
+            const b=el.getBBox();
+            if(b.x<0||b.x+b.width>196)throw Error('label '+id+' '+el.textContent);
+          }
+          select('.part').dispatchEvent(new MouseEvent('click'));
+          if(!select('.part.picked')||!select('.net.linked'))throw Error('probe '+id);
+          select('.probe button').click();
+          select('.steps button').click();
+          if(+slider.value!==0)throw Error('scrub '+id);
+          select('.anchors a[href="#hardware"]').click();
+          if(Math.abs($('hardware').getBoundingClientRect().top)>30)throw Error('anchor '+id);
+        }
+        return total;
+      })()`);
+      console.log('Hardware',width,first,checked);
+    }
+  }
+  await inspect("location.hash='p15-t16'");
+  await new Promise(r=>setTimeout(r,200));
+  assert.ok(await inspect("page===15 && select('.reason b').textContent==='T16' && Math.abs($('hardware').getBoundingClientRect().top)<30"));
+  await inspect("select('.hwControls button').click()");
+  await new Promise(r=>setTimeout(r,1700));
+  assert.ok(await inspect("select('.reason b').textContent==='T17' && !!select('.hwControls.running')"));
+  await inspect("select('.hwControls button').click()");
+  assert.ok(await inspect("!select('.hwControls.running')"));
   for(const width of [375,1440]){
     await send('Emulation.setDeviceMetricsOverride',{width,height:960,deviceScaleFactor:1,mobile:width<500});
     const tested=await inspect(`(async()=>{
@@ -140,10 +187,11 @@ try{
   await new Promise(r=>setTimeout(r,150));
   assert.equal(await inspect("page===11 && Math.abs($('lesson-3').getBoundingClientRect().top)<35"),true);
   if(process.env.LAB_CAPTURE){
-    for(const id of [19,13,6,20,1,22]){
+    for(const id of [19,13,6,20,1,22,4,15]){
       await inspect('location.hash="p'+id+'"');
       await new Promise(r=>setTimeout(r,180));
       await inspect('jump(page===13?96:4)');
+      if([19,4,15].includes(id))await inspect("(()=>{const s=select('.hwControls input');s.value=page===4?9:page===15?10:3;s.dispatchEvent(new Event('input'));$('hardware').scrollIntoView()})()");
       if(id===20||id===22)await inspect("$('special').scrollIntoView()");
       if(id===13)await inspect("const demo13=all('.demo')[1];demo13.open=true;demo13.querySelectorAll('.marks button')[1].click();demo13.closest('figure').scrollIntoView()");
       if(id===1)await inspect("select('.lessonText').scrollIntoView();select('.demo').open=true");

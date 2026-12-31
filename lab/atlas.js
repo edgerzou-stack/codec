@@ -13,7 +13,7 @@ const textIndex={};
 for(const i of order){
   const scratch=document.createElement('template');
   scratch.innerHTML=book[i].sections.map(s=>s.name+' '+s.html+' '+s.paths.flat().join(' ')).join(' ');
-  textIndex[i]=[book[i].title,book[i].intro,book[i].file,scratch.content.textContent].join(' ').toLowerCase();
+  textIndex[i]=[book[i].title,book[i].intro,book[i].hardware.title,book[i].hardware.question,book[i].file,scratch.content.textContent].join(' ').toLowerCase();
 }
 function directory(){
   const q=$('find').value.trim().toLowerCase();
@@ -164,7 +164,8 @@ function openPage(){
     location.replace('experiments.html#'+hash);return;
   }
   localStop();
-  const [number,sub]=hash.slice(1).replace(/-view$/,'').split('-s');
+  const cycle=hash.match(/-t(\d+)$/);
+  const [number,sub]=hash.slice(1).replace(/-(view|t\d+)$/,'').split('-s');
   page=Number(number);
   if(!book[page])page=19;
   stop();chapter=book[page];directory();
@@ -178,13 +179,15 @@ function openPage(){
   $('seek').max=limit;
   jump(0);
   chapterBody();
+  renderHardware(chapter.hardware,cycle?Number(cycle[1]):null);
   $('jumpSpecial').textContent=chapter.time?'区间明细':page===20?'FLOW 八路回放':'专项动画';
   $('jumpSpecial').href='#p'+page+'-view';
 
   $('source').href=chapter.file;
   const next=order[(order.indexOf(page)+1)%order.length];
   $('nextPage').href='#p'+next;$('nextPage').textContent=book[next].title+' →';
-  if(hash.endsWith('-view'))$('special').scrollIntoView();
+  if(cycle)$('hardware').scrollIntoView();
+  else if(hash.endsWith('-view'))$('special').scrollIntoView();
   else if(sub && $('lesson-'+sub))$('lesson-'+sub).scrollIntoView();
   else scrollTo(0,0);
 }

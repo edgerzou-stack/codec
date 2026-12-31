@@ -39,3 +39,16 @@ assert.equal(at(17,3,495)[1][3],'384');
 assert.equal(at(18,2,159)[3][5],'bubble');
 assert.equal(at(18,2,160)[3][3],'#8');
 console.log({routes,events,waits,bubbles});
+
+function valuesAt(id,t){
+  const m=book[id].hardware;
+  return m.frames[t-(m.origin||0)][0];
+}
+const mac=valuesAt(4,9);
+assert.deepEqual([5,6,9,10].map(i=>Number(mac[i])),[300,2900,2900,300]);
+assert.equal(valuesAt(13,71)[10],'108<109');
+assert.equal(valuesAt(15,16)[10],'=8');
+assert.equal(valuesAt(15,16)[0],'!H1');
+assert.equal(valuesAt(19,4)[6]-valuesAt(19,4)[10],31504);
+assert.equal(Number(valuesAt(20,6)[10].replace('−','-')),83*(-12)+36*(-4));
+assert.equal(Number(valuesAt(20,6)[11]),64*(4+8+12+16));
