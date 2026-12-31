@@ -1,14 +1,25 @@
 // Node 22+ and a local Chromium. Use a private pipe, no listening socket.
 import {spawn} from 'node:child_process';
-import {existsSync,writeFileSync} from 'node:fs';
+import {existsSync,readFileSync,writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
+import {parseArgs} from 'node:util';
+const {values:opts}=parseArgs({options:{case:{type:'string'},width:{type:'string'}}});
+const focus=opts.case!==undefined;
+if(focus || opts.width!==undefined){
+  assert.match(opts.case??'',/^p([1-9]|1[0-9]|2[0-2])-e(0|[1-9]\d?)$/,'use --case p6-e0 --width 375');
+  assert.match(opts.width??'',/^\d{3,4}$/,'--width required with --case');
+  assert.ok(+opts.width>=320 && +opts.width<=1920,'width must be 320..1920');
+}
 const url=new URL('../experiments.html',import.meta.url);
 const profile=fileURLToPath(new URL('../build/lab-browser',import.meta.url));
 const chrome=spawn(process.env.CHROME || 'chromium',[
-  '--headless','--disable-component-update','--disable-background-mode','--disable-gpu','--disable-background-networking','--no-first-run',
+  '--headless','--enable-automation','--no-default-browser-check','--disable-component-update','--disable-background-mode','--disable-gpu','--disable-background-networking','--no-first-run',
   '--user-data-dir='+profile,'--remote-debugging-pipe','about:blank'
-],{stdio:['ignore','ignore','inherit','pipe','pipe']});
+],{stdio:['ignore','ignore','pipe','pipe','pipe']});
+// Drain diagnostics through Node so close waits for the browser's streams too.
+chrome.stderr.pipe(process.stderr,{end:false});
+const closed=new Promise(resolve=>chrome.once('close',resolve));
 let seq=0, buffer='';
 const pending=new Map(), errors=[];
 chrome.stdio[4].setEncoding('utf8');
@@ -46,10 +57,85 @@ try{
   await send('Runtime.enable');
   await send('Network.enable');
   await send('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
-  await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
-  await send('Page.navigate',{url:new URL('../index.html',import.meta.url).href});
-  await new Promise(r=>setTimeout(r,1100));
+  const width=focus?Number(opts.width):1440;
+  await send('Emulation.setDeviceMetricsOverride',{width,height:focus?1000:1100,deviceScaleFactor:1,mobile:width<500});
+  const index=new URL('../index.html',import.meta.url);
+  if(focus){
+    // Limit the directory before mounting. Never rewrite the release artifact.
+    const chapter=Number(opts.case.slice(1).split('-')[0]);
+    const html=readFileSync(index,'utf8');
+    const directory=/^const groups=\{.*\};$/gm;
+    assert.equal(html.match(directory)?.length,1,'course directory changed');
+    const {frameTree}=await send('Page.getFrameTree');
+    await send('Page.setDocumentContent',{frameId:frameTree.frame.id,
+      html:html.replace(directory,'const groups='+JSON.stringify({focus:[chapter]})+';')});
+    assert.deepEqual(await inspect('[...chapters.keys()]'),[chapter]);
+  }else{
+    await send('Page.navigate',{url:index.href});
+    await new Promise(r=>setTimeout(r,1100));
+  }
   assert.deepEqual(errors,[]);
+  if(focus) await checkCase(send,inspect,opts.case,+opts.width);
+  else await checkAll(send,inspect);
+  assert.deepEqual(errors,[]);
+  console.log('Assertions complete',focus?opts.case+' @ '+opts.width:'full offline, links, search, keyboard');
+}finally{
+  if(chrome.exitCode===null && chrome.signalCode===null) await call('Browser.close');
+  assert.equal(await closed,0,'browser exit');
+}
+console.log('Browser closed cleanly',focus?'focused':'full');
+
+async function checkCase(send,inspect,fid,width){
+  const [id,i]=fid.slice(1).split('-e').map(Number);
+  await inspect("chapters.get("+id+").$('"+fid+"')?.scrollIntoView()");
+  const samples=await inspect(`(()=>{
+    const id=${id},i=${i},fid='p'+id+'-e'+i,key=id+'/'+i;
+    const {$,chapter}=chapters.get(id),base=chapter.cycles[i];
+    if(page!==id||!base||!$(fid))throw Error('missing '+fid);
+    let count=0;
+    for(const variant of [1,0]){
+      $(fid).querySelectorAll('.calcPick button')[variant].click();
+      const f=$(fid),slider=f.querySelector('.demo input');
+      const model=base.runs?(variant?base.alternate:base):liveExample(key,variant);
+      const story=storyFor(key,variant,model);
+      if(f.querySelector('.premises dd').textContent!==model.given||
+         f.querySelector('.derivation').textContent!==model.solution||
+         f.querySelector('.effect').textContent!==story.effect||
+         f.querySelector('.mapping').textContent!==story.hardware)throw Error('stale '+fid);
+      for(const t of [0,Math.min(2,+slider.max),Math.floor(+slider.max/2),+slider.max,0]){
+        slider.value=t;
+        slider.dispatchEvent(new Event('input'));
+        const step=model.steps.findLastIndex(row=>row[0]<=t);
+        const matrix=f.querySelector('.pixelGroups');
+        if(model.trace){
+          const mirror=document.createElement('div');
+          mirror.innerHTML=model.trace.paint(t);
+          if(f.querySelector('.liveDiagram').innerHTML!==mirror.innerHTML)throw Error('drawing '+fid+' T'+t);
+        }
+        if(fid==='p6-e0'&&t===2&&f.querySelectorAll('.pixelGroups .pixelSet').length!==8)
+          throw Error('missing quantization matrices');
+        if(fid==='p6-e0'&&t===+slider.max&&!f.querySelector('.costOption'))throw Error('missing costs');
+        if((matrix&&(!matrix.clientWidth||matrix.scrollWidth>matrix.clientWidth+1))||
+           !f.querySelector('[data-case]').clientWidth||document.documentElement.scrollWidth>innerWidth)
+          throw Error('layout '+fid+' T'+t);
+        if(+f.dataset.tick!==t||f.querySelector('.stripe .here').textContent!=='T'+t||
+           f.querySelector('.reason b + div').textContent!==model.steps[step][2])
+          throw Error('clock '+fid+' T'+t);
+        count++;
+      }
+    }
+    return count;
+  })()`);
+  assert.equal(samples,10);
+  console.log('Focused',fid,width,'two inputs, samples',samples);
+  if(process.env.TEACH_CAPTURE){
+    await inspect("chapters.get("+id+").$('"+fid+"').querySelector('.stepRail').scrollIntoView()");
+    const shot=await send('Page.captureScreenshot',{format:'png'});
+    writeFileSync(new URL('../build/'+fid+'-'+width+'.png',import.meta.url),Buffer.from(shot.data,'base64'));
+  }
+}
+
+async function checkAll(send,inspect){
   assert.deepEqual(await inspect(`[chapters.size,all('.lessonHost').length,
     order.reduce((n,i)=>n+chapters.get(i).all('.pathFigure').length,0),
     labIds.filter(id=>labRoot.getElementById(id).getBoundingClientRect().height>0).length]`),[22,22,181,15]);
@@ -454,11 +540,4 @@ try{
     return last.includes('1 → 0 → 0 → 2') && last===el('out').textContent;
   })()`),true);
   assert.deepEqual(errors,[]);
-  console.log('PASS offline, links, search, keyboard');
-}finally{
-  if(chrome.exitCode===null){
-    const closed=new Promise(resolve=>chrome.once('close',resolve));
-    await call('Browser.close');
-    assert.equal(await closed,0);
-  }
 }
