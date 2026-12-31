@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Codec Lab · 视频编码算法与实现</title><style><!--css--></style></head>
-<body><header><a href="#p6" class="brand">▥　CODEC <b>LAB</b></a><span>视频编码算法与实现</span><a href="#basics">14 个配套实验 ↓</a></header>
+<body><header><a href="#p6" class="brand">▥　CODEC <b>LAB</b></a><span>视频编码算法与实现</span><a href="#basics">14 个实验 ↓</a><a href="legacy.html">旧版目录</a></header>
 <div class="shell"><aside><label for="find">22 篇算法讲义</label><input id="find" type="search" placeholder="检索章节和正文"><nav></nav></aside>
 <main id="volume"></main></div>
 <template id="lessonTemplate">

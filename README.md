@@ -1,27 +1,37 @@
-# Codec Lab · 视频编码架构实验室
+# Codec Lab · 视频编码算法与实现
 
-打开 [视频编码算法与实现](index.html) 浏览七个模块的 22 篇详解。全书 143 节，每节有独立讲解、原资料定位和带数据标注的模块路径。181 条路径各有具体问题、数值解法和专用动态图。点“定位此例”可以保存当前算例和时钟的位置。点击“等待 / 气泡”可查看哪个节点被阻塞，再用“查看输出”核算结果。局部时钟采用图中区间或注明的教学假设。支持全文检索、暂停、单步与进度拖动。点击时序条带可以跳到相应起点。
+**[在线阅读新版教材](https://edgerzou-stack.github.io/codec/)** · [旧版原文目录](https://edgerzou-stack.github.io/codec/legacy.html) · [14 个配套实验](https://edgerzou-stack.github.io/codec/experiments.html) · [下载离线教材](https://github.com/edgerzou-stack/codec/releases/latest)
 
-每个算例从场景和给定输入开始。切换输入会同时更新算式、动态图、计算结果、效果对比、硬件动作与流水线。点算法步骤跳到对应拍，点流水线拍号反查该拍的推导。章末架构参考与原资料注解保留文档中的固定参数。
+全书覆盖 7 个模块、22 章、143 节和 181 个交互算例。打开页面即可连续阅读，用左侧目录检索章节和正文。初次阅读可以从[帧内预测](https://edgerzou-stack.github.io/codec/#p6)开始，看看邻居像素如何帮助还原当前画面。
 
-- [同一块的四候选决选](index.html#p17-e0-t39)　切换明暗边界方向，跟踪同一个像素组的变换、重建与码长。
-- [第五项的发射条件](index.html#p13-e1-t48-a)　从每拍八点切换到四点，核对何时能按序写回。
-- [写端口冲突](index.html#p13-e1-t71)　从 T71 前进一步，核对首写从 T108 变为 T109 时的放行条件。
-- [两路量化代价](index.html#p19-e4-t5)　把失真与码率相加，比较保留与清零的总成本。
-- [蝶形变换](index.html#p20-e17-t2)　对称取首尾两对样本，沿和与差两条支路计算。
-- [CCLM 两点拟合](index.html#p6-s3)　用两组亮色样本画直线，算出预测值和残差。
-- [扫描与组结算](index.html#p19-s2)　跟踪 8×8 块的访问次序及各组判决。
-- [转置缓冲](index.html#p20-s15)　看行写与列读如何使用同一批地址。
-- [插值的四组乘加](index.html#p4-t9)　八个 100 如何经有符号系数得到四组部分和。
-- [两个缓冲区并行工作](index.html#p15-t16)　观察 H0 量化、V0 累加和 H1 等待。
-- [RDOQ 候选与反馈](index.html#p19)　沿模块观察数据如何更新。
-- [流水线调度对比](index.html#p13-s2)　比较同工作量在两种次序下的输入停顿。
-- [变换核心](index.html#p20-view)　回放四种尺寸的八路信号，用双游标测量间隔，切换六种转置布局。
-- [上下文估价](index.html#p11-s3)　复核命中标志对应的表地址与旁路费用。
-- [熵编码队列](index.html#p1-s1)　观察五类入口如何为语法状态机提供数据。
-- [配套实验](experiments.html)　保留 14 个可调参数实验。
+## 怎样读一个算例
 
-解压完整项目后直接打开首页。新版图解和时序播放器不依赖网络，旧版对照链接需要保留 modules 目录。部分原版图表与参考链接需要联网。图册中“教学轨迹”的每一步表示逻辑操作，“原始流水时序”使用历史模型的周期。分节播放器使用本例注明的模型假设，不能用于推断真实模块延迟。
+1. 从给定输入出发，先手算一次。切换输入，比较推导、动态图和编码结果。
+2. 点击算法步骤跳到对应拍，用单步和回退查看数据在哪里等待、何时恢复。点击“定位此例”可分享当前位置。
+3. 章末架构图使用原资料的固定场景。选择一个运算单元或寄存器，查看端口和连线，再点波形中的采样沿回到对应拍。
+
+## 直接试一试
+
+- [同一块的四候选决选](https://edgerzou-stack.github.io/codec/#p17-e0-t39)　切换明暗边界方向，跟踪同一个像素组的变换、重建与码长。
+- [第五项的发射条件](https://edgerzou-stack.github.io/codec/#p13-e1-t48-a)　从每拍八点切换到四点，核对何时能按序写回。
+- [写端口冲突](https://edgerzou-stack.github.io/codec/#p13-e1-t71)　从 T71 前进一步，核对首写从 T108 变为 T109 时的放行条件。
+- [两路量化代价](https://edgerzou-stack.github.io/codec/#p19-e4-t5)　把失真与码率相加，比较保留与清零的总成本。
+- [蝶形变换](https://edgerzou-stack.github.io/codec/#p20-e17-t2)　对称取首尾两对样本，沿和与差两条支路计算。
+- [CCLM 两点拟合](https://edgerzou-stack.github.io/codec/#p6-s3)　用两组亮色样本画直线，算出预测值和残差。
+- [扫描与组结算](https://edgerzou-stack.github.io/codec/#p19-s2)　跟踪 8×8 块的访问次序及各组判决。
+- [转置缓冲](https://edgerzou-stack.github.io/codec/#p20-s15)　看行写与列读如何使用同一批地址。
+- [插值的四组乘加](https://edgerzou-stack.github.io/codec/#p4-t9)　八个 100 如何经有符号系数得到四组部分和。
+- [两个缓冲区并行工作](https://edgerzou-stack.github.io/codec/#p15-t16)　观察 H0 量化、V0 累加和 H1 等待。
+- [RDOQ 候选与反馈](https://edgerzou-stack.github.io/codec/#p19)　沿模块观察数据如何更新。
+- [流水线调度对比](https://edgerzou-stack.github.io/codec/#p13-s2)　比较同工作量在两种次序下的输入停顿。
+- [变换核心](https://edgerzou-stack.github.io/codec/#p20-view)　回放四种尺寸的八路信号，用双游标测量间隔，切换六种转置布局。
+- [上下文估价](https://edgerzou-stack.github.io/codec/#p11-s3)　复核命中标志对应的表地址与旁路费用。
+- [熵编码队列](https://edgerzou-stack.github.io/codec/#p1-s1)　观察五类入口如何为语法状态机提供数据。
+- [配套实验](https://edgerzou-stack.github.io/codec/experiments.html)　保留 14 个可调参数实验。
+
+## 离线阅读与原始资料
+
+下载发行页中的 `index.html` 后可直接用浏览器打开。需要对照旧版时，请下载完整项目并打开 [旧版目录](legacy.html)。新版图解和时序播放器不依赖网络，旧版对照链接需要保留 modules 目录。部分原版图表与参考链接需要联网。图册中“教学轨迹”的每一步表示逻辑操作，“原始流水时序”使用历史模型的周期。分节播放器使用本例注明的模型假设，不能用于推断真实模块延迟。
 
 课程内的周期和资源量是基于明示假设的推导。各章附有适用范围及参考依据。构建和回归见 [生成指南](GENERATING.md)。
 
@@ -38,7 +48,7 @@
 
 ## 核心模块 (Module Directory)
 
-You can directly access the documentation for each subsystem via the following links:
+下表链接到各模块的源文件说明。直接阅读原文请打开[旧版在线目录](https://edgerzou-stack.github.io/codec/legacy.html)。
 
 | Module | Subsystem | Target Audience |
 |---|---|---|
