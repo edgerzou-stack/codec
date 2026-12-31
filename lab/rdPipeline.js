@@ -28,7 +28,8 @@ function rdPipeline(state,model,t,selected,follow,color,width){
   const holes=now.pipe.flatMap((x,s)=>x?[]:['S'+s]);
   const next=now.pending[0];
   const gap=now.pipe[0]?'S0 接收 '+tag(now.pipe[0]):next?'S0 空，队首 '+tag(next)+' 在 T'+next.t0+' 进入':'S0 无新组';
-  const why=t>=40&&t<56?'T32 开始读 C0·P1，16 组到 T47 才读齐。S0 在 T40–47 空出 8 拍，S8 到 T48–55 才出现这段空拍。':
+  const full=model.runs.length===12;
+  const why=!full?'只显示本例列出的分段。段内读齐后每拍送入一组，S0 至 S8 相隔八拍。未列出的任务不计入占用。':t>=40&&t<56?'T32 开始读 C0·P1，16 组到 T47 才读齐。S0 在 T40–47 空出 8 拍，S8 到 T48–55 才出现这段空拍。':
     t>=80&&t<88?'T80–87 读口暂停，原因未知。缓存中的 C2·P1 仍逐拍送入 S0，计算核没有气泡。':
     t>=120&&t<136?'C3·P1 在 T127 读齐，T128 才进入 S0。前面的空拍继续向写回级传播。':
     t>=136&&t<168?'教学调度假设 C3·P1 写完后再发 P2。T152 开始读 P2，T160 才进入 S0。':
@@ -39,7 +40,7 @@ function rdPipeline(state,model,t,selected,follow,color,width){
     '跟踪 '+tag(selected)+' · T'+selected.t0+' 预测，T'+(selected.t0+8)+' 写回';
   return '<div class="rdPipeline" data-tick="'+t+'" data-mode="'+mode+'">'+
     '<div class="plTools">'+choice('stage','硬件流水级')+choice('group','数据组')+
-    scene(40,'T40 气泡')+scene(80,'T80 停发')+scene(selected.t0,'跟到 S0')+scene(selected.t0+8,'跟到 S8')+'</div>'+
+    (full?scene(40,'T40 气泡')+scene(80,'T80 停发'):scene(selected.r.issue+selected.i,'读入本组'))+scene(selected.t0,'跟到 S0')+scene(selected.t0+8,'跟到 S8')+'</div>'+
     '<div class="plRead">T'+t+'　'+gap+'　·　有效 '+occupancy+'/9　'+(holes.length?'空级 '+holes.join(' '):'满流水')+'</div>'+
     '<div class="plFocus">'+focus+'</div>'+
     '<div class="plWhy">'+why+'</div>'+

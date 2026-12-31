@@ -1,13 +1,14 @@
 'use strict';
 // The same operand snapshots feed the register trace and the selected drawing.
 function replayCore(key,v,calc){
+  const visual=(typeof module==='undefined'?algorithmDrawing:require('./algorithmDrawing.js'))();
   const [p,id]=key.split('/').map(Number),{steps,trace}=calc,ticks=[],drawings=[];
   const last=steps.length-1,values=k=>steps[k]?.[3]||[],n=(count,f)=>Array.from({length:count},(_,i)=>f(i));
   const sum=a=>a.reduce((s,x)=>s+x,0),join=a=>a.join(' · ');
   const cell=(x,on=false)=>'<span style="display:block;padding:5px 3px;text-align:center;border-radius:5px;min-width:0;overflow-wrap:anywhere;font:600 14px/1.5 system-ui;color:#153c48;background:'+(on?'#ffda9f':'#d9eee9')+'">'+esc(x??'·')+'</span>';
-  const line=(a,active=()=>false,cols=a.length)=>'<div style="display:grid;grid-template-columns:repeat('+cols+',minmax(0,1fr));gap:3px;margin:4px 0">'+a.map((x,i)=>cell(x,active(i))).join('')+'</div>';
+  const line=(a,active=()=>false,cols=a.length)=>'<section class="algCells" style="--grid-min:'+cols*Math.max(31,...a.map(x=>String(x??'·').length*8+9))+'px"><div style="display:grid;grid-template-columns:repeat('+cols+',minmax(0,1fr));gap:3px;margin:4px 0">'+a.map((x,i)=>cell(x,active(i))).join('')+'</div></section>';
   const grid=(title,a,cols,active)=>'<div style="min-width:0"><b>'+esc(title)+'</b>'+line(a,active,cols)+'</div>';
-  const side=(...parts)=>'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(122px,100%),1fr));gap:12px;align-items:center">'+parts.join('')+'</div>';
+  const side=(...parts)=>'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:12px;align-items:center">'+parts.join('')+'</div>';
   const bar=(title,num,max)=>'<div>'+esc(title)+'　<b>'+num+' / '+max+'</b><div style="height:12px;background:#dbe7eb;border-radius:5px;overflow:hidden;margin:4px 0 9px"><div style="height:100%;background:#14796f;width:'+100*Math.max(0,Math.min(1,num/max))+'%"></div></div></div>';
   const status=(a,b)=>'<div style="background:#163b49;color:white;border-radius:6px;padding:7px 12px;margin:7px 0;overflow-wrap:anywhere"><b>'+esc(a)+'</b>　'+esc(b)+'</div>';
   const event=(i,x,detail,state='work')=>[i,String(x),detail,state];
@@ -21,8 +22,7 @@ function replayCore(key,v,calc){
     if(!end.some(e=>e[3]==='out'))end[0][3]='out';
     return {lanes,ticks,note,paint:t=>{
       const fig=drawings[t],k=ticks[t].step;
-      return '<div style="padding:10px;background:white;border-radius:10px;line-height:1.6;color:#193c50;font-variant-numeric:tabular-nums;overflow-wrap:anywhere">'+
-        '<b>T'+t+'　'+esc(steps[k][0])+'</b>'+(typeof fig==='function'?fig():fig)+'</div>';
+      return visual.frame(t,steps[k][0],typeof fig==='function'?fig():fig);
     }};
   };
 
@@ -35,7 +35,7 @@ function replayCore(key,v,calc){
         const hit=before.indexOf(x),compact=before.replace(x,'');
         add(k,[event(0,x,'从队首到队尾并行比较 '+x),event(1,hit<0?'未命中':'槽 '+hit,hit<0?'无须移动重复项':'标出重复项，准备压紧')],
           '旧表 · 左旧右新'+line([...before],i=>i===hit)+status('写入 '+x,hit<0?'没有重复项':'移除第 '+(hit+1)+' 槽'));
-        single(k,2,q,'压紧后'+slots(compact)+status('追加 '+x,compact.length===5?'淘汰最旧项 '+compact[0]:'尾部仍有空间')+'新表'+slots(q),'out');
+        single(k,2,q,visual.history(before,q,x)+'压紧后'+slots(compact)+status('追加 '+x,compact.length===5?'淘汰最旧项 '+compact[0]:'尾部仍有空间')+'新表'+slots(q),'out');
       }else if(before){
         single(k,3,before.at(-1),side(grid('读寄存器',[before.at(-1)],1),grid('旁路',[q.at(-1)],1,()=>true))+'工作表'+slots(q),'out',[event(2,q.at(-1),'转发工作表最新值')]);
       }else{
@@ -92,8 +92,9 @@ function replayCore(key,v,calc){
         const cost=side(tile('反量化',r.inv),tile('重建',r.recon,s===3),s>=4?tile('误差平方',r.sq,s===4):'');
         const rate=side(tile('等级码长',r.length),grid('D / R / J',[r.d,r.r,r.j],3,j=>j===2));
         const header=status('跟踪',r.label)+(region&&s===0?region:'');
-        const fig=header+(s<=1?pixels:'')+(s>=1&&s<=3?transform:'')+(s>=3?cost:'')+(full?rate:'');
-        if(s===1)single(k,3,join(r.h),header+pixels+tile('行和差写入转置寄存器',r.h,true));
+        const detail=s===1?visual.butterfly(r.h,'列'):visual.rd(r.src,r.pred,r.e,r.f,r.q,r.recon,r.length,s,8);
+        const fig=header+(s<=1?pixels:'')+(s>=1&&s<=3?transform:'')+(s>=3?cost:'')+(full?rate:'')+detail;
+        if(s===1)single(k,3,join(r.h),header+pixels+visual.butterfly(r.e,'行')+tile('行和差写入转置寄存器',r.h,true));
         const other=[];
         if(s===3)other.push(event(7,r.r+' bit','等级并行查码长，等待重建失真'));
         if(s===4)other.push(event(7,r.r+' bit','码长寄存器保持同一候选标签','hold'));
@@ -252,7 +253,7 @@ function replayCore(key,v,calc){
     for(const [k,m] of trace.entries()){
       const [plus,minus]=values(k);
       const ev=[event(0,'地址 '+k+' / '+(31-k),'从行缓存两端向内读取'),event(1,plus,'偶支路求和','out'),event(2,minus,'奇支路求差','out')];
-      add(k,ev,grid('行缓存 0～31',m.a,8,i=>i===k||i===31-k)+side(grid('和',[plus],1),grid('差',[minus],1))+status('配对位置',steps[k][1]));
+      add(k,ev,grid('行缓存 0～31',m.a,8,i=>i===k||i===31-k)+visual.butterfly([m.a[k],m.a[31-k]],'镜像对')+status('配对位置',steps[k][1]));
     }
     return finish(['镜像读','加法','减法'],'每拍取一个镜像对，加法和减法并行。');
   }
@@ -301,7 +302,7 @@ function replayCore(key,v,calc){
         fig=grid('原值 / 87 倍 / 4 倍',values(k-s),3);
         if(s)fig+=grid('相减得 83 倍',values(k-s+1),1);
       }else{
-        fig=side(grid('列输入',[m.a,m.b],1),...n(s+1,i=>grid(names[i],values(k-s+i),1,()=>i===s)));
+        fig=side(grid('列输入',[m.a,m.b],1),...n(s+1,i=>grid(names[i],values(k-s+i),1,()=>i===s)))+visual.butterfly([m.a,m.b],'列输入');
       }
       single(k,s,join(values(k)),fig+status(steps[k][0],steps[k][1]),s===2?'out':'work');
     }

@@ -62,7 +62,7 @@ if(typeof module!=='undefined')module.exports.stepIndex=stepIndex;
 function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
   const sample=key==='17/0';
   const source=base.runs?(variant?base.alternate:base):variant===2?base:liveExample(key,variant);
-  const model=sample?rdModel(source,settings.lambda):source;
+  const model=sample?rdModel(source,settings.lambda):base.runs?{...source,projection:settings.projection}:source;
   if(sample){model.track=settings.track;model.scale=settings.scale;model.projection=settings.projection}
   const suffix=base.runs?(variant?'-horizontal':''):['-a','-b','-ref'][variant];
   const figure=document.createElement('figure');
@@ -71,7 +71,9 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
   figure.id=caseID;
   const names=model.nodes,edges=model.trace?[]:route.filter((x,i)=>i%2);
   const view=cycleView(model.events,names.length);
-  const timing=key==='15/2'?stallTiming(model,view):null;
+  const stalls=key==='15/2';
+  let timing=stalls?stallTiming(model,view):eventTiming(key,model,view);
+  const choices=model.runs?['竖直边界','水平边界']:stalls?['A · 8 点','B · 4 点','原题']:['输入 A','输入 B','原题'];
   let style=settings.style??'spec';
   const {steps}=model;
   const story=storyFor(key,variant,model);
@@ -117,9 +119,9 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
     timingWidth=stripe.clientWidth||timingWidth||800;
     stripe.innerHTML=timing.paint(t,style,Math.max(224,timingWidth));
     stripe.querySelector('.stOps').insertAdjacentHTML('afterend','<section class="stInputs"><button data-run="1">'+demo.querySelector('.cycleControls .localControls button').textContent+'</button>'+
-      ['A · 8 点','B · 4 点','原题'].map((n,i)=>'<button data-input="'+i+'" aria-pressed="'+(i===variant)+'">'+n+'</button>').join('')+'</section>');
+      choices.map((n,i)=>'<button data-input="'+i+'" aria-pressed="'+(i===variant)+'">'+n+'</button>').join('')+'</section>');
   }
-  if(timing){
+  {
     demo.querySelector('.samples summary').textContent='接口时序 · 点击采样沿回看';
     const panel=demo.querySelector('.cycleControls');
     new MutationObserver(()=>{
@@ -131,15 +133,8 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
   }
   const next=(times,t)=>times.find(x=>x>t)??times[0];
   const player=clockPanel(demo.querySelector('.cycleControls'),view.last,t=>{
-    const count=Math.min(view.last+1,innerWidth<670?3:5);
-    const left=Math.max(0,Math.min(view.last-count+1,t-Math.floor(count/2)));
-    const ticks=Array.from({length:count},(_,j)=>left+j);
-    const frames=ticks.map(view.at),now=frames[t-left];
-    stripe.style.setProperty('--ticks',count);
-    if(timing)paintTiming(t);
-    else stripe.innerHTML='<div><b>时钟</b>'+ticks.map(x=>'<button data-time="'+x+'" class="'+(x===t?'here':'')+'">T'+x+'</button>').join('')+'</div>'+
-      names.map((name,i)=>'<div><b>'+esc(name)+(edges[i]?'<br>→ '+esc(edges[i]):'')+'</b>'+frames.map((f,j)=>
-        '<span data-state="'+(f[i]?.[5]||'idle')+'" class="'+(ticks[j]===t?'here':'')+'">'+esc(f[i]?.[3]??'·')+'</span>').join('')+'</div>').join('');
+    const now=view.at(t);
+    paintTiming(t);
     draw(t);
     figure.dataset.tick=t;
     if(sample)root.syncControl?.(figure,model,t);
@@ -170,7 +165,7 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
     demo.querySelector('.explain').innerHTML=lines||(upcoming?
       '当前无节点更新。再过 '+(upcoming[0]-t)+' 拍，'+esc(names[upcoming[2]])+' 将在 T'+upcoming[0]+' 处理 '+esc(upcoming[3])+'。':'本次推演结束。');
   },model.trace&&view.last<50?1100:650,t=>{
-    const stride=model.runs||timing?1:Math.ceil((view.last+1)/90);
+    const stride=model.runs||stalls?1:Math.ceil((view.last+1)/90);
     const marks=model.trace?important:stops;
     return Math.min(t+stride,marks.find(x=>x>t)??view.last);
   });
@@ -189,6 +184,7 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
     const slider=panel.querySelector('.rdTune input');
     slider.oninput=()=>{
       model.reprice(+slider.value);
+      timing=eventTiming(key,model,view);
       panel.querySelector('.rdTune output').textContent=slider.value;
       const next=storyFor(key,variant,model);
       figure.querySelector('.motivation').textContent=next.why;
@@ -215,7 +211,11 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
     if(ev.target.dataset.run)demo.querySelector('.cycleControls .localControls button').click();
     if(time!=null)player.go(+time);
     if(mode){style=mode;paintTiming(player.time)}
-    if(input!=null&&+input!==variant)switchTo(+input,null);
+    if(input!=null&&+input!==variant){
+      const top=stripe.getBoundingClientRect().top;
+      const replaced=switchTo(+input,model.runs?player.time:null);
+      window.scrollBy(0,replaced.querySelector('.stripe').getBoundingClientRect().top-top);
+    }
   };
   for(const [label,times] of [['下一变化',view.boundaries],['等待 / 气泡',view.waits],['查看输出',view.outputs]]){
     if(!times.length){marks.append('未标注停顿');continue}
@@ -224,19 +224,20 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
     btn.onclick=()=>player.go(next(times,player.time));
     marks.append(btn);
   }
-  if(view.last>=90&&!model.runs&&!timing)marks.append('长区间加速播放，±1 精确单步');
+  if(view.last>=90&&!model.runs&&!stalls)marks.append('长区间加速播放，±1 精确单步');
   demo.ontoggle=()=>{if(!demo.open)player.halt()};
 
   figure.dataset.scene=suffix.slice(1)||'vertical';
   function switchTo(i,t){
     player.halt();
     if(i===variant){player.go(t);return}
-    const replacement=pathFigure(route,number,base,key,i,t,{lambda:model.lambda,pane:figure.dataset.pane,track:model.track,scale:model.scale,projection:model.projection,style,from:t==null&&timing?{trace:timing,t:player.time}:null});
+    const replacement=pathFigure(route,number,base,key,i,t,{lambda:model.lambda,pane:figure.dataset.pane,track:model.track,scale:model.scale,projection:model.projection,style,from:t==null?{trace:timing,t:player.time,step:stepIndex(steps,player.time),last:view.last}:null});
     replacement.querySelector('.samples').open=demo.querySelector('.samples').open;
     replacement.querySelector('.proof').open=demo.querySelector('.proof').open;
     const restoreFocus=figure.contains(figure.getRootNode().activeElement);
     figure.replaceWith(replacement);
     if(restoreFocus)replacement.querySelector('.calcPick [aria-pressed=true]').focus({preventScroll:true});
+    return replacement;
   }
   figure.seekScene=(scene,t)=>switchTo(base.runs?Number(scene==='horizontal'):scene==='a'?0:scene==='b'?1:2,t);
   {
@@ -248,7 +249,7 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
       b.setAttribute('aria-pressed',String(i===variant));
       b.onclick=()=>{
         if(i===variant)return;
-        switchTo(i,model.runs?player.time:timing?null:0);
+        switchTo(i,model.runs?player.time:stalls?null:0);
       };
       chooser.append(b);
     });
@@ -260,7 +261,7 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
       '<p>这是简化的整数变换和码字模型。只计模式与系数，省略共同的划分语法。时序沿用原图读写窗口，内部八级为教学假设。</p></details>');
   }
   if(sample)figure.sharedClock=player;
-  if(timing){
+  {
     figure.showTiming=mode=>{
       style=mode;
       demo.open=true;
@@ -268,7 +269,10 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
       paintTiming(player.time);
       stripe.scrollIntoView({block:'start'});
     };
-    if(settings.from){
+    if(settings.from&&!stalls){
+      const {step,last,t}=settings.from;
+      position=t===last?view.last:timing.finish===last+1?t:steps[Math.min(step,steps.length-1)][0];
+    }else if(settings.from){
       const {trace,t}=settings.from;
       const k=trace.jumps.findLastIndex(a=>a<=t);
       const a=trace.jumps[k]??0,b=timing.jumps[k]??0;

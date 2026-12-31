@@ -130,7 +130,69 @@ header{padding:13px 0;margin-bottom:14px}
 <a href="modules/sao/cmodel_emc_dashboard.html"><small>样点自适应偏移 / SAO</small>EMC 熵编码（SAO 目录） ↗</a>
 <a href="modules/sao/cmodel_sao_dashboard.html"><small>样点自适应偏移 / SAO</small>SAO C 模型 ↗</a></div></section>
 <div id="pager"></div><footer>Codec Lab　·　CC BY-NC 4.0　·　新版实验可离线使用，部分旧页依赖网络。</footer>
-</main></div><script>function evaluate(x, qp, lambda, p) {
+</main></div><script>
+'use strict';
+// One sampled cell per physical stage per clock. Reproject, never reschedule.
+function pipelineSvg({first,tick,stages,frames,tracks=[],mode='stage',selected,width=820}){
+  const n=frames.length;
+  if(!Number.isSafeInteger(first)||!Number.isInteger(tick)||tick<first||tick>=first+n||
+    !n||n>64||!stages.length||!['stage','group'].includes(mode)||!Number.isFinite(width)||width<180)
+    throw RangeError('Invalid pipeline window');
+  const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+  const groups=new Map();
+  for(const [i,f] of frames.entries()){
+    if(f.length!==stages.length)throw RangeError('Missing stage');
+    f.forEach((cell,s)=>{
+      if(cell==null)return;
+      const id=cell.id;
+      if(!Number.isSafeInteger(id))throw TypeError('Expected integer transaction ID');
+      if(!groups.has(id))groups.set(id,{label:cell.label,cells:Array(n).fill(null)});
+      const row=groups.get(id);
+      if(row.cells[i]||row.label!==cell.label)throw Error('Ambiguous transaction');
+      row.cells[i]={...cell,stage:s};
+    });
+  }
+  const rows=tracks.map(r=>({...r,track:true}));
+  if(mode==='stage')stages.forEach((label,s)=>rows.push({label,cells:frames.map(f=>f[s]),stage:s}));
+  else rows.push(...Array.from(groups).sort((a,b)=>a[0]-b[0]).map(pair=>pair[1]));
+  const left=width<400?80:94,w=(width-left)/n,h=44,height=34+h*rows.length;
+  const ink='#173c51';
+  const text=(x,y,v,color=ink,size=13,weight=600)=>'<text x="'+x+'" y="'+y+'" text-anchor="middle" fill="'+color+'" font-size="'+size+'" font-weight="'+weight+'">'+esc(v)+'</text>';
+  const rect=(x,y,w,h,fill,stroke='none',sw=1)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="4" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+sw+'"/>';
+  const heading=mode==='stage'?'硬件流水级':'数据组';
+  let body=text(left/2,22,heading);
+  for(let i=0;i<n;i++){
+    const active=first+i===tick,x=left+i*w;
+    body+=rect(x,0,w-1,height,active?'#ffe2a0':i%2?'#f1f6f8':'#f8fbfc')+
+      text(x+w/2,22,'T'+(first+i),active?'#854000':ink,14,750);
+  }
+  rows.forEach(({label,cells,stage,track},j)=>{
+    if(cells.length!==n)throw RangeError('Bad track length');
+    const y=34+j*h;
+    body+=text(left/2,y+26,label,track?'#496579':ink);
+    cells.forEach((cell,i)=>{
+      const x=left+i*w,t=first+i,s=stage??cell?.stage;
+      if(!cell){
+        if(stage!=null)body+='<g data-empty="'+t+'-'+stage+'">'+rect(x+3,y+3,w-6,h-6,'#eef2f4','#cdd8dd')+text(x+w/2,y+26,'空','#647786')+'</g>';
+        return;
+      }
+      const hot=cell.id!=null&&cell.id===selected;
+      const main=mode==='group'&&!track?stages[s]:cell.label;
+      const title='T'+t+' '+label+' '+(mode==='group'&&!track?main:cell.label)+' '+(cell.value??'');
+      const fill=cell.color??'#dfebef',fg=cell.color?'white':ink;
+      body+='<g role="button" tabindex="0" data-at="'+t+'"'+(cell.id==null?'':' data-group="'+cell.id+'"')+
+        (s==null?'':' data-unit="'+s+'"')+' aria-label="'+esc(title)+'"><title>'+esc(title)+'</title>'+
+        rect(x+3,y+3,w-6,h-6,fill,hot?'#ffbc29':'none',3)+
+        text(x+w/2,y+(cell.value==null?26:18),main,fg,12)+
+        (cell.value==null?'':text(x+w/2,y+33,cell.value,fg,13,700))+'</g>';
+    });
+  });
+  return '<svg xmlns="http://www.w3.org/2000/svg" class="pipelineSvg" role="group" aria-label="'+heading+'逐拍图" viewBox="0 0 '+width+' '+height+'">'+
+    '<style>.pipelineSvg g[role=button]{cursor:pointer}.pipelineSvg g[role=button]:is(:hover,:focus) rect{stroke:#ef8a24;stroke-width:3}</style>'+body+'</svg>';
+}
+if(typeof module!=='undefined')module.exports=pipelineSvg;
+
+function evaluate(x, qp, lambda, p) {
   const delta = 2 ** ((qp - 4) / 6);
   const base = Math.floor(Math.abs(x) / delta);
   const rows = [...new Set([0, base, base + 1])].map(m => {
@@ -160,6 +222,51 @@ const fields = [
 });
 let tick, data, timer, selected = 0;
 const fmt = n => n.toFixed(2);
+const scoreStrip=document.createElement('div');
+el('tip').before(scoreStrip);
+function showContributions(rows){
+  const max=Math.max(1,...rows.map(r=>r.j));
+  scoreStrip.innerHTML='<p>蓝绿色为失真 D，金色为码率代价 λR。横条越短，总代价越低。</p>'+
+    rows.map(r=>'<div style="display:grid;grid-template-columns:40px minmax(0,1fr) 80px;align-items:center;margin:6px 0"><b>'+r.level+'</b>'+
+      '<div style="display:flex;background:#ffffff1f;height:15px" aria-label="D '+fmt(r.d)+'，λR '+fmt(r.j-r.d)+'">'+
+      '<i style="width:'+100*r.d/max+'%;background:#71e2c7"></i><i style="width:'+100*(r.j-r.d)/max+'%;background:#ffc577"></i></div>'+
+      '<b style="text-align:right">'+fmt(r.j)+'</b></div>').join('');
+}
+const scalarStages=['候选生成','失真计算','码率估计','代价判决'];
+const scalarTrace=document.createElement('div');
+scalarTrace.style.cssText='overflow:auto;max-width:100%';
+el('pipe').before(scalarTrace);
+scalarTrace.insertAdjacentHTML('beforebegin','<p>每格第一行是输入序号，第二行依次显示原系数、最小失真、最小码长和最终等级。最小失真与最小码长可能来自不同候选。点击有效格，展开该拍所有候选。</p>');
+function drawScalarTrace(){
+  const w=scalarTrace.clientWidth||820;
+  const count=Math.min(8,Math.max(2,Math.floor((w-94)/84)));
+  const first=Math.max(0,Math.min(8-count,tick-Math.floor(count/2)));
+  const frames=Array.from({length:count},(_,i)=>pipeline(data,first+i).map((item,s)=>{
+    if(!item)return null;
+    const id=first+i-s;
+    const value=[item.x,fmt(Math.min(...item.rows.map(r=>r.d))),fmt(Math.min(...item.rows.map(r=>r.r))),item.best.level][s];
+    return {id,label:'#'+id,value,color:['#0c6b68','#255893','#9e4f17','#6e478f'][id-1]};
+  }));
+  scalarTrace.innerHTML=pipelineSvg({first,tick,frames,stages:scalarStages,selected:tick-selected,width:Math.max(262,w)});
+}
+function pickScalarCell(event){
+  const cell=event.target.closest('[data-unit]');
+  if(!cell)return;
+  stopPlay();
+  tick=+cell.dataset.at;
+  selected=+cell.dataset.unit;
+  draw();
+  if(event.type==='keydown')scalarTrace.querySelector('[data-unit="'+selected+'"][data-at="'+tick+'"]').focus();
+}
+scalarTrace.onclick=pickScalarCell;
+scalarTrace.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();pickScalarCell(e)}};
+let scalarWidth=0;
+new ResizeObserver(()=>{
+  if(scalarTrace.clientWidth&&scalarWidth!==scalarTrace.clientWidth){
+    scalarWidth=scalarTrace.clientWidth;
+    drawScalarTrace();
+  }
+}).observe(scalarTrace);
 function resetLab(){
   stopPlay();
   tick = 0;
@@ -169,6 +276,7 @@ function resetLab(){
   });
   data = [x,-3,0,9].map(v => evaluate(v,qp,l,p));
   const {rows,best,delta} = data[0];
+  showContributions(rows);
   el('result').textContent = best.level;
   el('costs').innerHTML = rows.map(r => '<tr class="'+(r===best?'win':'')+'">'+
     [r.level,fmt(r.d),fmt(r.r),fmt(r.j)].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('');
@@ -178,7 +286,8 @@ function resetLab(){
 function draw(){
   const stages = pipeline(data,tick);
   el('pipe').replaceChildren();
-  ['候选生成','失真计算','码率估计','代价判决'].forEach((name,i)=>{
+  drawScalarTrace();
+  scalarStages.forEach((name,i)=>{
     const slot = stages[i], b = document.createElement('button');
     b.className = slot?'busy':'';
     b.setAttribute('aria-pressed',i===selected);

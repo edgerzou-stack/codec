@@ -66,10 +66,11 @@ function locate(){
     f.querySelector('.cycleControls').scrollIntoView();
     return;
   }
-  const timing=id===15&&suffix.match(/^e2-t(\d+)-(a|b|ref)-(spec|debug)$/);
+  const timing=suffix.match(/^e(\d+)-t(\d+)-(a|b|ref|horizontal|vertical)-(spec|debug)$/);
   if(timing){
-    c.$('p15-e2').seekScene(timing[2],+timing[1]);
-    c.$('p15-e2').showTiming(timing[3]);
+    const fid='p'+id+'-e'+timing[1];
+    c.$(fid)?.seekScene(timing[3],+timing[2]);
+    c.$(fid)?.showTiming(timing[4]);
     return;
   }
   const ex=suffix.match(/^e(\d+)(?:-t(\d+))?(?:-(a|b|horizontal|ref))?$/);

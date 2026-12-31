@@ -331,7 +331,7 @@ article .pixelGroups div:not(.plate){margin:0}
 .ctrlPan{display:none}
 @container(max-width:854px){.ctrlPan{display:flex;gap:4px;flex-wrap:wrap}.ctrlPan button{font-size:12px;padding:5px}}
 .controlFit .ctrlPan{display:none}
-#p15-e2 .stripe{display:block;scroll-margin-top:12px;overflow:visible}
+.pathFigure .stripe{display:block;scroll-margin-top:12px;overflow:visible}
 .stallPanel{padding:6px;background:white;color:#193b4d;border:1px solid #cbdcd9;border-radius:9px;font-variant-numeric:tabular-nums}
 .stOps,.stSteps,.stInputs{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-bottom:7px}
 .stOps strong{margin-left:auto;color:#176859;font-size:13px}
@@ -342,3 +342,17 @@ article .pixelGroups div:not(.plate){margin:0}
 .stallPanel .stRead{color:#733704;background:#fff4da;font-size:14px}
 .stallPanel .stLegend{color:#43606a;font-size:13px}
 .stallPanel .stTotal{background:#e6f5ef;color:#085847;font-size:14px;font-weight:600}
+
+.eventCodes{display:flex;flex-wrap:wrap;gap:4px 12px;max-height:112px;overflow:auto}
+.eventCodes code{font-size:12px;background:#eff5f7;padding:3px 6px;overflow-wrap:anywhere;min-width:0}
+.stallPanel .stOps,.stallPanel .stSteps,.stallPanel .stInputs{min-width:0}
+.stallPanel .stSteps button{white-space:normal;max-width:100%;overflow-wrap:anywhere}
+.stallPanel .stRead{overflow-wrap:anywhere}
+.rdSub .rpCompare{grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr))}
+.rdSub .pipelineSvg{display:block;width:100%;height:auto;cursor:default}
+.rdSub .plTools{display:flex;gap:5px;flex-wrap:wrap}
+.rdSub .plTools button{padding:5px 8px;font-size:13px}
+.rdSub .plTools [aria-pressed=true]{background:#173f51;color:white}
+.rdSub .plFocus{background:#fff4d8;color:#7e400b;padding:6px 10px}
+.rdSub .plRead{font-weight:700;color:#075852;padding:4px 0}
+.rdSub .plWhy{font-size:14px}

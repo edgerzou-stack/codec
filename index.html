@@ -333,7 +333,7 @@ article .pixelGroups div:not(.plate){margin:0}
 .ctrlPan{display:none}
 @container(max-width:854px){.ctrlPan{display:flex;gap:4px;flex-wrap:wrap}.ctrlPan button{font-size:12px;padding:5px}}
 .controlFit .ctrlPan{display:none}
-#p15-e2 .stripe{display:block;scroll-margin-top:12px;overflow:visible}
+.pathFigure .stripe{display:block;scroll-margin-top:12px;overflow:visible}
 .stallPanel{padding:6px;background:white;color:#193b4d;border:1px solid #cbdcd9;border-radius:9px;font-variant-numeric:tabular-nums}
 .stOps,.stSteps,.stInputs{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-bottom:7px}
 .stOps strong{margin-left:auto;color:#176859;font-size:13px}
@@ -344,6 +344,100 @@ article .pixelGroups div:not(.plate){margin:0}
 .stallPanel .stRead{color:#733704;background:#fff4da;font-size:14px}
 .stallPanel .stLegend{color:#43606a;font-size:13px}
 .stallPanel .stTotal{background:#e6f5ef;color:#085847;font-size:14px;font-weight:600}
+
+.eventCodes{display:flex;flex-wrap:wrap;gap:4px 12px;max-height:112px;overflow:auto}
+.eventCodes code{font-size:12px;background:#eff5f7;padding:3px 6px;overflow-wrap:anywhere;min-width:0}
+.stallPanel .stOps,.stallPanel .stSteps,.stallPanel .stInputs{min-width:0}
+.stallPanel .stSteps button{white-space:normal;max-width:100%;overflow-wrap:anywhere}
+.stallPanel .stRead{overflow-wrap:anywhere}
+.rdSub .rpCompare{grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr))}
+.rdSub .pipelineSvg{display:block;width:100%;height:auto;cursor:default}
+.rdSub .plTools{display:flex;gap:5px;flex-wrap:wrap}
+.rdSub .plTools button{padding:5px 8px;font-size:13px}
+.rdSub .plTools [aria-pressed=true]{background:#173f51;color:white}
+.rdSub .plFocus{background:#fff4d8;color:#7e400b;padding:6px 10px}
+.rdSub .plRead{font-weight:700;color:#075852;padding:4px 0}
+.rdSub .plWhy{font-size:14px}
+
+.liveDiagram .algoStep{container-type:inline-size;min-width:0;overflow-wrap:anywhere}
+.liveDiagram .algHead{position:static;display:flex;gap:10px;align-items:center;padding:4px 0 9px;height:auto;background:none;color:#153e51;font:650 15px/1.5 system-ui;white-space:normal}
+.liveDiagram .algHead strong{border-radius:4px;background:#163d4f;color:white;padding:3px 9px;font:650 14px/1.5 monospace}
+.liveDiagram .algoStep svg{min-width:0;cursor:default}
+.liveDiagram .algoStep .algPlot{display:block;width:100%;max-width:330px;min-width:0;height:auto;background:#fff;border-radius:5px}
+.liveDiagram .algPairs,.liveDiagram .algLanes>section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.liveDiagram .algLanes{border-top:1px solid #cedfdc;padding:8px 0;margin-top:5px}
+.liveDiagram .algLanes>section>div{padding:6px 8px;background:#eff6f5;color:#164654;border-radius:4px;font:600 14px/1.6 ui-monospace,monospace}
+.liveDiagram .algLanes small{display:inline-block;color:#075f5c;padding-right:10px}
+.liveDiagram .algWide{overflow:auto}
+.liveDiagram .algWide svg{min-width:478px}
+.liveDiagram .algWords{display:flex;flex-wrap:wrap;gap:5px}
+.liveDiagram .algWords>span{display:inline-grid;grid-template-columns:repeat(4,1.65em);gap:1px}
+.liveDiagram .algWords i{padding:5px 0;text-align:center;line-height:1.6;color:#173951;font:600 15px monospace}
+.liveDiagram .algWords i[aria-current=true]{box-shadow:inset 0 -3px #a44b06}
+.liveDiagram .algSeat{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.liveDiagram .algSeat>section{flex:1 1 225px;min-width:0}
+.liveDiagram .algSeat .algPlot{max-width:290px}
+.liveDiagram .algCells{overflow:auto}
+.liveDiagram .algCells>div{min-width:var(--grid-min)}
+@container(max-width:470px){
+  .liveDiagram .algPairs,.liveDiagram .algLanes>section{grid-template-columns:1fr}
+  .liveDiagram .quadTiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .liveDiagram .fillRow{gap:5px;font-size:13px}
+  .liveDiagram .timingCells span{font-size:12px}
+}
+
+/* The section overview maps logical dependencies. Clocks are reserved for
+   chapters where the source supplies timed intervals. */
+#diagram{background:#f8fbfc;color:#1e4558}
+.routeBoard{overflow-x:auto;overscroll-behavior-x:contain}
+#diagram .map{width:100%;max-width:820px;height:auto;max-height:none;margin:auto}
+#diagram .map .node rect{fill:white;stroke:#abc1ca}
+#diagram .node .value{font-weight:700;fill:#195967}
+#diagram .map .node.done rect{fill:#edf9f6;stroke:#438b81}
+#diagram .map .node.active rect{fill:#fff4db;stroke:#c17a12}
+#diagram .map .node.active .value{fill:#944107}
+#diagram .map .node:is(:hover,:focus) rect{stroke:#15518d;stroke-width:2}
+#diagram .route .edge{stroke:#376980;stroke-width:2}
+#diagram .route .returnPath{stroke:#7d4898;stroke-dasharray:6 4}
+#diagram .route .edge.hot{stroke:#c07000;stroke-width:3;stroke-dasharray:7 3}
+#diagram .route text{stroke:#f8fbfc;paint-order:stroke;stroke-width:4;stroke-linejoin:round}
+#diagram #bus{background:#133642;color:white}
+#diagram #bus div{min-width:0}
+#diagram #tracks{padding:0 0 12px;max-height:490px;background:white;font-variant-numeric:tabular-nums}
+#tracks .lane{grid-template-columns:clamp(116px,20%,180px) minmax(0,1fr);padding:3px 12px;line-height:1.4}
+#tracks .lane:nth-child(odd){background:#edf4f7}
+#tracks .ruler{position:sticky;top:0;z-index:2;background:#dae9ef;height:36px;font-weight:700}
+#tracks .ruler>div{position:relative;height:18px}
+#tracks .ruler i{position:absolute;transform:translateX(-50%);font-style:normal}
+#tracks .ruler i:first-child{transform:none}
+#tracks .ruler i:last-child{transform:translateX(-100%)}
+#tracks .rail{background:repeating-linear-gradient(90deg,#b4c7d1 0 1px,transparent 1px 12.5%);border-right:1px solid #b4c7d1}
+#tracks .bar{border-radius:1px;border-right:1px solid white;font:600 12px system-ui;color:white;text-overflow:clip}
+#tracks .bar.in{background:#056d65}
+#tracks .bar.out{background:#26599b}
+#tracks .bar.delay{background:#e3edef;color:#264358;border-top:1px solid #a0b9bf;border-bottom:1px solid #a0b9bf}
+#tracks .bar.pause{background:repeating-linear-gradient(130deg,#ffe2b4 0 4px,#ffc075 4px 7px);color:#6a330b}
+#tracks .bar.now{box-shadow:inset 0 0 0 2px #eb9316;filter:none}
+#tracks .cursor{background:#9e4001;box-shadow:0 0 0 1px #fff8}
+#detail #occupationNote{font-size:14px;color:#46636b}
+#detail #occupancy{min-height:110px;overflow:auto}
+#detail h3{margin:18px 0 6px}
+#special .bankline .plane>div{line-height:1.5;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#special .scope .plane{gap:2px}
+#special .scope .quads{gap:1px}
+#special .scope .plane>div,#special .scope .quads>div{border-radius:1px}
+#special .scope .focusCell{outline:2px solid #b67316;outline-offset:-2px}
+#special .scope .sceneMeter{height:5px;background:#d1e7e3}
+#special .sceneMeter i{display:block;background:#087366;height:100%}
+#special .signal .marker{background:#ad4805;box-shadow:0 0 0 1px white}
+#special .plotFrame{overflow:auto;max-width:100%}
+#special .plotFrame svg{display:block;width:100%;min-width:430px;max-width:720px}
+@media(max-width:680px){
+  #tracks .lane{grid-template-columns:96px minmax(0,1fr);padding:3px 8px}
+  #tracks .ruler i:nth-child(even){display:none}
+  #tracks .bar{font-size:11px}
+  #detail{padding:10px}
+}
 </style></head>
 <body><header><a href="#p6" class="brand">▥　CODEC <b>LAB</b></a><span>视频编码算法与实现</span><a href="#basics">14 个配套实验 ↓</a></header>
 <div class="shell"><aside><label for="find">22 篇算法讲义</label><input id="find" type="search" placeholder="检索章节和正文"><nav></nav></aside>
@@ -2791,15 +2885,116 @@ function calcSchedule(key,v){
 if(typeof module!=='undefined')module.exports=calcSchedule;
 
 'use strict';
+// Reusable *algorithm* marks. The caller owns the arithmetic and the clock.
+function algorithmDrawing(){
+  const ink='#133e50',teal='#00765e',orange='#ad4c0b',light='#e0edf1';
+  const txt=(x,y,s,c=ink,size=15)=>'<text x="'+x+'" y="'+y+'" text-anchor="middle" fill="'+c+'" font-size="'+size+'" font-weight="600">'+esc(String(s))+'</text>';
+  const path=(d,c=ink,w=1.6)=>'<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+w+'"/>';
+  const rect=(x,y,w,h,fill=light)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="2" fill="'+fill+'"/>';
+  const svg=(name,w,h,body)=>'<svg class="algPlot" role="img" aria-label="'+esc(name)+'" viewBox="0 0 '+w+' '+h+'"><title>'+esc(name)+'</title>'+body+'</svg>';
+  function frame(t,name,body){
+    return '<section class="algoStep"><div class="algHead"><strong>T'+t+'</strong>'+esc(name)+'</div>'+body+'</section>';
+  }
+  // Show all four arithmetic lanes. No future decision or uncomputed value is revealed.
+  function lanes(name,words){
+    return '<section class="algLanes"><b>'+esc(name)+'</b><section>'+words.map((word,i)=>
+      '<div><small>'+i+'</small>'+esc(String(word))+'</div>').join('')+'</section></section>';
+  }
+  function butterfly(a,axis){
+    const col=axis==='列',pairs=a.length===2?[[0,1]]:col?[[0,2],[1,3]]:[[0,1],[2,3]];
+    return '<section class="algPairs">'+pairs.map(([i,j],k)=>{
+      const p=a[i],q=a[j];
+      return svg(axis+'蝶形 '+k,272,110,txt(136,18,a.length===2?axis+' · 和与差':'第 '+k+' '+axis)+
+        path('M58 43H157M58 89H157M80 43L139 89M80 89L139 43',teal,2)+
+        [p,q].map((x,n)=>rect(3,28+n*46,55,30)+txt(30,49+n*46,x)).join('')+
+        [p+q,p-q].map((x,n)=>'<circle cx="169" cy="'+(43+n*46)+'" r="12" fill="'+teal+'"/>'+
+          txt(169,48+n*46,n?'−':'+','white',18)+path('M181 '+(43+n*46)+'h23',teal)+
+          rect(204,28+n*46,65,30,'#ffedc5')+txt(236,49+n*46,x,orange)).join(''));
+    }).join('')+'</section>';
+  }
+  function rd(src,pred,e,coeff,q,rec,bits,step,scale){
+    const sub=(a,b)=>a.map((x,i)=>x+' − '+b[i]+' = '+(x-b[i]));
+    if(!step)return lanes('残差 · 原值减预测',sub(src,pred));
+    if(step===1){
+      const [a,b,c,d]=e;
+      return butterfly(e,'行')+butterfly([a+b,a-b,c+d,c-d],'列');
+    }
+    if(step===2)return lanes('量化 · 就近取整',coeff.map((x,i)=>x+' ÷ '+scale+' → '+q[i]));
+    if(step===3)return lanes('重建 · 预测加恢复残差并限幅',pred.map((x,i)=>x+' → '+rec[i]+'　Δ '+(rec[i]-x)));
+    if(step===4)return lanes('失真 · 重建误差平方',src.map((x,i)=>'('+x+' − '+rec[i]+')² = '+(x-rec[i])**2));
+    return lanes('有符号等级 · 映射值加一后写码',q.map((x,i)=>{
+      const n=1+(x>0?2*x-1:-2*x);
+      return x+' → '+n.toString(2).padStart(bits[i],'0')+'　'+bits[i]+' bit';
+    }));
+  }
+  function history(before,after,newest){
+    let body=txt(134,16,'上行旧表　↓　下行新表',ink,14);
+    for(const [k,row] of [before,after].entries()){
+      const y=k?94:26;
+      for(let i=0;i<5;i++){
+        const x=27+i*54,hit=row[i]===newest;
+        body+=rect(x-23,y,46,29,hit?'#ffe1aa':light)+txt(x,y+20,row[i]??'·',hit?orange:ink);
+        if(k&&row[i]){
+          const j=before.indexOf(row[i]);
+          if(j>=0)body+=path('M'+(27+j*54)+' 55L'+x+' 92',hit?orange:teal,2);
+          else body+=txt(x,83,'新增',teal,13);
+        }
+      }
+    }
+    return svg('历史表压紧和追加',270,126,body);
+  }
+  function interval(width,cut,value){
+    const boundary=cut??width,offset=x=>10+250*x/width;
+    let body=rect(10,27,offset(boundary)-10,24,'#88dfc5')+rect(offset(boundary),27,260-offset(boundary),24,'#ffcf8c')+
+      txt(10,19,0)+txt(254,19,width);
+    if(boundary>0&&boundary<width){
+      body+=path('M'+offset(boundary)+' 22v34')+
+        txt(Math.min(220,Math.max(41,offset(boundary))),72,boundary);
+    }
+    if(value!=null){
+      const x=offset(value);
+      body+=path('M'+x+' 20v36',orange,3)+txt(135,91,'码值 '+value+(cut!=null?(value<cut?' < ':' ≥ ')+cut:''),orange);
+    }
+    return svg('当前相对区间',272,value!=null?98:boundary===width?57:78,body);
+  }
+  function trial(samples,i){
+    const best=Math.min(...samples.slice(0,i+1).map(s=>s.J));
+    const peak=Math.max(1,...samples.slice(0,i+1).map(s=>s.J)),w=248/samples.length;
+    return svg('已试掩码的代价',270,110,txt(135,17,'最低 J = '+best,teal)+path('M10 93H260')+
+      samples.slice(0,i+1).map(({J},k)=>rect(11+w*k,93-65*J/peak,w-2,65*J/peak,k===i?orange:J===best?teal:'#8faab8')+
+        (k===i?txt(10+w*(k+.5),107,k,orange,12):'')).join(''));
+  }
+  // Workload in sample coordinates, independent of wall-clock latency.
+  function region(read,total,width,active){
+    const side=16,rows=Math.ceil(total/side);
+    return svg('样本位置',256,rows*10+10,Array.from({length:total},(_,i)=>{
+      const color=i>=read?light:active&&i>=read-width?'#ecab4f':teal;
+      return rect(i%side*16,5+Math.floor(i/side)*10,15,9,color);
+    }).join(''));
+  }
+  function admission(task,t){
+    const probe=Math.min(t,task.start),first=probe+task.l,blocked=first<task.o;
+    const max=Math.max(1,first,task.o),x=v=>8+250*v/max;
+    const compare=(y,title,v,c)=>txt(135,y,title+'  T'+v,c)+rect(8,y+7,250,9)+rect(8,y+7,x(v)-8,9,c);
+    return svg('写口释放与首写比较',270,113,compare(18,'上笔释放',task.o,ink)+
+      compare(58,blocked?'若此拍发射':'已预约首写',first,blocked?orange:teal)+
+      txt(135,103,blocked?'冲突 '+(task.o-first)+' 拍':'间隔 '+(first-task.o)+' 拍',blocked?orange:teal));
+  }
+  return {frame,lanes,butterfly,rd,history,interval,trial,region,admission};
+}
+if(typeof module!=='undefined')module.exports=algorithmDrawing;
+
+'use strict';
 // The same operand snapshots feed the register trace and the selected drawing.
 function replayCore(key,v,calc){
+  const visual=(typeof module==='undefined'?algorithmDrawing:require('./algorithmDrawing.js'))();
   const [p,id]=key.split('/').map(Number),{steps,trace}=calc,ticks=[],drawings=[];
   const last=steps.length-1,values=k=>steps[k]?.[3]||[],n=(count,f)=>Array.from({length:count},(_,i)=>f(i));
   const sum=a=>a.reduce((s,x)=>s+x,0),join=a=>a.join(' · ');
   const cell=(x,on=false)=>'<span style="display:block;padding:5px 3px;text-align:center;border-radius:5px;min-width:0;overflow-wrap:anywhere;font:600 14px/1.5 system-ui;color:#153c48;background:'+(on?'#ffda9f':'#d9eee9')+'">'+esc(x??'·')+'</span>';
-  const line=(a,active=()=>false,cols=a.length)=>'<div style="display:grid;grid-template-columns:repeat('+cols+',minmax(0,1fr));gap:3px;margin:4px 0">'+a.map((x,i)=>cell(x,active(i))).join('')+'</div>';
+  const line=(a,active=()=>false,cols=a.length)=>'<section class="algCells" style="--grid-min:'+cols*Math.max(31,...a.map(x=>String(x??'·').length*8+9))+'px"><div style="display:grid;grid-template-columns:repeat('+cols+',minmax(0,1fr));gap:3px;margin:4px 0">'+a.map((x,i)=>cell(x,active(i))).join('')+'</div></section>';
   const grid=(title,a,cols,active)=>'<div style="min-width:0"><b>'+esc(title)+'</b>'+line(a,active,cols)+'</div>';
-  const side=(...parts)=>'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(122px,100%),1fr));gap:12px;align-items:center">'+parts.join('')+'</div>';
+  const side=(...parts)=>'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:12px;align-items:center">'+parts.join('')+'</div>';
   const bar=(title,num,max)=>'<div>'+esc(title)+'　<b>'+num+' / '+max+'</b><div style="height:12px;background:#dbe7eb;border-radius:5px;overflow:hidden;margin:4px 0 9px"><div style="height:100%;background:#14796f;width:'+100*Math.max(0,Math.min(1,num/max))+'%"></div></div></div>';
   const status=(a,b)=>'<div style="background:#163b49;color:white;border-radius:6px;padding:7px 12px;margin:7px 0;overflow-wrap:anywhere"><b>'+esc(a)+'</b>　'+esc(b)+'</div>';
   const event=(i,x,detail,state='work')=>[i,String(x),detail,state];
@@ -2813,8 +3008,7 @@ function replayCore(key,v,calc){
     if(!end.some(e=>e[3]==='out'))end[0][3]='out';
     return {lanes,ticks,note,paint:t=>{
       const fig=drawings[t],k=ticks[t].step;
-      return '<div style="padding:10px;background:white;border-radius:10px;line-height:1.6;color:#193c50;font-variant-numeric:tabular-nums;overflow-wrap:anywhere">'+
-        '<b>T'+t+'　'+esc(steps[k][0])+'</b>'+(typeof fig==='function'?fig():fig)+'</div>';
+      return visual.frame(t,steps[k][0],typeof fig==='function'?fig():fig);
     }};
   };
 
@@ -2827,7 +3021,7 @@ function replayCore(key,v,calc){
         const hit=before.indexOf(x),compact=before.replace(x,'');
         add(k,[event(0,x,'从队首到队尾并行比较 '+x),event(1,hit<0?'未命中':'槽 '+hit,hit<0?'无须移动重复项':'标出重复项，准备压紧')],
           '旧表 · 左旧右新'+line([...before],i=>i===hit)+status('写入 '+x,hit<0?'没有重复项':'移除第 '+(hit+1)+' 槽'));
-        single(k,2,q,'压紧后'+slots(compact)+status('追加 '+x,compact.length===5?'淘汰最旧项 '+compact[0]:'尾部仍有空间')+'新表'+slots(q),'out');
+        single(k,2,q,visual.history(before,q,x)+'压紧后'+slots(compact)+status('追加 '+x,compact.length===5?'淘汰最旧项 '+compact[0]:'尾部仍有空间')+'新表'+slots(q),'out');
       }else if(before){
         single(k,3,before.at(-1),side(grid('读寄存器',[before.at(-1)],1),grid('旁路',[q.at(-1)],1,()=>true))+'工作表'+slots(q),'out',[event(2,q.at(-1),'转发工作表最新值')]);
       }else{
@@ -2884,8 +3078,9 @@ function replayCore(key,v,calc){
         const cost=side(tile('反量化',r.inv),tile('重建',r.recon,s===3),s>=4?tile('误差平方',r.sq,s===4):'');
         const rate=side(tile('等级码长',r.length),grid('D / R / J',[r.d,r.r,r.j],3,j=>j===2));
         const header=status('跟踪',r.label)+(region&&s===0?region:'');
-        const fig=header+(s<=1?pixels:'')+(s>=1&&s<=3?transform:'')+(s>=3?cost:'')+(full?rate:'');
-        if(s===1)single(k,3,join(r.h),header+pixels+tile('行和差写入转置寄存器',r.h,true));
+        const detail=s===1?visual.butterfly(r.h,'列'):visual.rd(r.src,r.pred,r.e,r.f,r.q,r.recon,r.length,s,8);
+        const fig=header+(s<=1?pixels:'')+(s>=1&&s<=3?transform:'')+(s>=3?cost:'')+(full?rate:'')+detail;
+        if(s===1)single(k,3,join(r.h),header+pixels+visual.butterfly(r.e,'行')+tile('行和差写入转置寄存器',r.h,true));
         const other=[];
         if(s===3)other.push(event(7,r.r+' bit','等级并行查码长，等待重建失真'));
         if(s===4)other.push(event(7,r.r+' bit','码长寄存器保持同一候选标签','hold'));
@@ -3044,7 +3239,7 @@ function replayCore(key,v,calc){
     for(const [k,m] of trace.entries()){
       const [plus,minus]=values(k);
       const ev=[event(0,'地址 '+k+' / '+(31-k),'从行缓存两端向内读取'),event(1,plus,'偶支路求和','out'),event(2,minus,'奇支路求差','out')];
-      add(k,ev,grid('行缓存 0～31',m.a,8,i=>i===k||i===31-k)+side(grid('和',[plus],1),grid('差',[minus],1))+status('配对位置',steps[k][1]));
+      add(k,ev,grid('行缓存 0～31',m.a,8,i=>i===k||i===31-k)+visual.butterfly([m.a[k],m.a[31-k]],'镜像对')+status('配对位置',steps[k][1]));
     }
     return finish(['镜像读','加法','减法'],'每拍取一个镜像对，加法和减法并行。');
   }
@@ -3093,7 +3288,7 @@ function replayCore(key,v,calc){
         fig=grid('原值 / 87 倍 / 4 倍',values(k-s),3);
         if(s)fig+=grid('相减得 83 倍',values(k-s+1),1);
       }else{
-        fig=side(grid('列输入',[m.a,m.b],1),...n(s+1,i=>grid(names[i],values(k-s+i),1,()=>i===s)));
+        fig=side(grid('列输入',[m.a,m.b],1),...n(s+1,i=>grid(names[i],values(k-s+i),1,()=>i===s)))+visual.butterfly([m.a,m.b],'列输入');
       }
       single(k,s,join(values(k)),fig+status(steps[k][0],steps[k][1]),s===2?'out':'work');
     }
@@ -3132,6 +3327,7 @@ if(typeof module!=='undefined')module.exports=replayCore;
 'use strict';
 // Schedules consume the actual operands and intermediates captured by calcFront.
 function replayFront(key,v,calc){
+  const visual=(typeof module==='undefined'?algorithmDrawing:require('./algorithmDrawing.js'))();
   const {data:d,steps:s}=calc,last=s.length-1,ticks=[];
   const [chapter,id]=key.split('/').map(Number);
   const sum=a=>a.reduce((p,q)=>p+q,0),fmt=x=>+x.toFixed(3);
@@ -3429,11 +3625,12 @@ function replayFront(key,v,calc){
     if(g){
       const j=i-g.start,accent=n=>n===j?'updating':'';
       const tile=(label,a,n)=>matrix(label,j<n?['·','·','·','·']:a,j<n?'pending':accent(n));
+      const explain=visual.rd(g.a,g.p,g.r,g.t,g.l,g.rec,g.cb,j,16);
       return '<b>'+esc(g.tag)+' · 2×2</b>'+group(matrix('原块',g.a)+tile('预测',g.p,0)+tile('残差',g.r,0)+
         tile('蝶形系数',g.t,1)+tile('量化等级',g.l,2)+tile('重建',g.rec,3)+
         tile('误差平方',g.rec.map((x,k)=>(g.a[k]-x)**2),4)+tile('等级码长',g.cb,4))+
         '<div class="pixelCost"><b>D = '+(j>=4?g.d:'待重建')+'</b><b>R = '+(j>=5?g.rate+' bit':'待汇总')+
-        '</b><b>J = '+(j>=6?g.d+' + 3×'+g.rate+' = '+g.j:'待合并')+'</b></div>';
+        '</b><b>J = '+(j>=6?g.d+' + 3×'+g.rate+' = '+g.j:'待合并')+'</b></div>'+explain;
     }
     if(i<d.scores[0].start)return group(matrix('原块',d.src)+d.preds.map((p,k)=>matrix(d.labels[k],p)).join(''));
     if(name==='派生色度')return group(matrix('原亮度',d.src)+matrix('色度',values,'updating'));
@@ -3445,8 +3642,8 @@ function replayFront(key,v,calc){
   }
   function paint(t){
     const {step,events}=ticks[t];
-    return (d.scores?scoreView(step):'<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+esc(calc.title)+'" viewBox="0 0 600 220" style="display:block;width:100%;max-width:740px;margin:auto;background:#fff;border-radius:10px">'+draw(t,step)+'</svg>')+
-      '<div style="display:flex;gap:5px;flex-wrap:wrap;padding:6px 0">'+events.map(([index,value,,state])=>'<span style="padding:4px 8px;border-radius:4px;color:'+ink+';background:'+(state==='hold'?hot:state==='out'?ok:cold)+'">'+esc(lanes[index])+' · '+esc(value)+'</span>').join('')+'</div>';
+    return visual.frame(t,s[step][0],(d.scores?scoreView(step):'<section class="algWide"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+esc(calc.title)+'" viewBox="0 0 600 220" style="display:block;width:100%;max-width:740px;margin:auto;background:#fff;border-radius:10px">'+draw(t,step)+'</svg></section>')+
+      '<div style="display:flex;gap:5px;flex-wrap:wrap;padding:6px 0">'+events.map(([index,value,,state])=>'<span style="padding:4px 8px;border-radius:4px;color:'+ink+';background:'+(state==='hold'?hot:state==='out'?ok:cold)+'">'+esc(lanes[index])+' · '+esc(value)+'</span>').join('')+'</div>');
   }
   return {lanes,ticks,paint,note};
 }
@@ -3456,6 +3653,7 @@ if(typeof module!=='undefined')module.exports=replayFront;
 // The computation emits its own register operands. Every rendered state is a snapshot,
 // so stepping backward never reuses a later write or a different input's queue.
 function replayEntropy(key,v,calc){
+  const visual=(typeof module==='undefined'?algorithmDrawing:require('./algorithmDrawing.js'))();
   const {steps,trace}=calc,lanes=[],ticks=[],frames=[];
   const is=(...keys)=>keys.includes(key);
   const num=x=>typeof x==='number'?+x.toFixed(3):x;
@@ -3466,14 +3664,16 @@ function replayEntropy(key,v,calc){
   const tile=(x,state=0)=>'<span style="display:inline-grid;place-items:center;min-width:32px;min-height:34px;padding:3px 7px;border-radius:5px;background:'+colors[state]+';color:#12384b;font:600 15px/1.4 system-ui">'+fmt(num(x))+'</span>';
   const cells=(data,style=()=>0)=>'<div style="display:flex;flex-wrap:wrap;gap:4px;margin:5px 0">'+data.map((x,j)=>tile(x,style(j))).join('')+'</div>';
   const grid=(data,n,style=()=>0)=>'<div style="display:grid;grid-template-columns:repeat('+n+',minmax(0,1fr));gap:3px;margin:5px 0;max-width:'+n*65+'px">'+data.map((x,j)=>tile(x,style(j))).join('')+'</div>';
-  const bits=(word,pos=-1)=>cells([...word],i=>i===pos?2:i<pos?1:3);
+  const bits=(word,pos=-1)=>'<section class="algWords">'+Array.from({length:Math.ceil(word.length/4)},(_,k)=>
+    '<span>'+[...word.slice(k*4,k*4+4)].map((x,j)=>{
+      const i=k*4+j;
+      return '<i title="从左数第 '+(i+1)+' 位" aria-current="'+(i===pos)+'" style="background:'+colors[i===pos?2:i<pos?1:3]+'">'+fmt(x)+'</i>';
+    }).join('')+'</span>').join('')+'</section>';
   const block=(title,body)=>'<div style="min-width:0;flex:1 1 170px"><b style="color:#135854;font-size:14px">'+fmt(title)+'</b>'+body+'</div>';
   const pair=(...blocks)=>'<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">'+blocks.join('')+'</div>';
   const binary=(x,w=8)=>x.toString(2).padStart(w,'0');
   const filled=(value,limit)=>'<div style="background:#d5e2e9;border-radius:4px;overflow:hidden;height:12px;margin:4px 0"><div style="height:100%;background:#159078;width:'+100*value/limit+'%"></div></div>';
-  const strip=(x,l,r,m)=>'<div style="position:relative;display:flex;height:32px;border:1px solid #788d95;margin:8px 0">'+
-    '<span style="width:'+100*l/x+'%;background:#98e5ce"></span><span style="width:'+100*r/x+'%;background:#ffcf8c"></span>'+
-    (m===undefined?'':'<span style="position:absolute;left:'+100*m/x+'%;height:38px;top:-4px;border-left:3px solid #983920"></span>')+'</div>';
+  const strip=(x,l,r,m)=>visual.interval(x,r?l:null,m)+(r?line('区间','绿 [0, '+l+')　橙 ['+l+', '+x+')'):'');
   const bars=(values,label)=>values.map((x,i)=>'<div style="display:grid;grid-template-columns:5em minmax(40px,1fr) 5em;gap:8px;align-items:center;font-size:14px"><span>'+fmt(label(i))+'</span>'+filled(x,Math.max(1,...values))+'<b>'+fmt(num(x))+'</b></div>').join('');
   const event=(unit,value,detail,state='work')=>{
     if(!lanes.includes(unit))lanes.push(unit);
@@ -3602,7 +3802,7 @@ function replayEntropy(key,v,calc){
         let best=Infinity;
         r.trials.forEach(({q,D,R,J},i)=>{
           best=Math.min(best,J);
-          const body=pair(block('试算 '+(i+1)+' / '+r.trials.length,grid(q,2,j=>q[j]?1:0)),block('比较树',line('代价',D+' + 3×'+R+' = '+J)+line('当前最小 J',best)));
+          const body=pair(block('试算 '+(i+1)+' / '+r.trials.length,grid(q,2,j=>q[j]?1:0)),block('比较树',line('代价',D+' + 3×'+R+' = '+J)+line('当前最小 J',best)+visual.trial(r.trials,i)));
           emit(i===r.trials.length-1?s:s-1,body,result('掩码枚举',i,'仅枚举非零项的保留组合'),result('失真与码长',D+' / '+R,'按掩码重建再估费'),result('最小代价',best,i===r.trials.length-1?hw:'比较后保留较小值'));
         });
       }else if(label==='组提交'){
@@ -3618,9 +3818,9 @@ function replayEntropy(key,v,calc){
         const inverse=!!r.q;
         const [a,b,c,d]=inverse?r.q.map(x=>x*12):r.diff;
         const row=[a+b,a-b,c+d,c-d];
-        const body=pair(block(inverse?'逆量化':'行输入',grid([a,b,c,d],2)),block('行蝶形',grid(row,2,()=>2)));
+        const body=pair(block(inverse?'逆量化':'行输入',grid([a,b,c,d],2)),block('行蝶形',grid(row,2,()=>2)))+visual.butterfly([a,b,c,d],'行');
         emit(s-1,body,result('行蝶形',vec(row),'行内相加与相减，锁存到转置寄存器'),...(inverse?[result('码长器',vec(r.q),'并行统计等级符号和前缀')]:[]));
-        emit(s,pair(block('转置读出',grid(row,2)),block(label,grid(data,2,()=>1)))+(inverse?line('预测值',vec(r.pred)):''),result('列蝶形',vec(data),formula));
+        emit(s,visual.butterfly(row,'列')+pair(block('转置读出',grid(row,2)),block(label,grid(data,2,()=>1)))+(inverse?line('预测值',vec(r.pred)):''),result('列蝶形',vec(data),formula));
       }else if(label.endsWith(' 计费')){
         charges.push(data[2]);selected.push(label.split(' 计费')[0]);
         emit(s,bars(charges,i=>selected[i])+line('本次 D / R / J',vec(data)),result('平方和',data[0]),result('码长汇总',data[1]),result('代价寄存器',data[2]));
@@ -3653,12 +3853,13 @@ function replayEntropy(key,v,calc){
       ticks.at(-1).events.push(result('结果锁存','有效',calc.result,'out'));
     }
   });
-  return {lanes,ticks,note,paint:t=>'<div style="padding:12px;color:#173845;background:#f6f9fb;border-radius:9px;font-size:15px;line-height:1.6;overflow-wrap:anywhere">'+frames[t]+'</div>'};
+  return {lanes,ticks,note,paint:t=>visual.frame(t,steps[ticks[t].step][0],frames[t])};
 }
 if(typeof module!=='undefined')module.exports=replayEntropy;
 
 'use strict';
 function replaySchedule(key,v,calc){
+  const visual=(typeof module==='undefined'?algorithmDrawing:require('./algorithmDrawing.js'))();
   const [page,id]=key.split('/').map(Number);
   const {data,steps}=calc,ticks=[],w=data.width;
   const range=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
@@ -3668,7 +3869,7 @@ function replaySchedule(key,v,calc){
   const strip=(label,value,max)=>'<div class="fillRow"><b>'+label+'</b><progress value="'+value+'" max="'+max+'"></progress> '+value+' / '+max+'</div>';
   const ev=(i,value,detail,state='work')=>[i,String(value),detail,state];
   const put=(step,events)=>ticks.push({step,events});
-  const done=(lanes,paint,note)=>({ticks,lanes,paint,note});
+  const done=(lanes,paint,note)=>({ticks,lanes,paint:t=>visual.frame(t,steps[ticks[t].step][0],paint(t)),note});
   if(page===5){
     const {size,area,parent,trigger,unlock}=data;
     if(id===2){
@@ -3738,7 +3939,12 @@ function replaySchedule(key,v,calc){
     });
     return done(['入口','握手计数','冻结计数','末项写口'],t=>{
       const x=records[t];
-      return strip('有效输入',x.valid,total)+cells(patterns.length,patterns.length,k=>item('停 '+Math.min(patterns[k],Math.max(0,x.lost-patterns.slice(0,k).reduce((a,b)=>a+b,0))),x.stalled&&k===x.index-1?'reading':k<x.index?'written':''))+
+      const progress=t<end?x.valid*w:count(t,end+8,records.length)*w;
+      const region=t<end?Math.floor(Math.max(0,progress-1)/256):0;
+      const shown=progress-region*256;
+      return '<section class="algSeat"><section>'+visual.region(shown,256,w,t<end?!x.stalled:shown>0)+
+        '</section><section><b>'+(t<end?'线性输入 · 第 '+(region+1)+' 个 256 点区间':'末块 QT 写回')+'</b><br>'+shown+' / 256 点　每行 16 点'+
+        '<br>橙色为本拍传输，绿色为之前已传输。</section></section>'+strip('有效输入',x.valid,total)+cells(patterns.length,patterns.length,k=>item('停 '+Math.min(patterns[k],Math.max(0,x.lost-patterns.slice(0,k).reduce((a,b)=>a+b,0))),x.stalled&&k===x.index-1?'reading':k<x.index?'written':''))+
         strip('末块写回',count(t,end+8,records.length),256/w)+'拍末有效占比 '+x.valid+' / '+(t+1)+' = '+(100*x.valid/(t+1)).toFixed(2)+'%';
     },'按接收样本数触发冻结，末组读完后第八拍开始写。');
   }
@@ -3775,10 +3981,10 @@ function replaySchedule(key,v,calc){
       const r=a[j];return item(r.addr+'～'+(r.addr+(r.end-r.first)*w-1),t>=r.end?'written':t>=r.first?'reading':t>=r.addr/w?'issued':'');
     })+strip('写回组数',a.reduce((n,r)=>n+count(t,r.first,r.end),0),a.reduce((n,r)=>n+r.end-r.first,0))).join(''),'蓝色在途，黄色正在写，绿色已写完。各模式独立。');
   }
-  return portReplay(key,calc);
+  return portReplay(key,calc,visual);
 }
 
-function portReplay(key,calc){
+function portReplay(key,calc,visual){
   const {rows,width}=calc.data,compare=rows.length===2,mask=key==='18/2';
   const labels=compare?['甲','乙']:[''],ticks=[],steps=calc.steps;
   const end=Math.max(...rows.map(a=>a.at(-1).end))+(mask?2:0);
@@ -3834,12 +4040,12 @@ function portReplay(key,calc){
       const gap=jobs.reduce((n,r)=>n+Math.max(0,Math.min(r.start,t+1)-r.i),0);
       const summary=task?'T'+(wait?t:task.start)+' + '+task.l+' = '+((wait?t:task.start)+task.l)+(wait?' < ':' ≥ ')+task.o:'读完，排空中';
       const masks=mask?'<div>返回有效位　'+valid.toString(2).padStart(11,'0')+'</div>':'';
-      return '<div class="portJob"><b>'+labels[k]+' 入口 '+name(task)+'</b>　'+(wait?'暂停 '+(task.start-t)+' 拍':task?'读取 '+(t-task.start+1)+' / '+task.d:'输入关闭')+
+      return '<div class="portJob"><section class="algSeat">'+(task?'<section>'+visual.admission(task,t)+'</section>':'')+'<section><b>'+labels[k]+' 入口 '+name(task)+'</b>　'+(wait?'暂停 '+(task.start-t)+' 拍':task?'读取 '+(t-task.start+1)+' / '+task.d:'输入关闭')+
         '　累计停发 '+gap+' 拍<div class="timingCells" style="--n:11">'+jobs.map(slot).join('')+'</div>'+
-        '<div>首写比较　'+summary+'</div><div>写口 '+name(write)+'　'+(write?(t-write.a+1)+' / '+write.d+' 组':'无返回')+'　拍末未决 '+pending+' 项</div>'+masks+'</div>';
+        '<div>首写比较　'+summary+'</div><div>写口 '+name(write)+'　'+(write?(t-write.a+1)+' / '+write.d+' 组':'无返回')+'　拍末未决 '+pending+' 项</div>'+masks+'</section></section></div>';
     }).join('');
   }
-  return {ticks,lanes,paint,note:'粉色为冻结的队首，蓝色为在途项，黄色为写回项，绿色为已完成项。区间右端不计入。'};
+  return {ticks,lanes,paint:t=>visual.frame(t,steps[ticks[t].step][0],paint(t)),note:'粉色为冻结的队首，蓝色为在途项，黄色为写回项，绿色为已完成项。区间右端不计入。'};
 }
 if(typeof module!=='undefined')module.exports=replaySchedule;
 
@@ -4027,6 +4233,129 @@ function stallTiming(model,view){
 if(typeof module!=='undefined')module.exports=stallTiming;
 
 'use strict';
+// Project recorded events. Absence means "no observation", not zero or a
+// reset. Only schedule models with explicit port semantics get enables.
+function eventTiming(key,model,view){
+  const render=typeof module==='undefined'?timingSvg:require('./timingSvg.js');
+  const length=view.last+1,range=Array.from({length},(_,i)=>i);
+  const frames=range.map(view.at),rows=[],intervals=[],legends=[];
+  const escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+  const bits=(name,test,mark=false)=>rows.push({name,type:'bit',mark,values:range.map(t=>Number(!!test(frames[t],t)))});
+  const bus=(name,values,phase='in')=>rows.push({name,type:'bus',values,phase,initial:null});
+  const labels=new Map(),aliases=new Map();
+  const size=v=>Array.from(v).reduce((n,c)=>n+(c.charCodeAt(0)>127?2:1),0);
+  function short(v){
+    if(v==null)return null;
+    const s=String(v);
+    if(size(s)<=5&&!/^@\d+$/.test(s))return s;
+    if(!aliases.has(s)){
+      const id='@'+(aliases.size+1);
+      aliases.set(s,id);
+      labels.set(id,s);
+    }
+    return aliases.get(s);
+  }
+  function pin(name,i){
+    const s=name.replace(/\s+/g,'');
+    if(size(s)<=10)return s;
+    legends.push('P'+i+' = '+name);
+    return 'P'+i;
+  }
+  const marks=new Map(),put=(t,name)=>{if(t>=0&&t<length&&!marks.has(t))marks.set(t,name)};
+  const ranges=type=>{
+    const a=[];
+    for(let t=0;t<length;t++)if(frames[t].some(e=>e?.[5]===type)){
+      if(a.at(-1)?.[1]===t)a.at(-1)[1]++;
+      else a.push([t,t+1]);
+    }
+    return a;
+  };
+  const holds=ranges('hold'),bubbles=ranges('bubble'),outputs=ranges('out');
+  let note;
+  if(model.runs){
+    const issue=[],lane=[];
+    for(const r of model.runs)r.groups.forEach((g,i)=>{
+      const sample={r,g,i};
+      issue[r.issue+i]=sample;
+      lane[r.first-8+i]=sample;
+    });
+    const tags=x=>x?short(x.r.name+'#'+(x.i+1)):null;
+    bits('issue',(_,t)=>issue[t],true);
+    bus('读组',range.map(t=>tags(issue[t])));
+    for(const [s,k,name] of [[0,'pred','S0 预测'],[1,'err','S1 残差'],[3,'coeff','S3 系数'],[4,'q','S4 等级'],[6,'recon','S6 重建']]){
+      bus(name,range.map(t=>short(lane[t-s]?.g[k][0])),'q');
+    }
+    bits('组写回',(_,t)=>lane[t-8],true);
+    bus('写组',range.map(t=>tags(lane[t-8])));
+    bus('组 J',range.map(t=>{
+      const x=lane[t-8];
+      return x?short((model.price??((d,r)=>d+2*r))(x.g.d,x.g.r+(x.i?0:x.r.prefix.length))):null;
+    }),'q');
+    bits('段提交',(_,t)=>{const x=lane[t-8];return x&&x.i===x.r.groups.length-1},true);
+    for(const r of model.runs){put(r.issue,'读 '+r.name);put(r.first,'返回 '+r.name)}
+    note='读写组号带候选和分段。各级显示沿后首点或首系数，组 J 汇总八点，首组含适用的前缀。';
+  }else if(model.trace&&model.nodes[0].endsWith('发射许可')){
+    for(let i=0;i+3<model.nodes.length;i+=4){
+      const p=model.nodes[i].slice(0,-4);
+      bits(p+'停发',f=>f[i]?.[5]==='hold');
+      bits(p+'读使能',f=>f[i+1]?.[5]==='work',true);
+      bus(p+'读任务',frames.map(f=>f[i]?.[5]==='work'?short(f[i][3]):null));
+      bus(p+'读组',frames.map(f=>f[i+1]?.[5]==='work'?short(f[i+1][3].replace('组 ','')):null));
+      bus(p+'未决数',frames.map(f=>f[i+2][3]),'q');
+      bits(p+'写使能',f=>f[i+3]?.[5]==='out',true);
+      bus(p+'写任务',frames.map(f=>f[i+3]?.[5]==='out'?short(f[i+3][3]):null));
+      for(const [a,b,id,val,,type] of model.events)if(id===i+3&&type==='out')put(a,p+'写 '+val);
+    }
+    if(key==='18/2')bus('返回掩码',frames.map(f=>f[4][3]),'q');
+    note='读写任务按编号配对。未决数取拍末值，写口等待期间没有有效写入。';
+  }else{
+    const type=(f,state)=>f.some(e=>e?.[5]===state);
+    if(holds.length)bits('有等待',f=>type(f,'hold'));
+    if(bubbles.length)bits('有气泡',f=>type(f,'bubble'));
+    if(outputs.length)bits('有输出',f=>type(f,'out'),true);
+    model.nodes.forEach((name,i)=>{
+      const a=frames.map(f=>f[i]?.[3]??null);
+      const signal=pin(name,i);
+      if(a.every(v=>v==='0'||v==='1'))bits(signal,(_,t)=>a[t]==='1');
+      else bus(signal,a.map(short));
+    });
+    note='按上升沿对齐教学记录。事件行是各单元状态的汇总，同拍可并存。总线显示记录的数值或动作，灰区没有记录，不推断握手电平。';
+  }
+  for(const [a,b] of holds){
+    put(a,'等待');put(b,'解除');
+    if(b-a>1)intervals.push([a,b,'等待 '+(b-a)+' 拍']);
+  }
+  for(const [a,b] of bubbles){
+    put(a,'气泡');
+    if(!holds.length&&b-a>1)intervals.push([a,b,'气泡 '+(b-a)+' 拍']);
+  }
+  for(const [a] of outputs)put(a,'输出');
+  if(marks.size<3)for(const [t,title] of model.steps)put(t,title);
+  const jumps=Array.from(marks.keys()).sort((a,b)=>a-b);
+  function paint(t,mode,width){
+    const k=jumps.findIndex(n=>n>=t);
+    const i=Math.max(0,Math.min(jumps.length-4,(k<0?jumps.length:k)-2));
+    const button=(at,text)=>'<button data-time="'+at+'">'+escape(text)+'</button>';
+    const choice=(id,label)=>'<button data-style="'+id+'" aria-pressed="'+(mode===id)+'">'+label+'</button>';
+    const wave=render({rows,tick:t,width,mode,intervals,title:model.title+' · T'+t});
+    const refs=[...new Set(wave.match(/@\d+/g)||[])].filter(id=>labels.has(id));
+    const line=rows.filter(r=>r.values[t]!=null&&(r.type==='bus'||r.values[t])).map(r=>{
+      const v=r.values[t];
+      return r.name+' '+(labels.get(v)??v);
+    }).join('　');
+    return '<section class="stallPanel" data-mode="'+mode+'"><section class="stOps">'+
+      choice('spec','Spec 时序图')+choice('debug','调试波形')+
+      '<strong>T'+t+' / '+view.last+'</strong>'+button(Math.max(0,t-1),'−1')+button(Math.min(view.last,t+1),'+1')+'</section>'+
+      '<section class="stSteps">'+jumps.slice(i,i+4).map(n=>button(n,marks.get(n)+' T'+n)).join('')+'</section>'+
+      '<p class="stRead">'+escape(line||'本拍无活动记录')+'</p>'+wave+
+      '<p class="stLegend">'+note+' 圆点标记对应事件，右端终点不另计一拍。</p>'+
+      (refs.length||legends.length?'<section class="eventCodes">'+legends.concat(refs.map(id=>id+' = '+labels.get(id))).map(v=>'<code>'+escape(v)+'</code>').join('')+'</section>':'')+'</section>';
+  }
+  return {rows,paint,jumps,finish:length};
+}
+if(typeof module!=='undefined')module.exports=eventTiming;
+
+'use strict';
 // Prices in hundredths avoid drift when summing groups and segments.
 function rdModel(source,initial=2){
   const runs=source.runs.map(r=>({...r}));
@@ -4133,10 +4462,12 @@ function rdPixels(runs,groups){
   @container(max-width:540px){.rpView .rpWork{grid-template-columns:repeat(2,minmax(0,1fr))}.rpView .rpTile:last-child{grid-column:1/-1}.rpView .rpNums span{font-size:12px}.rpView .rpSource{grid-template-columns:68px 1fr;gap:8px}}
   @container(max-width:390px){.rpView .rpWork{grid-template-columns:1fr}.rpView .rpNums span{font-size:14px}}
   </style>`;
-  const types=['直流','上邻复制','左邻复制','双向均值'];
+  const labels=[...new Set(runs.map(r=>r.mode))];
+  const direction=m=>m==='H'?2:m==='V'?1:Number(m[1]);
+  const types=labels.map(m=>['直流','上邻复制','左邻复制','双向均值'][direction(m)]);
   const names=['预测','残差','行蝶形','列蝶形','量化','逆列','重建','计分','写回'];
   const sum=a=>a.reduce((x,y)=>x+y,0);
-  const modes=types.map((_,i)=>groups.filter(x=>x.r.mode==='C'+i));
+  const modes=types.map((_,i)=>groups.filter(x=>x.r.mode===labels[i]));
   const gray=v=>'rgb('+v+','+v+','+v+')';
   function heat(v){
     const k=Math.min(1,Math.abs(v)/80);
@@ -4165,15 +4496,15 @@ function rdPixels(runs,groups){
     const imageAt=(title,paths)=>'<svg viewBox="0 0 16 16" role="img" aria-label="'+title+'"><title>'+title+'</title>'+
       '<g shape-rendering="crispEdges">'+paths+'</g><rect x="'+(g.x+.12)+'" y="'+(g.y+.12)+'" width="3.76" height="1.76" fill="none" stroke="#ffc929" stroke-width=".24"/></svg>';
     const cards=modes.map((_,m)=>{
-      const other=lookup.get('C'+m+'/'+g.x+'/'+g.y);
+      const other=lookup.get(labels[m]+'/'+g.x+'/'+g.y);
       const at=other.t0+Math.max(0,stage);
-      return '<button data-at="'+at+'" data-group="'+other.t0+'" aria-pressed="'+(r.mode==='C'+m)+'">'+
-        '<b>C'+m+' · '+types[m]+'</b><span class="rpTriplet">'+['预测','残差','重建'].map((v,j)=>
-          '<span>'+imageAt('C'+m+' '+v,pictures[m][j])+v+'</span>').join('')+'</span>'+
+      return '<button data-at="'+at+'" data-group="'+other.t0+'" aria-pressed="'+(r.mode===labels[m])+'">'+
+        '<b>'+labels[m]+' · '+types[m]+'</b><span class="rpTriplet">'+['预测','残差','重建'].map((v,j)=>
+          '<span>'+imageAt(labels[m]+' '+v,pictures[m][j])+v+'</span>').join('')+'</span>'+
           '<span>首点残差 '+other.g.err[0]+' · T'+at+'</span></button>';
     }).join('');
     const predict=['上、左 32 点求均值，'+dcSum+' ÷ 32 取整','沿列向下复制上邻 '+g.top[0],
-      '沿行向右复制左邻 '+g.left[0],'('+g.top[0]+' + '+g.left[0]+' + 1) >> 1'][+r.mode[1]];
+      '沿行向右复制左邻 '+g.left[0],'('+g.top[0]+' + '+g.left[0]+' + 1) >> 1'][direction(r.mode)];
     const lengths=g.bits.map(v=>v.length);
     const firstRate=g.r+header,J=Number((g.d+lambda*firstRate).toFixed(6));
     const pairs=[0,4].flatMap(k=>{
@@ -4785,7 +5116,8 @@ function rdPipeline(state,model,t,selected,follow,color,width){
   const holes=now.pipe.flatMap((x,s)=>x?[]:['S'+s]);
   const next=now.pending[0];
   const gap=now.pipe[0]?'S0 接收 '+tag(now.pipe[0]):next?'S0 空，队首 '+tag(next)+' 在 T'+next.t0+' 进入':'S0 无新组';
-  const why=t>=40&&t<56?'T32 开始读 C0·P1，16 组到 T47 才读齐。S0 在 T40–47 空出 8 拍，S8 到 T48–55 才出现这段空拍。':
+  const full=model.runs.length===12;
+  const why=!full?'只显示本例列出的分段。段内读齐后每拍送入一组，S0 至 S8 相隔八拍。未列出的任务不计入占用。':t>=40&&t<56?'T32 开始读 C0·P1，16 组到 T47 才读齐。S0 在 T40–47 空出 8 拍，S8 到 T48–55 才出现这段空拍。':
     t>=80&&t<88?'T80–87 读口暂停，原因未知。缓存中的 C2·P1 仍逐拍送入 S0，计算核没有气泡。':
     t>=120&&t<136?'C3·P1 在 T127 读齐，T128 才进入 S0。前面的空拍继续向写回级传播。':
     t>=136&&t<168?'教学调度假设 C3·P1 写完后再发 P2。T152 开始读 P2，T160 才进入 S0。':
@@ -4796,7 +5128,7 @@ function rdPipeline(state,model,t,selected,follow,color,width){
     '跟踪 '+tag(selected)+' · T'+selected.t0+' 预测，T'+(selected.t0+8)+' 写回';
   return '<div class="rdPipeline" data-tick="'+t+'" data-mode="'+mode+'">'+
     '<div class="plTools">'+choice('stage','硬件流水级')+choice('group','数据组')+
-    scene(40,'T40 气泡')+scene(80,'T80 停发')+scene(selected.t0,'跟到 S0')+scene(selected.t0+8,'跟到 S8')+'</div>'+
+    (full?scene(40,'T40 气泡')+scene(80,'T80 停发'):scene(selected.r.issue+selected.i,'读入本组'))+scene(selected.t0,'跟到 S0')+scene(selected.t0+8,'跟到 S8')+'</div>'+
     '<div class="plRead">T'+t+'　'+gap+'　·　有效 '+occupancy+'/9　'+(holes.length?'空级 '+holes.join(' '):'满流水')+'</div>'+
     '<div class="plFocus">'+focus+'</div>'+
     '<div class="plWhy">'+why+'</div>'+
@@ -4939,7 +5271,13 @@ function scheduleViews(container,key,model,view,playerAt){
     const circuit=key==='17/0'?(typeof module==='undefined'?rdDatapath:require('./rdDatapath.js'))(runs,groups,lane,input,model):null;
     const price=model.price??((d,r)=>d+2*r);
     const interactive=circuit&&model.price;
-    const pixelsView=interactive?(typeof module==='undefined'?rdPixels:require('./rdPixels.js'))(runs,groups):null;
+    const pixelsView=interactive||!circuit?(typeof module==='undefined'?rdPixels:require('./rdPixels.js'))(runs,groups):null;
+    const projection=!circuit?(typeof module==='undefined'?rdPipeline:require('./rdPipeline.js')):null;
+    function sampleAt(t){
+      const pipe=stages.map((_,s)=>lane.get(t-s)),out=pipe[8];
+      return {pipe,read:input.get(t),pending:groups.filter(x=>x.r.issue+x.i<=t&&t<x.t0),
+        header:out&&out.i===0?out.r.prefix.length:0};
+    }
     const timeline=interactive?(typeof module==='undefined'?rdTimeline:require('./rdTimeline.js'))(runs,groups):null;
     const decision=interactive?(typeof module==='undefined'?rdDecision:require('./rdDecision.js').rdDecision):null;
     const tag=x=>x.r.name+' #'+(x.i+1);
@@ -5009,7 +5347,10 @@ function scheduleViews(container,key,model,view,playerAt){
       const extra=interactive?'<div class="rdTracking">T'+t+'　'+tag(selected)+'　'+
         (k<0?'等待预测 · T'+t0:'S'+s+' '+stages[s])+'　·　λ = '+model.lambda+'</div>'+
         pixelsView(t,selected,model.lambda)+decision(model,t,selected)+timeline(t,selected):'';
-      return extra+(circuit?circuit.paint(t,selected,target.clientWidth||820):'')+'<div class="rdInput">T'+t+'　'+reason+'</div><div class="rdSplit"><div class="rdPipe">'+stageRows+'</div>'+
+      const extraViews=projection?'<section class="rdSub">'+pixelsView(t,selected)+
+        projection(sampleAt,model,t,selected,()=>tag(selected)+' · '+stages[s],
+          x=>x.r.mode==='H'?'#09665c':x.r.mode==='V'?'#254f99':'#724399',target.clientWidth||810)+'</section>':'';
+      return extra+extraViews+(circuit?circuit.paint(t,selected,target.clientWidth||820):'')+'<div class="rdInput">T'+t+'　'+reason+'</div><div class="rdSplit"><div class="rdPipe">'+stageRows+'</div>'+
         '<div class="rdFocus">'+diagram+'<b>'+tag(selected)+'　('+g.x+','+g.y+')</b>'+
         row('原值',vec(g.src))+row('上邻',vec(g.top.slice(0,4)))+row('左邻',g.left[0]+' / '+g.left[4])+(s<0?row('等待','T'+t0+' 进入预测级'):row(stages[s],s===8?'本组已返回':vec(g[fields[s]]))+math(selected,s))+
         '<div>'+pill(t0,'从预测跟踪')+pill(t0+8,'到写回')+'</div></div></div>'+
@@ -5030,7 +5371,7 @@ function scheduleViews(container,key,model,view,playerAt){
     }
     let now=0,scrollX=0,scrollY=0;
     if(interactive&&container.dataset)container.dataset.scale=model.scale??'auto';
-    if(interactive&&container.ownerDocument){
+    if(container.ownerDocument){
       let width=0;
       new ResizeObserver(()=>{
         if(target.clientWidth&&target.clientWidth!==width){
@@ -5080,7 +5421,7 @@ function scheduleViews(container,key,model,view,playerAt){
     };
     return t=>{
       now=t;
-      const start=interactive?selected.r.issue+selected.i:selected.t0;
+      const start=selected.r.issue+selected.i;
       if((t<start&&!(interactive&&((t>=80&&start===88)||(t>=128&&start===152))))||t>selected.t0+8)pinned=false;
       if(!pinned){
         const head=runs.find(r=>t>=r.first-8&&t<r.first);
@@ -6317,7 +6658,7 @@ if(typeof module!=='undefined')module.exports.stepIndex=stepIndex;
 function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
   const sample=key==='17/0';
   const source=base.runs?(variant?base.alternate:base):variant===2?base:liveExample(key,variant);
-  const model=sample?rdModel(source,settings.lambda):source;
+  const model=sample?rdModel(source,settings.lambda):base.runs?{...source,projection:settings.projection}:source;
   if(sample){model.track=settings.track;model.scale=settings.scale;model.projection=settings.projection}
   const suffix=base.runs?(variant?'-horizontal':''):['-a','-b','-ref'][variant];
   const figure=document.createElement('figure');
@@ -6326,7 +6667,9 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
   figure.id=caseID;
   const names=model.nodes,edges=model.trace?[]:route.filter((x,i)=>i%2);
   const view=cycleView(model.events,names.length);
-  const timing=key==='15/2'?stallTiming(model,view):null;
+  const stalls=key==='15/2';
+  let timing=stalls?stallTiming(model,view):eventTiming(key,model,view);
+  const choices=model.runs?['竖直边界','水平边界']:stalls?['A · 8 点','B · 4 点','原题']:['输入 A','输入 B','原题'];
   let style=settings.style??'spec';
   const {steps}=model;
   const story=storyFor(key,variant,model);
@@ -6372,9 +6715,9 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
     timingWidth=stripe.clientWidth||timingWidth||800;
     stripe.innerHTML=timing.paint(t,style,Math.max(224,timingWidth));
     stripe.querySelector('.stOps').insertAdjacentHTML('afterend','<section class="stInputs"><button data-run="1">'+demo.querySelector('.cycleControls .localControls button').textContent+'</button>'+
-      ['A · 8 点','B · 4 点','原题'].map((n,i)=>'<button data-input="'+i+'" aria-pressed="'+(i===variant)+'">'+n+'</button>').join('')+'</section>');
+      choices.map((n,i)=>'<button data-input="'+i+'" aria-pressed="'+(i===variant)+'">'+n+'</button>').join('')+'</section>');
   }
-  if(timing){
+  {
     demo.querySelector('.samples summary').textContent='接口时序 · 点击采样沿回看';
     const panel=demo.querySelector('.cycleControls');
     new MutationObserver(()=>{
@@ -6386,15 +6729,8 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
   }
   const next=(times,t)=>times.find(x=>x>t)??times[0];
   const player=clockPanel(demo.querySelector('.cycleControls'),view.last,t=>{
-    const count=Math.min(view.last+1,innerWidth<670?3:5);
-    const left=Math.max(0,Math.min(view.last-count+1,t-Math.floor(count/2)));
-    const ticks=Array.from({length:count},(_,j)=>left+j);
-    const frames=ticks.map(view.at),now=frames[t-left];
-    stripe.style.setProperty('--ticks',count);
-    if(timing)paintTiming(t);
-    else stripe.innerHTML='<div><b>时钟</b>'+ticks.map(x=>'<button data-time="'+x+'" class="'+(x===t?'here':'')+'">T'+x+'</button>').join('')+'</div>'+
-      names.map((name,i)=>'<div><b>'+esc(name)+(edges[i]?'<br>→ '+esc(edges[i]):'')+'</b>'+frames.map((f,j)=>
-        '<span data-state="'+(f[i]?.[5]||'idle')+'" class="'+(ticks[j]===t?'here':'')+'">'+esc(f[i]?.[3]??'·')+'</span>').join('')+'</div>').join('');
+    const now=view.at(t);
+    paintTiming(t);
     draw(t);
     figure.dataset.tick=t;
     if(sample)root.syncControl?.(figure,model,t);
@@ -6425,7 +6761,7 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
     demo.querySelector('.explain').innerHTML=lines||(upcoming?
       '当前无节点更新。再过 '+(upcoming[0]-t)+' 拍，'+esc(names[upcoming[2]])+' 将在 T'+upcoming[0]+' 处理 '+esc(upcoming[3])+'。':'本次推演结束。');
   },model.trace&&view.last<50?1100:650,t=>{
-    const stride=model.runs||timing?1:Math.ceil((view.last+1)/90);
+    const stride=model.runs||stalls?1:Math.ceil((view.last+1)/90);
     const marks=model.trace?important:stops;
     return Math.min(t+stride,marks.find(x=>x>t)??view.last);
   });
@@ -6444,6 +6780,7 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
     const slider=panel.querySelector('.rdTune input');
     slider.oninput=()=>{
       model.reprice(+slider.value);
+      timing=eventTiming(key,model,view);
       panel.querySelector('.rdTune output').textContent=slider.value;
       const next=storyFor(key,variant,model);
       figure.querySelector('.motivation').textContent=next.why;
@@ -6470,7 +6807,11 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
     if(ev.target.dataset.run)demo.querySelector('.cycleControls .localControls button').click();
     if(time!=null)player.go(+time);
     if(mode){style=mode;paintTiming(player.time)}
-    if(input!=null&&+input!==variant)switchTo(+input,null);
+    if(input!=null&&+input!==variant){
+      const top=stripe.getBoundingClientRect().top;
+      const replaced=switchTo(+input,model.runs?player.time:null);
+      window.scrollBy(0,replaced.querySelector('.stripe').getBoundingClientRect().top-top);
+    }
   };
   for(const [label,times] of [['下一变化',view.boundaries],['等待 / 气泡',view.waits],['查看输出',view.outputs]]){
     if(!times.length){marks.append('未标注停顿');continue}
@@ -6479,19 +6820,20 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
     btn.onclick=()=>player.go(next(times,player.time));
     marks.append(btn);
   }
-  if(view.last>=90&&!model.runs&&!timing)marks.append('长区间加速播放，±1 精确单步');
+  if(view.last>=90&&!model.runs&&!stalls)marks.append('长区间加速播放，±1 精确单步');
   demo.ontoggle=()=>{if(!demo.open)player.halt()};
 
   figure.dataset.scene=suffix.slice(1)||'vertical';
   function switchTo(i,t){
     player.halt();
     if(i===variant){player.go(t);return}
-    const replacement=pathFigure(route,number,base,key,i,t,{lambda:model.lambda,pane:figure.dataset.pane,track:model.track,scale:model.scale,projection:model.projection,style,from:t==null&&timing?{trace:timing,t:player.time}:null});
+    const replacement=pathFigure(route,number,base,key,i,t,{lambda:model.lambda,pane:figure.dataset.pane,track:model.track,scale:model.scale,projection:model.projection,style,from:t==null?{trace:timing,t:player.time,step:stepIndex(steps,player.time),last:view.last}:null});
     replacement.querySelector('.samples').open=demo.querySelector('.samples').open;
     replacement.querySelector('.proof').open=demo.querySelector('.proof').open;
     const restoreFocus=figure.contains(figure.getRootNode().activeElement);
     figure.replaceWith(replacement);
     if(restoreFocus)replacement.querySelector('.calcPick [aria-pressed=true]').focus({preventScroll:true});
+    return replacement;
   }
   figure.seekScene=(scene,t)=>switchTo(base.runs?Number(scene==='horizontal'):scene==='a'?0:scene==='b'?1:2,t);
   {
@@ -6503,7 +6845,7 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
       b.setAttribute('aria-pressed',String(i===variant));
       b.onclick=()=>{
         if(i===variant)return;
-        switchTo(i,model.runs?player.time:timing?null:0);
+        switchTo(i,model.runs?player.time:stalls?null:0);
       };
       chooser.append(b);
     });
@@ -6515,7 +6857,7 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
       '<p>这是简化的整数变换和码字模型。只计模式与系数，省略共同的划分语法。时序沿用原图读写窗口，内部八级为教学假设。</p></details>');
   }
   if(sample)figure.sharedClock=player;
-  if(timing){
+  {
     figure.showTiming=mode=>{
       style=mode;
       demo.open=true;
@@ -6523,7 +6865,10 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
       paintTiming(player.time);
       stripe.scrollIntoView({block:'start'});
     };
-    if(settings.from){
+    if(settings.from&&!stalls){
+      const {step,last,t}=settings.from;
+      position=t===last?view.last:timing.finish===last+1?t:steps[Math.min(step,steps.length-1)][0];
+    }else if(settings.from){
       const {trace,t}=settings.from;
       const k=trace.jumps.findLastIndex(a=>a<=t);
       const a=trace.jumps[k]??0,b=timing.jumps[k]??0;
@@ -6701,7 +7046,10 @@ function operationView(){
     panel.className='scope';
     panel.innerHTML='<h3>'+title+'</h3><small>事件序号从 T=0 开始，表示图中操作顺序</small><div class="paint"></div>';
     box.append(panel);
-    const clock=clockPanel(panel,n-1,t=>panel.querySelector('.paint').innerHTML=fn(t),ms);
+    const clock=clockPanel(panel,n-1,t=>{
+      panel.querySelector('.paint').innerHTML='<div class="sceneMeter"><i style="width:'+100*(t+1)/n+'%"></i></div>'+fn(t);
+      panel.querySelector('small').textContent='事件 '+(t+1)+' / '+n+'　·　T 表示操作序号，多个操作可能落在同一硬件周期。';
+    },ms);
     clock.go(0);
   }
   if(page===1){
@@ -6754,10 +7102,16 @@ function operationView(){
     }
     show('解码缓冲　/　突发与静止画面交替',61,t=>{
       const f=frames[t];
-      const points=name=>frames.slice(0,t+1).map((v,i)=>i*10+','+(110-v[name])).join(' ');
-      return '<svg viewBox="0 0 600 120" style="display:block;width:100%;background:#11323f;border-radius:8px"><path d="M0 60 H600" stroke="#527180" stroke-dasharray="3 5"/>'+
-        '<polyline points="'+points('h')+'" fill="none" stroke="#7be7ca" stroke-width="2"/><polyline points="'+points('qp')+'" fill="none" stroke="#ffc068" stroke-width="2"/></svg>'+
-        '<p>'+f.mode+'　·　绿线 H '+f.h.toFixed(2)+'%　·　橙线 QP '+f.qp.toFixed(1)+'　·　抽取 '+f.read.toFixed(2)+' 个百分点。纵轴共用 0–100 刻度，虚线位于 50。</p>';
+      const x=i=>41+i*9,y=v=>173-v*1.4;
+      const line=(name,color)=>'<polyline points="'+frames.slice(0,t+1).map((v,i)=>x(i)+','+y(v[name])).join(' ')+'" fill="none" stroke="'+color+'" stroke-width="2.5"/>'+
+        '<circle cx="'+x(t)+'" cy="'+y(f[name])+'" r="4" fill="'+color+'"/>';
+      return '<div class="plotFrame"><svg role="img" aria-label="缓冲水位与量化参数逐帧变化" viewBox="0 0 600 205">'+
+        '<rect x="'+x(5)+'" y="32" width="117" height="141" fill="#fff0d9"/><rect x="'+x(35)+'" y="32" width="117" height="141" fill="#dcf3ee"/>'+
+        '<g font-size="15" fill="#294c5f" text-anchor="middle"><text x="143" y="21">高复杂度</text><text x="414" y="21">静止画面</text>'+
+        [0,25,50,75,100].map(v=>'<path d="M41 '+y(v)+'H581" stroke="'+(v===50?'#637988':'#c7d8dd')+'" stroke-dasharray="4 4"/><text x="18" y="'+(y(v)+5)+'">'+v+'</text>').join('')+
+        range(7).map(i=>'<text x="'+x(i*10)+'" y="193">'+i*10+'</text>').join('')+'</g>'+
+        '<path d="M'+x(t)+' 32V173" stroke="#507591"/>'+line('h','#007769')+line('qp','#b35403')+'</svg></div>'+
+        '<p>'+f.mode+'　·　绿线 H '+f.h.toFixed(2)+'%　·　橙线 QP '+f.qp.toFixed(1)+'　·　抽取 '+f.read.toFixed(2)+' 个百分点。横轴为帧号，纵轴共用 0–100 刻度，深色虚线位于 50。</p>';
     },180);
     show('逐帧偿还　/　高开销帧如何影响后续预算',21,t=>{
       const debt=240000-12000*t;
@@ -6817,90 +7171,187 @@ function renderHardware(model,startTick){
   const panel=$('hardware');
   const {title,note,frames,nodes:groups,signals:nodes,size,edges,wires,origin=0}=model;
   const kinds={reg:'寄存器',mem:'存储',mux:'选择',ctl:'控制',alu:'运算'};
-  const icons={
-    reg:'M2 1H30V27H2Z M2 13L9 19L2 25 M10 6H15V13H10Z M21 14H26V21H21Z',
-    mem:'M1 2H31V26H1Z M1 10H31 M1 18H31 M11 2V26 M21 2V26',
-    mux:'M7 1L25 7V22L7 28Z M0 7H7 M0 21H7 M25 14H32 M16 25V30',
-    alu:'M1 1H13L16 7L19 1H31L24 27H8Z M11 16H21 M16 11V21',
-    ctl:'M0 14H6L13 5H24V14H31 M6 14L13 23H24V14 M18 2L22 5L18 8'
-  };
+  const {label:caption,wire,box,path,op,reg,mux,decoder}=circuitSvg();
+  const ink='#1e4154',data='#16579a',check='#7d5098',off='#7c93a5',run='#006e64',wait='#ab4c09';
+  // Operator markings are indexed by actual netlist signal, not by the order
+  // in which the floorplan groups happen to be drawn.
+  const operators={
+    1:{1:'>',3:'<<',6:'T',10:'−',11:'<<'},
+    2:{6:'×9',7:'clip',10:'±',11:'×3'},
+    3:{2:'Δ²',3:'+',6:'λR',10:'Δ²',11:'+'},
+    4:{5:'Σ×',6:'Σ×',7:'Σ',8:'−',9:'Σ×',10:'Σ×',11:'Σ'},
+    5:{2:'J₈',5:'J₁₆',10:'J₃₂',11:'J₆₄'},
+    6:{1:'P',2:'J',9:'P',10:'J'},
+    7:{1:'÷',2:'÷',3:'±',5:'−',7:'log',8:'±',9:'×',10:'Σ'},
+    8:{2:'−',6:'−',10:'Δ²',11:'+'},
+    9:{5:'=',6:'=',7:'ENC'},
+    10:{3:'>',6:'Q',11:'min'},
+    11:{1:'MPM',2:'=',5:'⊕',7:'<<',9:'+',11:'min'},
+    12:{1:'+8',3:'L',5:'L',7:'−'},
+    13:{1:'÷8',2:'L',5:'−',10:'≥'},
+    14:{2:'L',5:'−',7:'×8',10:'ΔL'},
+    15:{2:'Σ',6:'+',10:'>>'},
+    16:{1:'+',5:'+',9:'+'},
+    18:{3:'−',4:'÷8',5:'L',6:'+'},
+    19:{1:'Q',4:'×',5:'Δ²',6:'+',8:'0',9:'x²',10:'+'},
+    20:{2:'+',3:'+',4:'Σ×',6:'−',7:'+',10:'Σ×',11:'Σ×'},
+    21:{2:'≥',4:'<<',5:'−',6:'−'},
+    22:{1:'−',2:'Σ',5:'−',6:'J',8:'+',10:'J'}
+  }[page];
+  const control=([a,b,name])=>nodes[a][0]==='ctl'||/许可|使能|就绪|允许|有效|阻塞|释放|握手|冻结|地址|选择|启动|准入|空闲|决定|计时|更新预约|切区|控制|索引|换项|到期|仲裁|完成|标签|槽号|清零|读完|确认|组号/.test(name);
+  const symbol=i=>operators[i]||'ALU';
+  const styles=`<style>
+  #hardware.logic{background:white;color:#193e51;border:1px solid #bfcfda;border-radius:10px}
+  .logic .lessonHead :is(h2,.question,summary,p){color:#173d50}
+  .logic .lessonHead small,.logic .steps summary,.logic .key b,.logic .probe .fired b{color:#006e64}
+  .logic .key strong{color:#a7490b}
+  .logic .hwControls{background:#f2f7f8}
+  .logic .hwControls .localControls button:first-child{background:#08685f;color:white}
+  .logic .schematic{background:white;overscroll-behavior-x:contain}
+  .logic .schematic svg{min-width:var(--sheet);height:auto;cursor:default}
+  .logic .schematic.wide svg{min-width:0}
+  .logic .net .halo{stroke:white;stroke-width:6}
+  .logic .net.linked .halo{stroke:#e4b1fb;stroke-width:7}
+  .logic .net .wire{stroke:#8297a5;stroke-width:1.8}
+  .logic .net.control .wire{stroke:#9f89bd;stroke-dasharray:6 3}
+  .logic .net.live .wire{stroke:#00796d;stroke-width:3}
+  .logic .net.blocked .wire{stroke:#ad4c0b}
+  .logic .net.live:not(.blocked) .pulse{stroke:#d2fff9;stroke-width:2}
+  .logic .part{--tone:#526e7f;--base:#f7fafc}
+  .logic .part[data-mode=work]{--tone:#006e64;--base:#e1f5ef}
+  .logic .part[data-mode=out]{--tone:#1a529c;--base:#e9f1fd}
+  .logic .part[data-mode=hold]{--tone:#a44708;--base:#fff2d5}
+  .logic .part[data-mode=bubble]{--tone:#a93e4b;--base:#ffebef}
+  .logic .part .unitName{font:600 16px system-ui;fill:#163b52}
+  .logic .part .sample{font:700 17px ui-monospace,monospace}
+  .logic .part[data-mode=idle] .sample{font:14px system-ui;fill:#597182}
+  .logic .part .shell{stroke:var(--tone);fill:var(--base);stroke-width:1.5}
+  .logic .part:is(.picked,:hover,:focus-visible) .shell{stroke:#7646ac;stroke-width:3}
+  .logic .key,.logic .probe,.logic .steps{border-color:#c9d8e0}
+  .logic .narrowValues div,.logic .probe span{background:#edf3f8;color:#25445a}
+  .logic .narrowValues b{color:#00685c}
+  .logic .portView{overflow:auto;overscroll-behavior-x:contain;background:#fafcfd;border:1px solid #dce7ec;margin:8px 0}
+  .logic .portView svg{display:block;width:100%;height:auto;min-width:730px}
+  .logic .portView g[role=button]{cursor:pointer}
+  .logic .portView g[role=button]:is(:hover,:focus-visible) rect{stroke:#7646ac;stroke-width:3}
+  .logic .portList{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+  .logic .portList button{font-size:12px}
+  .logic .portList button[aria-pressed=true]{background:#145486;color:white}
+  </style>`;
+  panel.classList.add('logic');
   const state=v=>({'!':'hold','~':'bubble','=':'out'}[String(v)[0]]||(v==null?'idle':'work'));
   const label={work:'●',hold:'等待',bubble:'气泡',out:'输出',idle:'—'};
   const value=v=>String(v??'').replace(/^[!~=]/,'');
-  const markers=['#7896a8','#50f0cb','#ffb461'];
+  const markers=[off,run,wait];
   const drawWire=(points,i)=>{
     const [a,b,name]=edges[i],d='M'+points.map(p=>p.join(' ')).join('L');
-    const control=nodes[a][0]==='ctl'||/许可|使能|就绪|允许|有效|阻塞|释放|握手|冻结|反馈|地址|选择/.test(name);
-    return '<g class="net'+(control?' control':'')+'" data-i="'+i+'"><title>'+esc(nodes[a][1]+' → '+name+' → '+nodes[b][1])+'</title>'+
+    return '<g class="net'+(control(edges[i])?' control':'')+'" data-i="'+i+'"><title>'+esc(nodes[a][1]+' → '+name+' → '+nodes[b][1])+'</title>'+
       '<path class="halo" d="'+d+'"/><path class="wire" d="'+d+'" marker-end="url(#pin0)"/><path class="pulse" d="'+d+'"/></g>';
   };
-  const unit=({name,x,y,h,ids})=>{
-    if(model.selector&&ids[0]===12){
-      return '<g class="assembly mux" transform="translate(306,70)">'+
-        '<path class="housing" d="M0 0L84 35V227L0 242Z"/>'+
-        '<g class="part" data-port="12" role="button" tabindex="0" aria-label="选择 C3 的完成位">'+
-        '<text x="42" y="83" text-anchor="middle" class="unitName">4 选 1</text>'+
-        '<text x="42" y="120" text-anchor="middle" class="unitName">选 C3</text>'+
-        '<text x="42" y="166" text-anchor="middle" class="sample"></text>'+
-        '<path d="M0 214H84" stroke="#54e5c3" stroke-width="3"/></g></g>';
-    }
-    const kind=nodes[ids[0]][0];
-    const shape={
-      alu:'M0 0H210V'+(h-18)+'L192 '+h+'H18L0 '+(h-18)+'Z',
-      mem:'M0 8Q105 -6 210 8V'+(h-7)+'Q105 '+(h+5)+' 0 '+(h-7)+'Z',
-      mux:'M0 0L210 12V'+(h-12)+'L0 '+h+'Z',
-      ctl:'M14 0H196L210 14V'+h+'H0V14Z',
-      reg:'M0 0H210V'+h+'H0V'+(h-10)+'L9 '+(h-16)+'L0 '+(h-22)+'Z'
-    }[kind];
-    return '<g class="assembly '+kind+'" transform="translate('+x+','+y+')"><path class="housing" d="'+shape+'"/>'+
-      '<text class="groupTitle" text-anchor="middle" x="105" y="28">'+esc(name)+'</text>'+
-      ids.map((i,j)=>{
-        const [type,signal,role]=nodes[i];
-        return '<g class="part" data-port="'+i+'" transform="translate(0,'+(40+60*j)+')" role="button" tabindex="0" aria-label="'+esc(signal+'，'+role)+'">'+
-          '<title>'+esc(kinds[type]+' · '+signal+' · '+role)+'</title>'+
-          '<path class="pinLine" d="M12 0H198"/><path class="symbol '+type+'" transform="translate(13 12) scale(.85)" d="'+icons[type]+'"/>'+
-          '<text x="48" y="20" class="unitName">'+esc(signal)+'</text>'+
-          '<text x="48" y="43" class="sample"></text></g>';
-      }).join('')+'</g>';
-  };
-  panel.innerHTML='<div class="lessonHead"><small>算法实例　/　硬件逐拍</small><h2>'+esc(title)+'</h2><p class="question">'+esc(model.question)+'</p><details><summary>输入与时序假设</summary><p>'+esc(note)+'</p></details></div>'+
+  function outline(type,i){
+    const shell=d=>'<path class="shell" d="'+d+'"/>';
+    if(type==='reg')return shell('M0 3H210V57H0Z')+path('M10 57l8 -10 8 10',data)+caption(22,30,'Q',16,data);
+    if(type==='mem')return shell('M0 3H210V57H0Z')+path('M35 3V57M0 16H35M0 30H35M0 44H35M17 3V57',data,1.1);
+    if(type==='mux')return shell('M0 3L210 6V54L0 57Z')+mux(7,30,29,40,'',check)+path('M22 4V14M1 22H7M1 38H7M36 30H41',check,1.5);
+    if(type==='ctl')return shell('M0 4H190L210 6V54L190 56H0Z')+caption(23,35,'EN',15,check);
+    // Topology uses distinct pin heights. Keep the incoming and outgoing
+    // boundary of each operator intact even at the outermost port (+/-24).
+    return shell('M0 5H35L47 7H210V53H47L35 55H0Z')+
+      path('M210 5V55','var(--tone)',1.6)+
+      '<circle cx="27" cy="30" r="16" stroke="'+data+'" fill="white" stroke-width="1.7"/>'+
+      caption(27,35,symbol(i),symbol(i).length>2?12:16,data,700);
+  }
+  const unit=({name,x,y,ids})=>'<g class="assembly" transform="translate('+x+','+y+')">'+
+    caption(105,27,name,17,ink,750)+ids.map((i,j)=>{
+      const [type,signal,role]=nodes[i];
+      return '<g class="part" data-port="'+i+'" transform="translate(0,'+(40+j*60)+')" role="button" tabindex="0" aria-label="'+esc(signal+'，'+role)+'">'+
+        '<title>'+esc(kinds[type]+' · '+signal+' · '+role)+'</title>'+outline(type,i)+
+        '<text x="121" y="24" class="unitName" text-anchor="middle">'+esc(signal)+'</text>'+
+        '<text x="121" y="45" class="sample" text-anchor="middle"></text></g>';
+    }).join('')+'</g>';
+  panel.innerHTML=styles+'<div class="lessonHead"><small>算法实例　/　硬件逐拍</small><h2>'+esc(title)+'</h2><p class="question">'+esc(model.question)+'</p><details><summary>输入与时序假设</summary><p>'+esc(note)+'</p></details></div>'+
     '<div class="hwControls"></div><div class="reason" aria-live="polite"></div>'+
-    '<div class="schematic" tabindex="0"><svg viewBox="0 0 '+size.join(' ')+'" role="group"><title>'+esc(title)+'</title><desc>① 阅读当拍计算。② 沿箭头观察并行读写。③ 选择单元检查输入与反馈。</desc>'+
+    '<div class="schematic" style="--sheet:'+Math.ceil(size[0]*.81)+'px" tabindex="0"><svg viewBox="0 0 '+size.join(' ')+'" role="group"><title>'+esc(title)+'</title><desc>① 阅读当拍计算。② 沿箭头观察并行读写。③ 选择单元检查输入与反馈。</desc>'+
     '<defs>'+markers.map((c,i)=>'<marker id="pin'+i+'" markerWidth="9" markerHeight="9" refX="8" refY="4.5" markerUnits="userSpaceOnUse" orient="auto"><path fill="'+c+'" d="M0 0L9 4.5L0 9Z"/></marker>').join('')+'</defs>'+
     '<g class="routing">'+wires.map(drawWire).join('')+'</g>'+groups.map(unit).join('')+'</svg></div>'+
-    '<div class="key">实线传数据　┄ 控制与地址　<b>● 本拍活动</b>　<strong>Ⅱ 等待</strong>　灰字为单元职责　<button class="zoom">放大图纸</button></div>'+
+    '<div class="key">实线传数据　┄ 控制与地址　<b>● 本拍活动</b>　<strong>Ⅱ 等待</strong>　灰字为单元职责　<button class="zoom">查看全图</button></div>'+
     '<div class="narrowValues"></div><div class="probe"></div><details class="steps"><summary>展开完整算例 · '+frames.length+' 拍推导</summary>'+frames.map((f,i)=>'<button><b>T'+(i+origin)+'</b> '+esc(f[2])+'</button>').join('')+'</details>';
-  if(model.selector){
-    const diagram=panel.querySelector('.schematic');
-    diagram.classList.add('arbiter');
-    diagram.querySelector('svg').insertAdjacentHTML('beforeend',
-      '<g fill="#dceff5" font-size="17"><text x="454" y="48">① 只读 C3，完成位从左到右为 P2、P1、P0</text>'+
-      '<text x="454" y="85">② 发 P2 的条件为 P1 = 1 且 P0 = 1</text>'+
-      '<text x="454" y="122" fill="#ffce84" class="gateStatus"></text>'+
-      '<text x="726" y="294" text-anchor="middle">许可</text>'+
-      '<text x="889" y="379">返回</text><text x="708" y="590">组号</text>'+
-      '<text x="388" y="540" text-anchor="middle">新和</text>'+
-      '<text x="165" y="619">③ 最后一组写回后，置 C3 的 P1 完成位</text></g>');
-  }
   const parts=all('#hardware .part').sort((a,b)=>a.dataset.port-b.dataset.port),nets=all('#hardware .net'),steps=all('#hardware .steps button');
   const probe=select('#hardware .probe'),sheet=select('#hardware .schematic');
   let selected=-1;
-  function inspectPart(t){
+  // A stable tap per chapter. Display neighbours' own sampled values, not
+  // assumed bus payloads. An unobserved port is never interpreted as a zero.
+  const firstTap={1:10,2:7,3:7,4:8,5:7,6:5,7:3,8:3,9:7,10:5,11:9,12:9,13:9,14:5,15:6,16:9,18:7,19:7,20:9,21:3,22:2}[page];
+  function localCircuit(t,i){
     const [values,active]=frames[t];
+    const [type,name,role]=nodes[i];
+    const via=edges.map((e,j)=>j);
+    const left=via.filter(j=>edges[j][1]===i),right=via.filter(j=>edges[j][0]===i);
+    const extent=Math.max(2,left.length,right.length);
+    const y=45+extent*35;
+    const sample=j=>values[j]==null?'—':label[state(values[j])]+' '+value(values[j]);
+    const color=j=>({idle:off,work:run,out:data,hold:wait,bubble:'#ad3346'})[state(values[j])];
+    const c=color(i);
+    const choices={
+      reg:()=>reg(376,y,128,'寄存器','D  →  Q',c),
+      mem:()=>box(376,y-32,128,64,c,'#edf4f8')+path('M376 '+(y-16)+'h128M376 '+(y+16)+'h128M398 '+(y-32)+'v64',c,1)+caption(451,y+5,'存储读写',16,c),
+      mux:()=>mux(376,y,128,88,'选择',c),
+      ctl:()=>decoder(376,y,128,'控制',name,c),
+      alu:()=>op(440,y,symbol(i),c,29)
+    };
+    const body=choices[type]();
+    const side=(list,direction)=>list.map((j,k)=>{
+      const [a,b,net]=edges[j],inbound=direction===1,other=inbound?a:b;
+      const yd=(k-(list.length-1)/2),yy=y+yd*70,pin=y+yd*Math.min(12,38/Math.max(1,list.length-1));
+      const start=inbound?180:700;
+      const x=type==='alu'?440-direction*Math.sqrt(29**2-(pin-y)**2):440-direction*64;
+      const bend=inbound?338-12*Math.abs(yd):542+12*Math.abs(yd);
+      const points=yy===pin?[start,yy,x,pin]:[start,yy,bend,yy,bend,pin,x,pin];
+      const trace=active.includes(j)?([a,b].some(h=>state(values[h])==='hold')?wait:run):off;
+      const route=inbound?points:yy===pin?[x,pin,start,yy]:[x,pin,bend,pin,bend,yy,start,yy];
+      const xp=inbound?6:700;
+      return '<g role="button" tabindex="0" data-touch="'+other+'" aria-label="追踪'+esc(nodes[other][1])+'">'+
+        box(xp,yy-26,174,52,color(other),'white',3)+
+        caption(xp+87,yy-5,nodes[other][1],15,ink)+caption(xp+87,yy+16,sample(other),16,color(other),700)+
+        '<g'+(control(edges[j])?' stroke-dasharray="6 3"':'')+'>'+wire(route,trace,true,active.includes(j)?2.8:1.7)+'</g>'+
+        caption(inbound?250:630,yy-7,net,14,trace,650)+'</g>';
+    }).join('');
+    const html=caption(93,23,'来源单元',15,ink)+caption(440,23,'T'+(origin+t)+'　'+name,18,ink,750)+caption(787,23,'下游单元',15,ink)+
+      side(left,1)+side(right,-1)+body+caption(440,y-50,role,16,ink)+
+      caption(440,y+63,sample(i),18,c,750)+
+      (!left.length?caption(93,y,'外部输入或初值',15,off):'')+
+      (!right.length?caption(787,y,'本级输出',15,off):'');
+    return '<div class="portView"><svg viewBox="0 0 880 '+(y*2)+'" role="group" aria-label="端口关系及各单元当拍读数">'+html+'</svg></div>';
+  }
+  function inspectPart(t){
+    const [,active]=frames[t];
     const ids=selected<0?active:edges.map((e,i)=>i).filter(i=>edges[i].slice(0,2).includes(selected));
-    probe.innerHTML=(selected<0?'<b>当拍通路</b>　点图中单元查看端口':('<button>返回当拍通路</button>　<b>'+esc(kinds[nodes[selected][0]]+' · '+nodes[selected][1]+' · '+nodes[selected][2])+'</b>'))+
+    const tapped=selected<0?firstTap:selected;
+    const keep=probe.querySelector('.portView')?.scrollLeft;
+    probe.innerHTML=(selected<0?'<b>端口追踪</b>　点选单元，查看各端当拍值。灰线未激活，— 表示未记录。':('<button>返回当拍通路</button>　<b>'+esc(kinds[nodes[selected][0]]+' · '+nodes[selected][1]+' · '+nodes[selected][2])+'</b>'))+
+      localCircuit(t,tapped)+
+      '<div class="portList">'+nodes.map((n,i)=>'<button data-touch="'+i+'" aria-pressed="'+(tapped===i)+'">'+esc(n[1])+'</button>').join('')+'</div>'+
       '<div>'+ids.map(i=>{
         const [a,b,name]=edges[i];
         return '<span class="'+(active.includes(i)?'fired':'')+'">'+esc(nodes[a][1])+' → <b>'+esc(name)+'</b> → '+esc(nodes[b][1])+'</span>';
       }).join('')+'</div>';
+    const detail=probe.querySelector('.portView');
+    detail.scrollLeft=keep??(detail.scrollWidth-detail.clientWidth)/2;
     if(selected>=0)probe.querySelector('button').onclick=()=>{selected=-1;paint(t)};
+    probe.querySelectorAll('[data-touch]').forEach(tap=>{
+      tap.onclick=()=>{
+        player.halt();
+        selected=Number(tap.dataset.touch);
+        paint(t);
+        const el=parts[selected],a=el.getBoundingClientRect(),b=sheet.getBoundingClientRect();
+        sheet.scrollLeft+=a.left-b.left+(a.width-b.width)/2;
+      };
+      if(tap.tagName==='g')tap.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();tap.onclick()}};
+    });
   }
   function paint(t){
     const [values,active,why]=frames[t];
     select('#hardware .reason').innerHTML='<b>T'+(origin+t)+'</b><span>'+esc(why)+'</span>';
-    if(model.selector)panel.querySelector('.gateStatus').textContent=
-      origin+t===151?'本拍收齐 16 组，拍末置位，T152 放行':
-      origin+t<152?'缺 P1，已收 '+values[10]+' 组，距放行还有 '+(152-origin-t)+' 拍':'P1 和 P0 都已完成，正在读取 P2';
     parts.forEach((g,i)=>{
       const v=values[i],s=state(v);
       g.dataset.mode=s;
@@ -6909,7 +7360,7 @@ function renderHardware(model,startTick){
       el.textContent=v==null?nodes[i][2]:label[s]+' '+value(v);
       el.removeAttribute('textLength');
       if(el.textContent.replace(/[^\x00-\xff]/g,'xx').length>14){
-        el.setAttribute('textLength',148);el.setAttribute('lengthAdjust','spacingAndGlyphs');
+        el.setAttribute('textLength',136);el.setAttribute('lengthAdjust','spacingAndGlyphs');
       }
     });
     all('#hardware .assembly').forEach((g,i)=>{
@@ -6941,7 +7392,7 @@ function renderHardware(model,startTick){
   });
   steps.forEach((btn,i)=>btn.onclick=()=>{player.go(i);controls.scrollIntoView({block:'start'})});
   select('#hardware .zoom').onclick=e=>{
-    e.target.textContent=sheet.classList.toggle('wide')?'适应宽度':'放大图纸';
+    e.target.textContent=sheet.classList.toggle('wide')?'恢复可读尺寸':'查看全图';
   };
   player.go(startTick===null?0:startTick-origin);
   return player;
@@ -7035,38 +7486,41 @@ function setTick(t){
 }
 function map(){
   const {nodes,links,trace}=chapter;
-  const point=i=>[150+((Math.floor(i/3)%2)?2-i%3:i%3)*300,75+Math.floor(i/3)*160];
-  const height=Math.ceil(nodes.length/3)*160;
-  paths=links.map(([a,b,name],i)=>{
-    const [x,y]=point(a),[u,v]=point(b);
-    let d,lx,ly;
-    if(x===u && Math.abs(v-y)>160){
-      const side=x+(x>450?130:-130);
-      const dir=x>450?1:-1;
-      d='M'+(x+105*dir)+' '+y+'H'+side+'V'+v+'H'+(u+107*dir);
-      return '<path class="edge" d="'+d+'" marker-end="url(#arrow)" style="stroke-dasharray:5 4"><title>'+esc(name)+'</title></path>';
-    }else if(y===v && Math.abs(x-u)===300){
-      const s=Math.sign(u-x);
-      d='M'+(x+105*s)+' '+y+'H'+(u-107*s);lx=(x+u)/2;ly=y-9;
-    }else if(x===u && Math.abs(v-y)===160){
-      const s=Math.sign(v-y);
-      d='M'+x+' '+(y+47*s)+'V'+(v-49*s);lx=x+55;ly=(y+v)/2+5;
-    }else{
-      const sy=v===y?(y>260?-1:1):Math.sign(v-y);
-      const mid=y+sy*(60+i%3*6);
-      const side=u+(u>x?-1:1)*(120+i%3*9);
-      d='M'+(x+(u>x?56:-56))+' '+(y+sy*47)+'V'+mid+'H'+side+'V'+(v+sy*22)+'H'+(u+(u>x?-107:107));
-      lx=(x+side)/2;ly=mid-4;
-      return '<path class="edge" d="'+d+'" marker-end="url(#arrow)" style="stroke-dasharray:5 4"><title>'+esc(name)+'</title></path>';
-    }
-    return '<path class="edge" d="'+d+'" marker-end="url(#arrow)"/><text x="'+lx+'" y="'+ly+'" text-anchor="middle" font-size="13" fill="#c6e3eb">'+esc(name)+'</text>';
+  // Keep main-path labels beside their links. Give each nonlocal dependency
+  // a separate return track and distinct ports at both ends.
+  const side=links.filter(([a,b])=>b!==a+1);
+  const width=580+side.length*43,height=44+nodes.length*77;
+  const cy=i=>74+i*77;
+  const yPort=(link,i)=>{
+    const ports=side.filter(([a,b])=>a===i||b===i);
+    return cy(i)+12*(ports.indexOf(link)-(ports.length-1)/2);
+  };
+  const label=(x,y,v,size=15,fill='#26495e')=>'<text x="'+x+'" y="'+y+'" text-anchor="middle" font-size="'+size+'" fill="'+fill+'">'+esc(v)+'</text>';
+  paths=links.map(link=>{
+    const [a,b,name]=link,k=side.indexOf(link);
+    const x=552+43*k,y=yPort(link,a),v=yPort(link,b);
+    const d=k<0?'M160 '+(cy(a)+24)+'V'+(cy(b)-26):'M506 '+y+'H'+x+'V'+v+'H509';
+    const description=k<0?label(216,cy(a)+44,name,14):
+      '<g transform="translate('+(x+16)+' '+((y+v)/2)+') rotate('+(v<y?-90:90)+')">'+
+      label(0,5,name,14,v<y?'#744690':'#1c5679')+'</g>';
+    return '<g class="route"><path class="edge '+(b<a?'returnPath':'')+'" d="'+d+'" marker-end="url(#arrow)"><title>'+
+      esc(nodes[a][0]+' → '+name+' → '+nodes[b][0])+'</title></path>'+description+'</g>';
   });
-  $('diagram').innerHTML='<svg class="map" role="group" aria-label="硬件数据流" viewBox="0 0 900 '+height+'"><defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#93cabb"/></marker></defs>'+paths.join('')+
-    nodes.map(([name,role,out],i)=>{
-      const [x,y]=point(i);
-      return '<g class="node" role="button" tabindex="0" transform="translate('+x+','+y+')"><rect x="-105" y="-47" width="210" height="94" rx="12"/><text text-anchor="middle" fill="#f2faf8" font-size="18" font-weight="700" y="-16">'+esc(name)+'</text><text text-anchor="middle" fill="#bcd3dd" font-size="14" y="8">'+esc(role)+'</text><text class="value" text-anchor="middle" fill="#8de8ce" font-size="14" y="30">'+esc(out)+'</text></g>';
-    }).join('')+'</svg>';
-  $('detail').innerHTML='<b>端口与反馈路径</b><p class="note">选模块跳到该数据首次经过的位置。每步表示一次逻辑操作，多个步骤可以映射到同一拍。点击连接查看两端职责。</p><div class="ports">'+links.map(([a,b,label])=>'<button>'+esc(nodes[a][0])+' → '+esc(nodes[b][0])+'　· '+esc(label)+'</button>').join('')+'</div><p id="inspect"></p>';
+  const header=label(82,23,'步骤',14)+label(179,23,'处理单元',14)+label(368,23,'当前值 / 最近结果',14)+label(556,23,'支路',14);
+  const units=nodes.map(([name,role,out],i)=>{
+    const store=/存储|缓冲|缓存|快照|暂存|队列|入口表|查表/.test(name);
+    const choose=/选|判断|判定|门控|仲裁|比较|决策/.test(name);
+    const shape=store?'M30 -15h36v30H30ZM30 -5h36M30 5h36M42 -15v30':
+      choose?'M30 -17L63 -9V9L30 17ZM19 -9H30M19 9H30M63 0H74M46 -23V-13':
+      'M32 0a16 16 0 1 0 32 0a16 16 0 1 0 -32 0M40 0H56M50 -6L56 0L50 6';
+    return '<g class="node" role="button" tabindex="0" aria-label="'+esc(name+'，'+role)+'" transform="translate(0,'+cy(i)+')">'+
+      '<rect x="8" y="-24" width="498" height="48" rx="4"/><path d="'+shape+'" fill="none" stroke="#27647a" stroke-width="2"/>'+
+      label(87,6,two(i+1),15,'#526b77')+label(180,-3,name,16)+label(180,16,role,13,'#486879')+
+      '<path d="M263 -17V17" stroke="#b4c8d2"/><text class="value" x="380" y="6" text-anchor="middle" font-size="17">'+esc(out)+'</text></g>';
+  });
+  $('diagram').innerHTML='<div class="routeBoard"><svg class="map" role="group" aria-label="算法路径和反馈" viewBox="0 0 '+width+' '+height+'" style="min-width:'+Math.ceil(width*.88)+'px"><defs><marker id="arrow" markerWidth="5" markerHeight="5" refX="5" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5Z" fill="#386179"/></marker></defs>'+
+    header+paths.join('')+units.join('')+'</svg></div>';
+  $('detail').innerHTML='<b>端口与反馈路径</b><p class="note">自上而下读主路径，右侧实线为分支，紫色虚线为回传。无连接点的交叉不相连。点单元跳到首次访问，点下方端口定位连接。每步是一次逻辑操作，多步可落在同一拍。</p><div class="ports">'+links.map(([a,b,label])=>'<button>'+esc(nodes[a][0])+' → '+esc(nodes[b][0])+'　· '+esc(label)+'</button>').join('')+'</div><p id="inspect"></p>';
   all('.ports button').forEach((btn,i)=>btn.onclick=()=>{
     stop();
     const [a,b,label]=links[i];
@@ -7097,12 +7551,20 @@ function updateMap(){
     const [a,b]=links[i];
     line.classList.toggle('hot',b===active && history.some(s=>s[0]===a));
   });
-  const board=$('diagram'), node=select('#diagram .node.active');
-  const rect=node.getBoundingClientRect(), bounds=board.getBoundingClientRect();
-  if(rect.left<bounds.left || rect.right>bounds.right)
-    board.scrollLeft+=rect.left+rect.width/2-bounds.left-bounds.width/2;
+  const board=select('.routeBoard');
+  if(board.scrollLeft>0)board.scrollLeft=0;
   $('clock').textContent='步骤 '+(tick+1)+' / '+(limit+1);
   $('caption').innerHTML='<b>'+esc(nodes[active][0])+'　'+esc(token)+'</b>'+esc(note);
+}
+// The long chart shows complete intervals. The wave window is the exact
+// Boolean occupancy of those intervals, not an inferred ready/valid bus.
+let occupancy=[];
+function drawOccupancy(){
+  const plot=$('occupancy');
+  if(!plot.clientWidth)return;
+  plot.innerHTML=timingSvg({rows:occupancy,width:Math.max(224,plot.clientWidth),tick:Math.min(tick,limit-1),title:'按区间复算的逐拍占用'});
+  $('occupationNote').textContent=tick===limit?'T'+limit+' 是完成边界。图中停在最后一拍 T'+(limit-1)+'。':
+    'T'+tick+'　高电平表示该拍处于所列区间。波形从原始区间推导，点采样沿跳拍。';
 }
 function timeline(){
   const {tracks,note}=chapter.time;
@@ -7110,21 +7572,46 @@ function timeline(){
   visible=[];
   const events=[...new Set(tracks.flatMap(t=>t.bars.flatMap(b=>b.slice(0,2))))].sort((a,b)=>a-b);
   const lanes=page===5?['CU8','CU16','CU32','CU64']:page===13||page===14?['序列 1 输入','序列 1 输出','序列 2 输入','序列 2 输出']:['输入端','计算 / 等待','输出端'];
-  $('diagram').innerHTML='<div id="bus">'+lanes.map(name=>'<div>'+name+'<b></b></div>').join('')+'</div><div id="tracks">'+tracks.map(({name,bars},i)=>
+  const axis=Array.from({length:9},(_,i)=>'<i style="left:'+100*Math.round(limit*i/8)/limit+'%">'+Math.round(limit*i/8)+'</i>').join('');
+  const ruler='<div class="lane ruler"><span>时钟 T</span><div>'+axis+'</div></div>';
+  const phase=(name,label)=>/停顿|stall/i.test(label)?'pause':page===5?(name.includes('理想')?'out':'in'):
+    (/输入/.test(name+label)?'in':/输出/.test(name+label)?'out':'delay');
+  $('diagram').innerHTML='<div id="bus">'+lanes.map(name=>'<div>'+name+'<b></b></div>').join('')+'</div><div id="tracks">'+ruler+tracks.map(({name,bars},i)=>
     '<div class="lane"><span>'+esc(name)+'</span><div class="rail">'+bars.map(([a,b,label],j)=>{
       visible.push([a,b,name,label]);
       const title=label+' ['+a+', '+b+')';
       const compact=label.startsWith('#')?label.split(' ')[0]:/停顿|Stall/.test(label)?'停':/输入/.test(label)?'入':/输出/.test(label)?'出':/运算|潜伏/.test(label)?'算':'';
       const px=(b-a)/limit*$('diagram').clientWidth*0.72;
       const tag=px>label.length*10?label:px>=compact.length*7?compact:'';
-      return '<button class="bar" title="'+esc(title)+'" aria-label="'+esc(title)+'" style="left:'+100*a/limit+'%;width:'+100*(b-a)/limit+'%;background:'+(/停顿|stall|wait/i.test(label)?'#ff998c':colors[(i+j)%5])+'">'+esc(tag)+'</button>';
+      return '<button class="bar '+phase(name,label)+'" title="'+esc(title)+'" aria-label="'+esc(title)+'" style="left:'+100*a/limit+'%;width:'+100*(b-a)/limit+'%">'+esc(tag)+'</button>';
     }).join('')+'<i class="cursor"></i></div></div>').join('')+'</div>';
   all('#diagram .bar').forEach((bar,i)=>bar.onclick=()=>jump(visible[i][0]));
-  $('detail').innerHTML='<b>时序来源与边界</b><p>'+esc(note)+' 每段按左闭右开读取。拖动进度条或点选条带定位起点，方向按钮每次移动一拍。播放较长轨迹时按比例采样。</p><button id="prevEvent">上一边界</button> <button id="nextEvent">下一边界</button><p id="inspect"></p>';
+  const bands=page===5?tracks.map(t=>t.name):[13,14].includes(page)?[...lanes,'序列 1 停顿','序列 2 停顿']:['输入','计算 / 等待','输出','显式停顿'];
+  occupancy=bands.map(name=>({name,type:'bit',values:Array(limit).fill(0)}));
+  for(const [a,b,name,label] of visible){
+    const k=phase(name,label);
+    let index=['in','delay','out','pause'].indexOf(k);
+    if(page===5)index=bands.indexOf(name);
+    if([13,14].includes(page)){
+      index=tracks.findIndex(t=>t.name===name);
+      if(k==='pause')index=4+Math.floor(index/2);
+    }
+    occupancy[index].values.fill(1,a,b);
+  }
+  occupancy=occupancy.filter(r=>r.values.includes(1));
+  const legend=page===5?'绿色为双约束，蓝色为理想调度。':'绿色输入，蓝色输出，灰色运算或潜伏，斜纹表示显式停顿。';
+  $('detail').innerHTML='<b>时序来源与边界</b><p>'+legend+esc(note)+' 每段按左闭右开读取。拖动进度条或点选条带定位起点，方向按钮每次移动一拍。播放较长轨迹时按比例采样。</p><button id="prevEvent">上一边界</button> <button id="nextEvent">下一边界</button><p id="inspect"></p>';
+  $('detail').insertAdjacentHTML('beforeend','<h3>区间占用 · 逐拍放大</h3><p id="occupationNote"></p><div id="occupancy"></div>');
+  $('occupancy').onclick=e=>{if(e.target.dataset.time!=null)jump(+e.target.dataset.time)};
+  let w=0;
+  new ResizeObserver(()=>{
+    if(w!==$('occupancy').clientWidth){w=$('occupancy').clientWidth;drawOccupancy()}
+  }).observe($('occupancy'));
   $('prevEvent').onclick=()=>jump(events.findLast(n=>n<tick)??0);
   $('nextEvent').onclick=()=>jump(events.find(n=>n>tick)??limit);
 }
 function updateTime(){
+  drawOccupancy();
   const active=[];
   const ports=all('#bus b').map(()=>[]);
   all('#diagram .bar').forEach((bar,i)=>{
@@ -7152,7 +7639,7 @@ function updateTime(){
   $('intro').textContent=course[page][1];
   $('engineering').textContent=chapter.intro;
   for(const key of ['example','check']) $(key).textContent=chapter[key];
-  $('kind').textContent=chapter.time?'原始流水时序 · 周期':'硬件数据流 · 教学轨迹';
+  $('kind').textContent=chapter.time?'原始流水时序 · 周期':'算法数据流 · 教学轨迹';
   if(chapter.time)timeline();else map();
   $('seek').max=limit;
   jump(0);
@@ -7207,6 +7694,51 @@ const fields = [
 });
 let tick, data, timer, selected = 0;
 const fmt = n => n.toFixed(2);
+const scoreStrip=document.createElement('div');
+el('tip').before(scoreStrip);
+function showContributions(rows){
+  const max=Math.max(1,...rows.map(r=>r.j));
+  scoreStrip.innerHTML='<p>蓝绿色为失真 D，金色为码率代价 λR。横条越短，总代价越低。</p>'+
+    rows.map(r=>'<div style="display:grid;grid-template-columns:40px minmax(0,1fr) 80px;align-items:center;margin:6px 0"><b>'+r.level+'</b>'+
+      '<div style="display:flex;background:#ffffff1f;height:15px" aria-label="D '+fmt(r.d)+'，λR '+fmt(r.j-r.d)+'">'+
+      '<i style="width:'+100*r.d/max+'%;background:#71e2c7"></i><i style="width:'+100*(r.j-r.d)/max+'%;background:#ffc577"></i></div>'+
+      '<b style="text-align:right">'+fmt(r.j)+'</b></div>').join('');
+}
+const scalarStages=['候选生成','失真计算','码率估计','代价判决'];
+const scalarTrace=document.createElement('div');
+scalarTrace.style.cssText='overflow:auto;max-width:100%';
+el('pipe').before(scalarTrace);
+scalarTrace.insertAdjacentHTML('beforebegin','<p>每格第一行是输入序号，第二行依次显示原系数、最小失真、最小码长和最终等级。最小失真与最小码长可能来自不同候选。点击有效格，展开该拍所有候选。</p>');
+function drawScalarTrace(){
+  const w=scalarTrace.clientWidth||820;
+  const count=Math.min(8,Math.max(2,Math.floor((w-94)/84)));
+  const first=Math.max(0,Math.min(8-count,tick-Math.floor(count/2)));
+  const frames=Array.from({length:count},(_,i)=>pipeline(data,first+i).map((item,s)=>{
+    if(!item)return null;
+    const id=first+i-s;
+    const value=[item.x,fmt(Math.min(...item.rows.map(r=>r.d))),fmt(Math.min(...item.rows.map(r=>r.r))),item.best.level][s];
+    return {id,label:'#'+id,value,color:['#0c6b68','#255893','#9e4f17','#6e478f'][id-1]};
+  }));
+  scalarTrace.innerHTML=pipelineSvg({first,tick,frames,stages:scalarStages,selected:tick-selected,width:Math.max(262,w)});
+}
+function pickScalarCell(event){
+  const cell=event.target.closest('[data-unit]');
+  if(!cell)return;
+  stopPlay();
+  tick=+cell.dataset.at;
+  selected=+cell.dataset.unit;
+  draw();
+  if(event.type==='keydown')scalarTrace.querySelector('[data-unit="'+selected+'"][data-at="'+tick+'"]').focus();
+}
+scalarTrace.onclick=pickScalarCell;
+scalarTrace.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();pickScalarCell(e)}};
+let scalarWidth=0;
+new ResizeObserver(()=>{
+  if(scalarTrace.clientWidth&&scalarWidth!==scalarTrace.clientWidth){
+    scalarWidth=scalarTrace.clientWidth;
+    drawScalarTrace();
+  }
+}).observe(scalarTrace);
 function resetLab(){
   stopPlay();
   tick = 0;
@@ -7216,6 +7748,7 @@ function resetLab(){
   });
   data = [x,-3,0,9].map(v => evaluate(v,qp,l,p));
   const {rows,best,delta} = data[0];
+  showContributions(rows);
   el('result').textContent = best.level;
   el('costs').innerHTML = rows.map(r => '<tr class="'+(r===best?'win':'')+'">'+
     [r.level,fmt(r.d),fmt(r.r),fmt(r.j)].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('');
@@ -7225,7 +7758,8 @@ function resetLab(){
 function draw(){
   const stages = pipeline(data,tick);
   el('pipe').replaceChildren();
-  ['候选生成','失真计算','码率估计','代价判决'].forEach((name,i)=>{
+  drawScalarTrace();
+  scalarStages.forEach((name,i)=>{
     const slot = stages[i], b = document.createElement('button');
     b.className = slot?'busy':'';
     b.setAttribute('aria-pressed',i===selected);
@@ -7802,10 +8336,11 @@ function locate(){
     f.querySelector('.cycleControls').scrollIntoView();
     return;
   }
-  const timing=id===15&&suffix.match(/^e2-t(\d+)-(a|b|ref)-(spec|debug)$/);
+  const timing=suffix.match(/^e(\d+)-t(\d+)-(a|b|ref|horizontal|vertical)-(spec|debug)$/);
   if(timing){
-    c.$('p15-e2').seekScene(timing[2],+timing[1]);
-    c.$('p15-e2').showTiming(timing[3]);
+    const fid='p'+id+'-e'+timing[1];
+    c.$(fid)?.seekScene(timing[3],+timing[2]);
+    c.$(fid)?.showTiming(timing[4]);
     return;
   }
   const ex=suffix.match(/^e(\d+)(?:-t(\d+))?(?:-(a|b|horizontal|ref))?$/);

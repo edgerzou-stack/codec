@@ -4,8 +4,12 @@ import {existsSync,readFileSync,writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {parseArgs} from 'node:util';
-const {values:opts}=parseArgs({options:{case:{type:'string'},width:{type:'string',multiple:true}}});
+const {values:opts}=parseArgs({options:{chapter:{type:"string"},case:{type:'string'},width:{type:'string',multiple:true}}});
 const focus=opts.case!==undefined;
+// Mount only the requested chapter. Each invocation owns a fresh browser.
+const subset=opts.chapter===undefined?null:[Number(opts.chapter)];
+if(subset)assert.ok(!focus && Number.isInteger(subset[0]) && subset[0]>=1 && subset[0]<=22);
+const expected={routes:181,switches:362,maps:14,intervals:477,flows:1644,scenes:16,sections:143};
 if(focus || opts.width!==undefined){
   assert.match(opts.case??'',/^p([1-9]|1[0-9]|2[0-2])-e(0|[1-9]\d?)$/,'use --case p6-e0 --width 375');
   assert.ok(opts.width?.length,'specify --width');
@@ -49,7 +53,8 @@ function call(method,params={},sessionId){
   });
 }
 try{
-  const {targetId}=await call('Target.createTarget',{url:'about:blank'});
+  const {targetInfos}=await call('Target.getTargets');
+  const {targetId}=targetInfos.find(t=>t.type==='page'&&t.url==='about:blank')??await call('Target.createTarget',{url:'about:blank'});
   const {sessionId}=await call('Target.attachToTarget',{targetId,flatten:true});
   const send=(m,p)=>call(m,p,sessionId);
   const inspect=async expression=>{
@@ -63,16 +68,16 @@ try{
   const width=focus?Number(opts.width[0]):1440;
   await send('Emulation.setDeviceMetricsOverride',{width,height:focus?1000:1100,deviceScaleFactor:1,mobile:width<500});
   const index=new URL('../index.html',import.meta.url);
-  if(focus){
+  if(focus||subset){
     // Limit the directory before mounting. Never rewrite the release artifact.
-    const chapter=Number(opts.case.slice(1).split('-')[0]);
+    const ids=subset??[Number(opts.case.slice(1).split('-')[0])];
     const html=readFileSync(index,'utf8');
     const directory=/^const groups=\{.*\};$/gm;
     assert.equal(html.match(directory)?.length,1,'course directory changed');
     const {frameTree}=await send('Page.getFrameTree');
     await send('Page.setDocumentContent',{frameId:frameTree.frame.id,
-      html:html.replace(directory,'const groups='+JSON.stringify({focus:[chapter]})+';')});
-    assert.deepEqual(await inspect('[...chapters.keys()]'),[chapter]);
+      html:html.replace(directory,'const groups='+JSON.stringify({focus:ids})+';')});
+    assert.deepEqual(await inspect('[...chapters.keys()]'),ids);
   }else{
     await send('Page.navigate',{url:index.href});
     await new Promise(r=>setTimeout(r,1100));
@@ -84,7 +89,7 @@ try{
   }
   else await checkAll(send,inspect);
   assert.deepEqual(errors,[]);
-  console.log('Assertions complete',focus?opts.case+' @ '+opts.width:'full offline, links, search, keyboard');
+  console.log('Assertions complete',focus?opts.case+' @ '+opts.width:subset?'chapter '+opts.chapter:'full offline, links, search, keyboard');
 }finally{
   if(chrome.exitCode===null && chrome.signalCode===null) await call('Browser.close');
   assert.equal(await closed,0,'browser exit');
@@ -358,26 +363,30 @@ async function checkCase(send,inspect,fid,width){
 }
 
 async function checkAll(send,inspect){
+  const ids=subset??Array.from({length:22},(_,i)=>i+1);
+  const routes=subset?await inspect('order.reduce((n,i)=>n+chapters.get(i).chapter.cycles.length,0)'):181;
   assert.deepEqual(await inspect(`[chapters.size,all('.lessonHost').length,
     order.reduce((n,i)=>n+chapters.get(i).all('.pathFigure').length,0),
-    labIds.filter(id=>labRoot.getElementById(id).getBoundingClientRect().height>0).length]`),[22,22,181,15]);
-  await inspect(`(()=>{
-    const f=chapters.get(6).$('p6-e0');
-    f.querySelectorAll('.calcPick button')[1].click();
-    const e=chapters.get(6).$('p6-e0');
-    e.querySelector('[aria-label=下拍]').click();
-    location.hash='p17-t142';
-  })()`);
-  await new Promise(r=>setTimeout(r,200));
-  assert.ok(await inspect("chapters.get(17).select('.gateStatus').textContent.includes('缺 P1')"));
-  if(process.env.LAB_CAPTURE){
-    const snap=await send('Page.captureScreenshot',{format:'png'});
-    writeFileSync(new URL('../build/arbiter.png',import.meta.url),Buffer.from(snap.data,'base64'));
+    labIds.filter(id=>labRoot.getElementById(id).getBoundingClientRect().height>0).length]`),[ids.length,ids.length,routes,15]);
+  if(ids.includes(6)&&ids.includes(17)){
+    await inspect(`(()=>{
+      const f=chapters.get(6).$('p6-e0');
+      f.querySelectorAll('.calcPick button')[1].click();
+      const e=chapters.get(6).$('p6-e0');
+      e.querySelector('[aria-label=下拍]').click();
+      location.hash='p17-t142';
+    })()`);
+    await new Promise(r=>setTimeout(r,200));
+    assert.ok(await inspect("chapters.get(17).select('.gateStatus').textContent.includes('缺 P1')"));
+    if(process.env.LAB_CAPTURE){
+      const snap=await send('Page.captureScreenshot',{format:'png'});
+      writeFileSync(new URL('../build/arbiter.png',import.meta.url),Buffer.from(snap.data,'base64'));
+    }
+    await inspect("location.hash='p6'");
+    await new Promise(r=>setTimeout(r,160));
+    assert.ok(await inspect("chapters.get(6).$('p6-e0').dataset.scene==='b'&&chapters.get(6).$('p6-e0').dataset.tick==='1'"));
+    assert.deepEqual(errors,[]);
   }
-  await inspect("location.hash='p6'");
-  await new Promise(r=>setTimeout(r,160));
-  assert.ok(await inspect("chapters.get(6).$('p6-e0').dataset.scene==='b'&&chapters.get(6).$('p6-e0').dataset.tick==='1'"));
-  assert.deepEqual(errors,[]);
   for(const width of [375,1440]){
     await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:width<500});
     const count=await inspect(`(()=>{
@@ -390,6 +399,13 @@ async function checkAll(send,inspect){
           if(f.querySelectorAll('.calcPick').length!==1||f.querySelectorAll('input').length!==(f.id==='p17-e0'?2:1)||
             !f.querySelector('.effect').textContent||!f.querySelector('.mapping').textContent||
             !f.querySelector('[data-case]').clientWidth)throw Error('incomplete '+f.id);
+          for(const mode of ['debug','spec']){
+            f.querySelector('.stripe [data-style="'+mode+'"]').click();
+            const current=f.querySelector('.timingSvg .here'),svg=f.querySelector('.timingSvg svg');
+            if(!current||current.dataset.time!==f.dataset.tick||getComputedStyle(current).backgroundColor!=='rgba(0, 0, 0, 0)'||
+              !svg.querySelector('[data-signal]')||svg.clientWidth<215||f.querySelector('.stallPanel').dataset.mode!==mode||
+              /NaN|undefined|Infinity/.test(svg.textContent))throw Error('waveform '+f.id+' '+mode+' '+svg.clientWidth);
+          }
           const sets=f.querySelector('.pixelGroups');
           if(sets&&sets.scrollWidth>sets.clientWidth+1)throw Error('matrix width '+f.id);
           count++;
@@ -397,8 +413,9 @@ async function checkAll(send,inspect){
       }
       return count;
     })()`);
-    assert.equal(count,181);
+    assert.equal(count,routes);
     console.log('Unified',width,count);
+    if(!ids.includes(6)||!ids.includes(17))continue;
     await inspect("location.hash='p6-s1';chapters.get(6).$('lesson-1').scrollIntoView()");
     await new Promise(r=>setTimeout(r,150));
     await inspect("chapters.get(6).select('.cycleControls button').click()");
@@ -414,10 +431,10 @@ async function checkAll(send,inspect){
   }
   for(const width of [390,850,1320]){
     await send('Emulation.setDeviceMetricsOverride',{width,height:960,deviceScaleFactor:1,mobile:width<500});
-    for(const first of [1,12]){
+    for(const group of subset?[ids]:[ids.slice(0,11),ids.slice(11)]){
       const checked=await inspect(`(async()=>{
         let total=0;
-        for(let id=${first};id<${first}+11;id++){
+        for(const id of ${JSON.stringify(group)}){
           location.hash='p'+id;
           await new Promise(resolve=>setTimeout(resolve,65));
           const {$,all,select,chapter}=chapters.get(id);
@@ -452,6 +469,7 @@ async function checkAll(send,inspect){
           }
           select('.part').dispatchEvent(new MouseEvent('click'));
           if(!select('.part.picked')||!select('.net.linked'))throw Error('probe '+id);
+          if(!select('.portView svg')||!select('.portList [data-touch]'))throw Error('missing probe diagram '+id);
           select('.probe button').click();
           select('.steps button').click();
           if(+slider.value!==0)throw Error('scrub '+id);
@@ -460,17 +478,19 @@ async function checkAll(send,inspect){
         }
         return total;
       })()`);
-      console.log('Hardware',width,first,checked);
+      console.log('Hardware',width,group[0],checked);
     }
   }
-  await inspect("location.hash='p15-t16'");
-  await new Promise(r=>setTimeout(r,200));
-  assert.ok(await inspect("page===15 && chapters.get(page).select('#hardware .reason b').textContent==='T16' && Math.abs(chapters.get(page).$('hardware').getBoundingClientRect().top)<30"));
-  await inspect("chapters.get(page).select('.hwControls button').click()");
-  await new Promise(r=>setTimeout(r,1700));
-  assert.ok(await inspect("chapters.get(page).select('#hardware .reason b').textContent==='T17' && !!chapters.get(page).select('.hwControls.running')"));
-  await inspect("chapters.get(page).select('.hwControls button').click()");
-  assert.ok(await inspect("!chapters.get(page).select('.hwControls.running')"));
+  if(ids.includes(15)){
+    await inspect("location.hash='p15-t16'");
+    await new Promise(r=>setTimeout(r,200));
+    assert.ok(await inspect("page===15 && chapters.get(page).select('#hardware .reason b').textContent==='T16' && Math.abs(chapters.get(page).$('hardware').getBoundingClientRect().top)<30"));
+    await inspect("chapters.get(page).select('.hwControls button').click()");
+    await new Promise(r=>setTimeout(r,1700));
+    assert.ok(await inspect("chapters.get(page).select('#hardware .reason b').textContent==='T17' && !!chapters.get(page).select('.hwControls.running')"));
+    await inspect("chapters.get(page).select('.hwControls button').click()");
+    assert.ok(await inspect("!chapters.get(page).select('.hwControls.running')"));
+  }
   for(const width of [375,1440]){
     await send('Emulation.setDeviceMetricsOverride',{width,height:960,deviceScaleFactor:1,mobile:width<500});
     const tested=await inspect(`(async()=>{
@@ -600,6 +620,11 @@ async function checkAll(send,inspect){
           }else{
             for(const variant of [1,0]){
               const before=$(fid);
+              if(fid==='p15-e2'){
+                // This case preserves the event offset across inputs. Start both runs at the first edge.
+                const origin=before.querySelector('.demo input');
+                origin.value=0;origin.dispatchEvent(new Event('input'));
+              }
               before.querySelector('.cycleControls button').click();
               before.querySelectorAll('.calcPick button')[variant].click();
               const scene=$(fid),demo=scene.querySelector('.demo'),key=id+'/'+i;
@@ -662,27 +687,30 @@ async function checkAll(send,inspect){
       }
       return report;
     })()`);
-    assert.equal(tested.routes,181);
-    assert.equal(tested.switches,362);
-    assert.equal(tested.maps,14);
-    assert.equal(tested.intervals,477);
-    assert.equal(tested.flows,1644);
-    assert.equal(tested.scenes,16);
-    console.log('Atlas',width,tested);
+    assert.equal(tested.routes,routes);
+    assert.equal(tested.switches,2*routes);
+    if(subset)console.log('REPORT '+JSON.stringify({width,tested}));
+    else for(const [k,v] of Object.entries(expected))assert.equal(tested[k],v,k);
   }
-  await inspect("location.hash='p13-e1-t71'");
-  await new Promise(r=>setTimeout(r,180));
-  assert.equal(await inspect("page===13 && chapters.get(page).$('p13-e1').querySelector('.demo input').value==='71' && chapters.get(page).$('p13-e1').querySelector('.algorithm').textContent.includes('108')"),true);
-  await inspect("chapters.get(page).$('p13-e1').querySelector('[data-at=\"72\"]').click()");
-  assert.equal(await inspect("chapters.get(page).$('p13-e1').querySelector('.algorithm').textContent.includes('已放行')"),true);
-  await inspect("location.hash='p20-view'");
-  await new Promise(r=>setTimeout(r,150));
-  assert.equal(await inspect("page===20 && Math.abs(chapters.get(page).$('special').getBoundingClientRect().top)<30"),true);
-  await inspect("location.hash='p11-s3'");
-  await new Promise(r=>setTimeout(r,150));
-  assert.equal(await inspect("page===11 && Math.abs(chapters.get(page).$('lesson-3').getBoundingClientRect().top)<35"),true);
+  if(ids.includes(13)){
+    await inspect("location.hash='p13-e1-t71'");
+    await new Promise(r=>setTimeout(r,180));
+    assert.equal(await inspect("page===13 && chapters.get(page).$('p13-e1').querySelector('.demo input').value==='71' && chapters.get(page).$('p13-e1').querySelector('.algorithm').textContent.includes('108')"),true);
+    await inspect("chapters.get(page).$('p13-e1').querySelector('[data-at=\"72\"]').click()");
+    assert.equal(await inspect("chapters.get(page).$('p13-e1').querySelector('.algorithm').textContent.includes('已放行')"),true);
+  }
+  if(ids.includes(20)){
+    await inspect("location.hash='p20-view'");
+    await new Promise(r=>setTimeout(r,150));
+    assert.equal(await inspect("page===20 && Math.abs(chapters.get(page).$('special').getBoundingClientRect().top)<30"),true);
+  }
+  if(ids.includes(11)){
+    await inspect("location.hash='p11-s3'");
+    await new Promise(r=>setTimeout(r,150));
+    assert.equal(await inspect("page===11 && Math.abs(chapters.get(page).$('lesson-3').getBoundingClientRect().top)<35"),true);
+  }
   if(process.env.LAB_CAPTURE){
-    for(const id of [19,13,6,20,1,22,4,15,17,7]){
+    for(const id of [19,13,6,20,1,22,4,15,17,7].filter(id=>ids.includes(id))){
       await inspect('location.hash="p'+id+'"');
       await new Promise(r=>setTimeout(r,180));
       await inspect('chapters.get(page).jump(page===13?96:4)');
@@ -698,6 +726,7 @@ async function checkAll(send,inspect){
       writeFileSync(new URL('../build/atlas-'+id+'.png',import.meta.url),Buffer.from(snap.data,'base64'));
     }
   }
+  if(!ids.includes(13))return;
   await inspect("location.hash='p13'");
   await new Promise(r=>setTimeout(r,180));
   await inspect("chapters.get(page).$('play').click()");

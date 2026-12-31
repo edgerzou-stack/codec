@@ -124,3 +124,13 @@ node scripts/test_entropy.js --reference
 每个分节算例只有一个播放器。普通算例在 lab/calculator.js 中调用对应的 calc 函数一次。teach 系列函数从此次计算的中间量提取比较项，replay 系列函数将同一批操作映射到各拍。部分调度模型会按实际握手边界重建步骤，先取效果说明再生成时序。修改输入或算法时请同时检查操作数、单位、舍入、评价基准和等待条件。
 
 分段 RD 算例按当前边界方向读取 runs，按模式累计各段的 D、R 和 J。参考资料保持原参数，旧链接与带后缀的复算链接分别定位原题和指定输入。新增算例需要在 scripts/test_teaching.js、scripts/test_replay.js 和 scripts/test_browser.mjs 中验证结果、切换、逐拍跳转与回退。
+
+### 逐拍图与信号图
+
+先核对算例的数据源。算法图用 lab/algorithmDrawing.js 和各组 replay 函数展示中间计算。硬件图在 lab/hardware.js 中按章绑定器件和连线，探针应能从端口追到当拍的数据。只有模型给出级间延迟和分组时才画流水级占用图。分组视角与流水级视角须能指向同一笔写回。
+
+时序图在 lab/reader.js 中跟随算例的播放器。显式停顿走 stallTiming，其余事件经 lab/eventTiming.js 投影到 lab/timingSvg.js。Spec 与调试视图共享采样记录。空白表示缺少观测，不能据此补零或虚构握手。长值在图内使用短编号，查图例还原。以 #p6-e0-t2-a-spec 和 #p6-e0-t2-a-debug 为例，后缀只改变显示方式，输入和当前拍相同。
+
+用 scripts/test_event_timing.js 核对各输入的采样和边界，再用浏览器检查切换时的游标、探针、回退和文字布局。更新配套实验图后先生成 experiments.html，再生成 index.html，最后对两个构建脚本分别执行 --check。
+
+浏览器内存有限时可用 `node scripts/test_browser.mjs --chapter 15` 单独验收第 15 章。每次只挂载指定章节，等待浏览器退出再验下一章。核对各章 REPORT，375 和 1440 像素各应合计 143 节、181 例、362 次切换。硬件探针另测 390、850、1320 像素。单章检查不覆盖跨章状态保留和整书同时挂载的内存峰值。

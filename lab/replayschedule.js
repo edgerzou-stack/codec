@@ -1,5 +1,6 @@
 'use strict';
 function replaySchedule(key,v,calc){
+  const visual=(typeof module==='undefined'?algorithmDrawing:require('./algorithmDrawing.js'))();
   const [page,id]=key.split('/').map(Number);
   const {data,steps}=calc,ticks=[],w=data.width;
   const range=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
@@ -9,7 +10,7 @@ function replaySchedule(key,v,calc){
   const strip=(label,value,max)=>'<div class="fillRow"><b>'+label+'</b><progress value="'+value+'" max="'+max+'"></progress> '+value+' / '+max+'</div>';
   const ev=(i,value,detail,state='work')=>[i,String(value),detail,state];
   const put=(step,events)=>ticks.push({step,events});
-  const done=(lanes,paint,note)=>({ticks,lanes,paint,note});
+  const done=(lanes,paint,note)=>({ticks,lanes,paint:t=>visual.frame(t,steps[ticks[t].step][0],paint(t)),note});
   if(page===5){
     const {size,area,parent,trigger,unlock}=data;
     if(id===2){
@@ -79,7 +80,12 @@ function replaySchedule(key,v,calc){
     });
     return done(['入口','握手计数','冻结计数','末项写口'],t=>{
       const x=records[t];
-      return strip('有效输入',x.valid,total)+cells(patterns.length,patterns.length,k=>item('停 '+Math.min(patterns[k],Math.max(0,x.lost-patterns.slice(0,k).reduce((a,b)=>a+b,0))),x.stalled&&k===x.index-1?'reading':k<x.index?'written':''))+
+      const progress=t<end?x.valid*w:count(t,end+8,records.length)*w;
+      const region=t<end?Math.floor(Math.max(0,progress-1)/256):0;
+      const shown=progress-region*256;
+      return '<section class="algSeat"><section>'+visual.region(shown,256,w,t<end?!x.stalled:shown>0)+
+        '</section><section><b>'+(t<end?'线性输入 · 第 '+(region+1)+' 个 256 点区间':'末块 QT 写回')+'</b><br>'+shown+' / 256 点　每行 16 点'+
+        '<br>橙色为本拍传输，绿色为之前已传输。</section></section>'+strip('有效输入',x.valid,total)+cells(patterns.length,patterns.length,k=>item('停 '+Math.min(patterns[k],Math.max(0,x.lost-patterns.slice(0,k).reduce((a,b)=>a+b,0))),x.stalled&&k===x.index-1?'reading':k<x.index?'written':''))+
         strip('末块写回',count(t,end+8,records.length),256/w)+'拍末有效占比 '+x.valid+' / '+(t+1)+' = '+(100*x.valid/(t+1)).toFixed(2)+'%';
     },'按接收样本数触发冻结，末组读完后第八拍开始写。');
   }
@@ -116,10 +122,10 @@ function replaySchedule(key,v,calc){
       const r=a[j];return item(r.addr+'～'+(r.addr+(r.end-r.first)*w-1),t>=r.end?'written':t>=r.first?'reading':t>=r.addr/w?'issued':'');
     })+strip('写回组数',a.reduce((n,r)=>n+count(t,r.first,r.end),0),a.reduce((n,r)=>n+r.end-r.first,0))).join(''),'蓝色在途，黄色正在写，绿色已写完。各模式独立。');
   }
-  return portReplay(key,calc);
+  return portReplay(key,calc,visual);
 }
 
-function portReplay(key,calc){
+function portReplay(key,calc,visual){
   const {rows,width}=calc.data,compare=rows.length===2,mask=key==='18/2';
   const labels=compare?['甲','乙']:[''],ticks=[],steps=calc.steps;
   const end=Math.max(...rows.map(a=>a.at(-1).end))+(mask?2:0);
@@ -175,11 +181,11 @@ function portReplay(key,calc){
       const gap=jobs.reduce((n,r)=>n+Math.max(0,Math.min(r.start,t+1)-r.i),0);
       const summary=task?'T'+(wait?t:task.start)+' + '+task.l+' = '+((wait?t:task.start)+task.l)+(wait?' < ':' ≥ ')+task.o:'读完，排空中';
       const masks=mask?'<div>返回有效位　'+valid.toString(2).padStart(11,'0')+'</div>':'';
-      return '<div class="portJob"><b>'+labels[k]+' 入口 '+name(task)+'</b>　'+(wait?'暂停 '+(task.start-t)+' 拍':task?'读取 '+(t-task.start+1)+' / '+task.d:'输入关闭')+
+      return '<div class="portJob"><section class="algSeat">'+(task?'<section>'+visual.admission(task,t)+'</section>':'')+'<section><b>'+labels[k]+' 入口 '+name(task)+'</b>　'+(wait?'暂停 '+(task.start-t)+' 拍':task?'读取 '+(t-task.start+1)+' / '+task.d:'输入关闭')+
         '　累计停发 '+gap+' 拍<div class="timingCells" style="--n:11">'+jobs.map(slot).join('')+'</div>'+
-        '<div>首写比较　'+summary+'</div><div>写口 '+name(write)+'　'+(write?(t-write.a+1)+' / '+write.d+' 组':'无返回')+'　拍末未决 '+pending+' 项</div>'+masks+'</div>';
+        '<div>首写比较　'+summary+'</div><div>写口 '+name(write)+'　'+(write?(t-write.a+1)+' / '+write.d+' 组':'无返回')+'　拍末未决 '+pending+' 项</div>'+masks+'</section></section></div>';
     }).join('');
   }
-  return {ticks,lanes,paint,note:'粉色为冻结的队首，蓝色为在途项，黄色为写回项，绿色为已完成项。区间右端不计入。'};
+  return {ticks,lanes,paint:t=>visual.frame(t,steps[ticks[t].step][0],paint(t)),note:'粉色为冻结的队首，蓝色为在途项，黄色为写回项，绿色为已完成项。区间右端不计入。'};
 }
 if(typeof module!=='undefined')module.exports=replaySchedule;

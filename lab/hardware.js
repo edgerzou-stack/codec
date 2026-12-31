@@ -3,90 +3,187 @@ function renderHardware(model,startTick){
   const panel=$('hardware');
   const {title,note,frames,nodes:groups,signals:nodes,size,edges,wires,origin=0}=model;
   const kinds={reg:'寄存器',mem:'存储',mux:'选择',ctl:'控制',alu:'运算'};
-  const icons={
-    reg:'M2 1H30V27H2Z M2 13L9 19L2 25 M10 6H15V13H10Z M21 14H26V21H21Z',
-    mem:'M1 2H31V26H1Z M1 10H31 M1 18H31 M11 2V26 M21 2V26',
-    mux:'M7 1L25 7V22L7 28Z M0 7H7 M0 21H7 M25 14H32 M16 25V30',
-    alu:'M1 1H13L16 7L19 1H31L24 27H8Z M11 16H21 M16 11V21',
-    ctl:'M0 14H6L13 5H24V14H31 M6 14L13 23H24V14 M18 2L22 5L18 8'
-  };
+  const {label:caption,wire,box,path,op,reg,mux,decoder}=circuitSvg();
+  const ink='#1e4154',data='#16579a',check='#7d5098',off='#7c93a5',run='#006e64',wait='#ab4c09';
+  // Operator markings are indexed by actual netlist signal, not by the order
+  // in which the floorplan groups happen to be drawn.
+  const operators={
+    1:{1:'>',3:'<<',6:'T',10:'−',11:'<<'},
+    2:{6:'×9',7:'clip',10:'±',11:'×3'},
+    3:{2:'Δ²',3:'+',6:'λR',10:'Δ²',11:'+'},
+    4:{5:'Σ×',6:'Σ×',7:'Σ',8:'−',9:'Σ×',10:'Σ×',11:'Σ'},
+    5:{2:'J₈',5:'J₁₆',10:'J₃₂',11:'J₆₄'},
+    6:{1:'P',2:'J',9:'P',10:'J'},
+    7:{1:'÷',2:'÷',3:'±',5:'−',7:'log',8:'±',9:'×',10:'Σ'},
+    8:{2:'−',6:'−',10:'Δ²',11:'+'},
+    9:{5:'=',6:'=',7:'ENC'},
+    10:{3:'>',6:'Q',11:'min'},
+    11:{1:'MPM',2:'=',5:'⊕',7:'<<',9:'+',11:'min'},
+    12:{1:'+8',3:'L',5:'L',7:'−'},
+    13:{1:'÷8',2:'L',5:'−',10:'≥'},
+    14:{2:'L',5:'−',7:'×8',10:'ΔL'},
+    15:{2:'Σ',6:'+',10:'>>'},
+    16:{1:'+',5:'+',9:'+'},
+    18:{3:'−',4:'÷8',5:'L',6:'+'},
+    19:{1:'Q',4:'×',5:'Δ²',6:'+',8:'0',9:'x²',10:'+'},
+    20:{2:'+',3:'+',4:'Σ×',6:'−',7:'+',10:'Σ×',11:'Σ×'},
+    21:{2:'≥',4:'<<',5:'−',6:'−'},
+    22:{1:'−',2:'Σ',5:'−',6:'J',8:'+',10:'J'}
+  }[page];
+  const control=([a,b,name])=>nodes[a][0]==='ctl'||/许可|使能|就绪|允许|有效|阻塞|释放|握手|冻结|地址|选择|启动|准入|空闲|决定|计时|更新预约|切区|控制|索引|换项|到期|仲裁|完成|标签|槽号|清零|读完|确认|组号/.test(name);
+  const symbol=i=>operators[i]||'ALU';
+  const styles=`<style>
+  #hardware.logic{background:white;color:#193e51;border:1px solid #bfcfda;border-radius:10px}
+  .logic .lessonHead :is(h2,.question,summary,p){color:#173d50}
+  .logic .lessonHead small,.logic .steps summary,.logic .key b,.logic .probe .fired b{color:#006e64}
+  .logic .key strong{color:#a7490b}
+  .logic .hwControls{background:#f2f7f8}
+  .logic .hwControls .localControls button:first-child{background:#08685f;color:white}
+  .logic .schematic{background:white;overscroll-behavior-x:contain}
+  .logic .schematic svg{min-width:var(--sheet);height:auto;cursor:default}
+  .logic .schematic.wide svg{min-width:0}
+  .logic .net .halo{stroke:white;stroke-width:6}
+  .logic .net.linked .halo{stroke:#e4b1fb;stroke-width:7}
+  .logic .net .wire{stroke:#8297a5;stroke-width:1.8}
+  .logic .net.control .wire{stroke:#9f89bd;stroke-dasharray:6 3}
+  .logic .net.live .wire{stroke:#00796d;stroke-width:3}
+  .logic .net.blocked .wire{stroke:#ad4c0b}
+  .logic .net.live:not(.blocked) .pulse{stroke:#d2fff9;stroke-width:2}
+  .logic .part{--tone:#526e7f;--base:#f7fafc}
+  .logic .part[data-mode=work]{--tone:#006e64;--base:#e1f5ef}
+  .logic .part[data-mode=out]{--tone:#1a529c;--base:#e9f1fd}
+  .logic .part[data-mode=hold]{--tone:#a44708;--base:#fff2d5}
+  .logic .part[data-mode=bubble]{--tone:#a93e4b;--base:#ffebef}
+  .logic .part .unitName{font:600 16px system-ui;fill:#163b52}
+  .logic .part .sample{font:700 17px ui-monospace,monospace}
+  .logic .part[data-mode=idle] .sample{font:14px system-ui;fill:#597182}
+  .logic .part .shell{stroke:var(--tone);fill:var(--base);stroke-width:1.5}
+  .logic .part:is(.picked,:hover,:focus-visible) .shell{stroke:#7646ac;stroke-width:3}
+  .logic .key,.logic .probe,.logic .steps{border-color:#c9d8e0}
+  .logic .narrowValues div,.logic .probe span{background:#edf3f8;color:#25445a}
+  .logic .narrowValues b{color:#00685c}
+  .logic .portView{overflow:auto;overscroll-behavior-x:contain;background:#fafcfd;border:1px solid #dce7ec;margin:8px 0}
+  .logic .portView svg{display:block;width:100%;height:auto;min-width:730px}
+  .logic .portView g[role=button]{cursor:pointer}
+  .logic .portView g[role=button]:is(:hover,:focus-visible) rect{stroke:#7646ac;stroke-width:3}
+  .logic .portList{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+  .logic .portList button{font-size:12px}
+  .logic .portList button[aria-pressed=true]{background:#145486;color:white}
+  </style>`;
+  panel.classList.add('logic');
   const state=v=>({'!':'hold','~':'bubble','=':'out'}[String(v)[0]]||(v==null?'idle':'work'));
   const label={work:'●',hold:'等待',bubble:'气泡',out:'输出',idle:'—'};
   const value=v=>String(v??'').replace(/^[!~=]/,'');
-  const markers=['#7896a8','#50f0cb','#ffb461'];
+  const markers=[off,run,wait];
   const drawWire=(points,i)=>{
     const [a,b,name]=edges[i],d='M'+points.map(p=>p.join(' ')).join('L');
-    const control=nodes[a][0]==='ctl'||/许可|使能|就绪|允许|有效|阻塞|释放|握手|冻结|反馈|地址|选择/.test(name);
-    return '<g class="net'+(control?' control':'')+'" data-i="'+i+'"><title>'+esc(nodes[a][1]+' → '+name+' → '+nodes[b][1])+'</title>'+
+    return '<g class="net'+(control(edges[i])?' control':'')+'" data-i="'+i+'"><title>'+esc(nodes[a][1]+' → '+name+' → '+nodes[b][1])+'</title>'+
       '<path class="halo" d="'+d+'"/><path class="wire" d="'+d+'" marker-end="url(#pin0)"/><path class="pulse" d="'+d+'"/></g>';
   };
-  const unit=({name,x,y,h,ids})=>{
-    if(model.selector&&ids[0]===12){
-      return '<g class="assembly mux" transform="translate(306,70)">'+
-        '<path class="housing" d="M0 0L84 35V227L0 242Z"/>'+
-        '<g class="part" data-port="12" role="button" tabindex="0" aria-label="选择 C3 的完成位">'+
-        '<text x="42" y="83" text-anchor="middle" class="unitName">4 选 1</text>'+
-        '<text x="42" y="120" text-anchor="middle" class="unitName">选 C3</text>'+
-        '<text x="42" y="166" text-anchor="middle" class="sample"></text>'+
-        '<path d="M0 214H84" stroke="#54e5c3" stroke-width="3"/></g></g>';
-    }
-    const kind=nodes[ids[0]][0];
-    const shape={
-      alu:'M0 0H210V'+(h-18)+'L192 '+h+'H18L0 '+(h-18)+'Z',
-      mem:'M0 8Q105 -6 210 8V'+(h-7)+'Q105 '+(h+5)+' 0 '+(h-7)+'Z',
-      mux:'M0 0L210 12V'+(h-12)+'L0 '+h+'Z',
-      ctl:'M14 0H196L210 14V'+h+'H0V14Z',
-      reg:'M0 0H210V'+h+'H0V'+(h-10)+'L9 '+(h-16)+'L0 '+(h-22)+'Z'
-    }[kind];
-    return '<g class="assembly '+kind+'" transform="translate('+x+','+y+')"><path class="housing" d="'+shape+'"/>'+
-      '<text class="groupTitle" text-anchor="middle" x="105" y="28">'+esc(name)+'</text>'+
-      ids.map((i,j)=>{
-        const [type,signal,role]=nodes[i];
-        return '<g class="part" data-port="'+i+'" transform="translate(0,'+(40+60*j)+')" role="button" tabindex="0" aria-label="'+esc(signal+'，'+role)+'">'+
-          '<title>'+esc(kinds[type]+' · '+signal+' · '+role)+'</title>'+
-          '<path class="pinLine" d="M12 0H198"/><path class="symbol '+type+'" transform="translate(13 12) scale(.85)" d="'+icons[type]+'"/>'+
-          '<text x="48" y="20" class="unitName">'+esc(signal)+'</text>'+
-          '<text x="48" y="43" class="sample"></text></g>';
-      }).join('')+'</g>';
-  };
-  panel.innerHTML='<div class="lessonHead"><small>算法实例　/　硬件逐拍</small><h2>'+esc(title)+'</h2><p class="question">'+esc(model.question)+'</p><details><summary>输入与时序假设</summary><p>'+esc(note)+'</p></details></div>'+
+  function outline(type,i){
+    const shell=d=>'<path class="shell" d="'+d+'"/>';
+    if(type==='reg')return shell('M0 3H210V57H0Z')+path('M10 57l8 -10 8 10',data)+caption(22,30,'Q',16,data);
+    if(type==='mem')return shell('M0 3H210V57H0Z')+path('M35 3V57M0 16H35M0 30H35M0 44H35M17 3V57',data,1.1);
+    if(type==='mux')return shell('M0 3L210 6V54L0 57Z')+mux(7,30,29,40,'',check)+path('M22 4V14M1 22H7M1 38H7M36 30H41',check,1.5);
+    if(type==='ctl')return shell('M0 4H190L210 6V54L190 56H0Z')+caption(23,35,'EN',15,check);
+    // Topology uses distinct pin heights. Keep the incoming and outgoing
+    // boundary of each operator intact even at the outermost port (+/-24).
+    return shell('M0 5H35L47 7H210V53H47L35 55H0Z')+
+      path('M210 5V55','var(--tone)',1.6)+
+      '<circle cx="27" cy="30" r="16" stroke="'+data+'" fill="white" stroke-width="1.7"/>'+
+      caption(27,35,symbol(i),symbol(i).length>2?12:16,data,700);
+  }
+  const unit=({name,x,y,ids})=>'<g class="assembly" transform="translate('+x+','+y+')">'+
+    caption(105,27,name,17,ink,750)+ids.map((i,j)=>{
+      const [type,signal,role]=nodes[i];
+      return '<g class="part" data-port="'+i+'" transform="translate(0,'+(40+j*60)+')" role="button" tabindex="0" aria-label="'+esc(signal+'，'+role)+'">'+
+        '<title>'+esc(kinds[type]+' · '+signal+' · '+role)+'</title>'+outline(type,i)+
+        '<text x="121" y="24" class="unitName" text-anchor="middle">'+esc(signal)+'</text>'+
+        '<text x="121" y="45" class="sample" text-anchor="middle"></text></g>';
+    }).join('')+'</g>';
+  panel.innerHTML=styles+'<div class="lessonHead"><small>算法实例　/　硬件逐拍</small><h2>'+esc(title)+'</h2><p class="question">'+esc(model.question)+'</p><details><summary>输入与时序假设</summary><p>'+esc(note)+'</p></details></div>'+
     '<div class="hwControls"></div><div class="reason" aria-live="polite"></div>'+
-    '<div class="schematic" tabindex="0"><svg viewBox="0 0 '+size.join(' ')+'" role="group"><title>'+esc(title)+'</title><desc>① 阅读当拍计算。② 沿箭头观察并行读写。③ 选择单元检查输入与反馈。</desc>'+
+    '<div class="schematic" style="--sheet:'+Math.ceil(size[0]*.81)+'px" tabindex="0"><svg viewBox="0 0 '+size.join(' ')+'" role="group"><title>'+esc(title)+'</title><desc>① 阅读当拍计算。② 沿箭头观察并行读写。③ 选择单元检查输入与反馈。</desc>'+
     '<defs>'+markers.map((c,i)=>'<marker id="pin'+i+'" markerWidth="9" markerHeight="9" refX="8" refY="4.5" markerUnits="userSpaceOnUse" orient="auto"><path fill="'+c+'" d="M0 0L9 4.5L0 9Z"/></marker>').join('')+'</defs>'+
     '<g class="routing">'+wires.map(drawWire).join('')+'</g>'+groups.map(unit).join('')+'</svg></div>'+
-    '<div class="key">实线传数据　┄ 控制与地址　<b>● 本拍活动</b>　<strong>Ⅱ 等待</strong>　灰字为单元职责　<button class="zoom">放大图纸</button></div>'+
+    '<div class="key">实线传数据　┄ 控制与地址　<b>● 本拍活动</b>　<strong>Ⅱ 等待</strong>　灰字为单元职责　<button class="zoom">查看全图</button></div>'+
     '<div class="narrowValues"></div><div class="probe"></div><details class="steps"><summary>展开完整算例 · '+frames.length+' 拍推导</summary>'+frames.map((f,i)=>'<button><b>T'+(i+origin)+'</b> '+esc(f[2])+'</button>').join('')+'</details>';
-  if(model.selector){
-    const diagram=panel.querySelector('.schematic');
-    diagram.classList.add('arbiter');
-    diagram.querySelector('svg').insertAdjacentHTML('beforeend',
-      '<g fill="#dceff5" font-size="17"><text x="454" y="48">① 只读 C3，完成位从左到右为 P2、P1、P0</text>'+
-      '<text x="454" y="85">② 发 P2 的条件为 P1 = 1 且 P0 = 1</text>'+
-      '<text x="454" y="122" fill="#ffce84" class="gateStatus"></text>'+
-      '<text x="726" y="294" text-anchor="middle">许可</text>'+
-      '<text x="889" y="379">返回</text><text x="708" y="590">组号</text>'+
-      '<text x="388" y="540" text-anchor="middle">新和</text>'+
-      '<text x="165" y="619">③ 最后一组写回后，置 C3 的 P1 完成位</text></g>');
-  }
   const parts=all('#hardware .part').sort((a,b)=>a.dataset.port-b.dataset.port),nets=all('#hardware .net'),steps=all('#hardware .steps button');
   const probe=select('#hardware .probe'),sheet=select('#hardware .schematic');
   let selected=-1;
-  function inspectPart(t){
+  // A stable tap per chapter. Display neighbours' own sampled values, not
+  // assumed bus payloads. An unobserved port is never interpreted as a zero.
+  const firstTap={1:10,2:7,3:7,4:8,5:7,6:5,7:3,8:3,9:7,10:5,11:9,12:9,13:9,14:5,15:6,16:9,18:7,19:7,20:9,21:3,22:2}[page];
+  function localCircuit(t,i){
     const [values,active]=frames[t];
+    const [type,name,role]=nodes[i];
+    const via=edges.map((e,j)=>j);
+    const left=via.filter(j=>edges[j][1]===i),right=via.filter(j=>edges[j][0]===i);
+    const extent=Math.max(2,left.length,right.length);
+    const y=45+extent*35;
+    const sample=j=>values[j]==null?'—':label[state(values[j])]+' '+value(values[j]);
+    const color=j=>({idle:off,work:run,out:data,hold:wait,bubble:'#ad3346'})[state(values[j])];
+    const c=color(i);
+    const choices={
+      reg:()=>reg(376,y,128,'寄存器','D  →  Q',c),
+      mem:()=>box(376,y-32,128,64,c,'#edf4f8')+path('M376 '+(y-16)+'h128M376 '+(y+16)+'h128M398 '+(y-32)+'v64',c,1)+caption(451,y+5,'存储读写',16,c),
+      mux:()=>mux(376,y,128,88,'选择',c),
+      ctl:()=>decoder(376,y,128,'控制',name,c),
+      alu:()=>op(440,y,symbol(i),c,29)
+    };
+    const body=choices[type]();
+    const side=(list,direction)=>list.map((j,k)=>{
+      const [a,b,net]=edges[j],inbound=direction===1,other=inbound?a:b;
+      const yd=(k-(list.length-1)/2),yy=y+yd*70,pin=y+yd*Math.min(12,38/Math.max(1,list.length-1));
+      const start=inbound?180:700;
+      const x=type==='alu'?440-direction*Math.sqrt(29**2-(pin-y)**2):440-direction*64;
+      const bend=inbound?338-12*Math.abs(yd):542+12*Math.abs(yd);
+      const points=yy===pin?[start,yy,x,pin]:[start,yy,bend,yy,bend,pin,x,pin];
+      const trace=active.includes(j)?([a,b].some(h=>state(values[h])==='hold')?wait:run):off;
+      const route=inbound?points:yy===pin?[x,pin,start,yy]:[x,pin,bend,pin,bend,yy,start,yy];
+      const xp=inbound?6:700;
+      return '<g role="button" tabindex="0" data-touch="'+other+'" aria-label="追踪'+esc(nodes[other][1])+'">'+
+        box(xp,yy-26,174,52,color(other),'white',3)+
+        caption(xp+87,yy-5,nodes[other][1],15,ink)+caption(xp+87,yy+16,sample(other),16,color(other),700)+
+        '<g'+(control(edges[j])?' stroke-dasharray="6 3"':'')+'>'+wire(route,trace,true,active.includes(j)?2.8:1.7)+'</g>'+
+        caption(inbound?250:630,yy-7,net,14,trace,650)+'</g>';
+    }).join('');
+    const html=caption(93,23,'来源单元',15,ink)+caption(440,23,'T'+(origin+t)+'　'+name,18,ink,750)+caption(787,23,'下游单元',15,ink)+
+      side(left,1)+side(right,-1)+body+caption(440,y-50,role,16,ink)+
+      caption(440,y+63,sample(i),18,c,750)+
+      (!left.length?caption(93,y,'外部输入或初值',15,off):'')+
+      (!right.length?caption(787,y,'本级输出',15,off):'');
+    return '<div class="portView"><svg viewBox="0 0 880 '+(y*2)+'" role="group" aria-label="端口关系及各单元当拍读数">'+html+'</svg></div>';
+  }
+  function inspectPart(t){
+    const [,active]=frames[t];
     const ids=selected<0?active:edges.map((e,i)=>i).filter(i=>edges[i].slice(0,2).includes(selected));
-    probe.innerHTML=(selected<0?'<b>当拍通路</b>　点图中单元查看端口':('<button>返回当拍通路</button>　<b>'+esc(kinds[nodes[selected][0]]+' · '+nodes[selected][1]+' · '+nodes[selected][2])+'</b>'))+
+    const tapped=selected<0?firstTap:selected;
+    const keep=probe.querySelector('.portView')?.scrollLeft;
+    probe.innerHTML=(selected<0?'<b>端口追踪</b>　点选单元，查看各端当拍值。灰线未激活，— 表示未记录。':('<button>返回当拍通路</button>　<b>'+esc(kinds[nodes[selected][0]]+' · '+nodes[selected][1]+' · '+nodes[selected][2])+'</b>'))+
+      localCircuit(t,tapped)+
+      '<div class="portList">'+nodes.map((n,i)=>'<button data-touch="'+i+'" aria-pressed="'+(tapped===i)+'">'+esc(n[1])+'</button>').join('')+'</div>'+
       '<div>'+ids.map(i=>{
         const [a,b,name]=edges[i];
         return '<span class="'+(active.includes(i)?'fired':'')+'">'+esc(nodes[a][1])+' → <b>'+esc(name)+'</b> → '+esc(nodes[b][1])+'</span>';
       }).join('')+'</div>';
+    const detail=probe.querySelector('.portView');
+    detail.scrollLeft=keep??(detail.scrollWidth-detail.clientWidth)/2;
     if(selected>=0)probe.querySelector('button').onclick=()=>{selected=-1;paint(t)};
+    probe.querySelectorAll('[data-touch]').forEach(tap=>{
+      tap.onclick=()=>{
+        player.halt();
+        selected=Number(tap.dataset.touch);
+        paint(t);
+        const el=parts[selected],a=el.getBoundingClientRect(),b=sheet.getBoundingClientRect();
+        sheet.scrollLeft+=a.left-b.left+(a.width-b.width)/2;
+      };
+      if(tap.tagName==='g')tap.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();tap.onclick()}};
+    });
   }
   function paint(t){
     const [values,active,why]=frames[t];
     select('#hardware .reason').innerHTML='<b>T'+(origin+t)+'</b><span>'+esc(why)+'</span>';
-    if(model.selector)panel.querySelector('.gateStatus').textContent=
-      origin+t===151?'本拍收齐 16 组，拍末置位，T152 放行':
-      origin+t<152?'缺 P1，已收 '+values[10]+' 组，距放行还有 '+(152-origin-t)+' 拍':'P1 和 P0 都已完成，正在读取 P2';
     parts.forEach((g,i)=>{
       const v=values[i],s=state(v);
       g.dataset.mode=s;
@@ -95,7 +192,7 @@ function renderHardware(model,startTick){
       el.textContent=v==null?nodes[i][2]:label[s]+' '+value(v);
       el.removeAttribute('textLength');
       if(el.textContent.replace(/[^\x00-\xff]/g,'xx').length>14){
-        el.setAttribute('textLength',148);el.setAttribute('lengthAdjust','spacingAndGlyphs');
+        el.setAttribute('textLength',136);el.setAttribute('lengthAdjust','spacingAndGlyphs');
       }
     });
     all('#hardware .assembly').forEach((g,i)=>{
@@ -127,7 +224,7 @@ function renderHardware(model,startTick){
   });
   steps.forEach((btn,i)=>btn.onclick=()=>{player.go(i);controls.scrollIntoView({block:'start'})});
   select('#hardware .zoom').onclick=e=>{
-    e.target.textContent=sheet.classList.toggle('wide')?'适应宽度':'放大图纸';
+    e.target.textContent=sheet.classList.toggle('wide')?'恢复可读尺寸':'查看全图';
   };
   player.go(startTick===null?0:startTick-origin);
   return player;

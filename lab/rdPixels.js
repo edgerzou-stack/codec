@@ -27,10 +27,12 @@ function rdPixels(runs,groups){
   @container(max-width:540px){.rpView .rpWork{grid-template-columns:repeat(2,minmax(0,1fr))}.rpView .rpTile:last-child{grid-column:1/-1}.rpView .rpNums span{font-size:12px}.rpView .rpSource{grid-template-columns:68px 1fr;gap:8px}}
   @container(max-width:390px){.rpView .rpWork{grid-template-columns:1fr}.rpView .rpNums span{font-size:14px}}
   </style>`;
-  const types=['直流','上邻复制','左邻复制','双向均值'];
+  const labels=[...new Set(runs.map(r=>r.mode))];
+  const direction=m=>m==='H'?2:m==='V'?1:Number(m[1]);
+  const types=labels.map(m=>['直流','上邻复制','左邻复制','双向均值'][direction(m)]);
   const names=['预测','残差','行蝶形','列蝶形','量化','逆列','重建','计分','写回'];
   const sum=a=>a.reduce((x,y)=>x+y,0);
-  const modes=types.map((_,i)=>groups.filter(x=>x.r.mode==='C'+i));
+  const modes=types.map((_,i)=>groups.filter(x=>x.r.mode===labels[i]));
   const gray=v=>'rgb('+v+','+v+','+v+')';
   function heat(v){
     const k=Math.min(1,Math.abs(v)/80);
@@ -59,15 +61,15 @@ function rdPixels(runs,groups){
     const imageAt=(title,paths)=>'<svg viewBox="0 0 16 16" role="img" aria-label="'+title+'"><title>'+title+'</title>'+
       '<g shape-rendering="crispEdges">'+paths+'</g><rect x="'+(g.x+.12)+'" y="'+(g.y+.12)+'" width="3.76" height="1.76" fill="none" stroke="#ffc929" stroke-width=".24"/></svg>';
     const cards=modes.map((_,m)=>{
-      const other=lookup.get('C'+m+'/'+g.x+'/'+g.y);
+      const other=lookup.get(labels[m]+'/'+g.x+'/'+g.y);
       const at=other.t0+Math.max(0,stage);
-      return '<button data-at="'+at+'" data-group="'+other.t0+'" aria-pressed="'+(r.mode==='C'+m)+'">'+
-        '<b>C'+m+' · '+types[m]+'</b><span class="rpTriplet">'+['预测','残差','重建'].map((v,j)=>
-          '<span>'+imageAt('C'+m+' '+v,pictures[m][j])+v+'</span>').join('')+'</span>'+
+      return '<button data-at="'+at+'" data-group="'+other.t0+'" aria-pressed="'+(r.mode===labels[m])+'">'+
+        '<b>'+labels[m]+' · '+types[m]+'</b><span class="rpTriplet">'+['预测','残差','重建'].map((v,j)=>
+          '<span>'+imageAt(labels[m]+' '+v,pictures[m][j])+v+'</span>').join('')+'</span>'+
           '<span>首点残差 '+other.g.err[0]+' · T'+at+'</span></button>';
     }).join('');
     const predict=['上、左 32 点求均值，'+dcSum+' ÷ 32 取整','沿列向下复制上邻 '+g.top[0],
-      '沿行向右复制左邻 '+g.left[0],'('+g.top[0]+' + '+g.left[0]+' + 1) >> 1'][+r.mode[1]];
+      '沿行向右复制左邻 '+g.left[0],'('+g.top[0]+' + '+g.left[0]+' + 1) >> 1'][direction(r.mode)];
     const lengths=g.bits.map(v=>v.length);
     const firstRate=g.r+header,J=Number((g.d+lambda*firstRate).toFixed(6));
     const pairs=[0,4].flatMap(k=>{

@@ -1,6 +1,7 @@
 'use strict';
 // Schedules consume the actual operands and intermediates captured by calcFront.
 function replayFront(key,v,calc){
+  const visual=(typeof module==='undefined'?algorithmDrawing:require('./algorithmDrawing.js'))();
   const {data:d,steps:s}=calc,last=s.length-1,ticks=[];
   const [chapter,id]=key.split('/').map(Number);
   const sum=a=>a.reduce((p,q)=>p+q,0),fmt=x=>+x.toFixed(3);
@@ -298,11 +299,12 @@ function replayFront(key,v,calc){
     if(g){
       const j=i-g.start,accent=n=>n===j?'updating':'';
       const tile=(label,a,n)=>matrix(label,j<n?['·','·','·','·']:a,j<n?'pending':accent(n));
+      const explain=visual.rd(g.a,g.p,g.r,g.t,g.l,g.rec,g.cb,j,16);
       return '<b>'+esc(g.tag)+' · 2×2</b>'+group(matrix('原块',g.a)+tile('预测',g.p,0)+tile('残差',g.r,0)+
         tile('蝶形系数',g.t,1)+tile('量化等级',g.l,2)+tile('重建',g.rec,3)+
         tile('误差平方',g.rec.map((x,k)=>(g.a[k]-x)**2),4)+tile('等级码长',g.cb,4))+
         '<div class="pixelCost"><b>D = '+(j>=4?g.d:'待重建')+'</b><b>R = '+(j>=5?g.rate+' bit':'待汇总')+
-        '</b><b>J = '+(j>=6?g.d+' + 3×'+g.rate+' = '+g.j:'待合并')+'</b></div>';
+        '</b><b>J = '+(j>=6?g.d+' + 3×'+g.rate+' = '+g.j:'待合并')+'</b></div>'+explain;
     }
     if(i<d.scores[0].start)return group(matrix('原块',d.src)+d.preds.map((p,k)=>matrix(d.labels[k],p)).join(''));
     if(name==='派生色度')return group(matrix('原亮度',d.src)+matrix('色度',values,'updating'));
@@ -314,8 +316,8 @@ function replayFront(key,v,calc){
   }
   function paint(t){
     const {step,events}=ticks[t];
-    return (d.scores?scoreView(step):'<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+esc(calc.title)+'" viewBox="0 0 600 220" style="display:block;width:100%;max-width:740px;margin:auto;background:#fff;border-radius:10px">'+draw(t,step)+'</svg>')+
-      '<div style="display:flex;gap:5px;flex-wrap:wrap;padding:6px 0">'+events.map(([index,value,,state])=>'<span style="padding:4px 8px;border-radius:4px;color:'+ink+';background:'+(state==='hold'?hot:state==='out'?ok:cold)+'">'+esc(lanes[index])+' · '+esc(value)+'</span>').join('')+'</div>';
+    return visual.frame(t,s[step][0],(d.scores?scoreView(step):'<section class="algWide"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+esc(calc.title)+'" viewBox="0 0 600 220" style="display:block;width:100%;max-width:740px;margin:auto;background:#fff;border-radius:10px">'+draw(t,step)+'</svg></section>')+
+      '<div style="display:flex;gap:5px;flex-wrap:wrap;padding:6px 0">'+events.map(([index,value,,state])=>'<span style="padding:4px 8px;border-radius:4px;color:'+ink+';background:'+(state==='hold'?hot:state==='out'?ok:cold)+'">'+esc(lanes[index])+' · '+esc(value)+'</span>').join('')+'</div>');
   }
   return {lanes,ticks,paint,note};
 }

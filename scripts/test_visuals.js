@@ -11,7 +11,10 @@ const existing=new Set('1/5 1/6 2/3 3/0 4/1 6/3 7/10 8/4 8/5 9/0 10/2 11/9 19/1 
 let count=0,total=0;
 const unchanged=[];
 const warnings=new Set();
-function checkText(key,svg){
+function checkText(key,drawing){
+  for(const [svg] of drawing.matchAll(/<svg\b[\s\S]*?<\/svg>/g))checkViewport(key,svg);
+}
+function checkViewport(key,svg){
   const width=Number(svg.match(/viewBox="0 0 (\d+)/)?.[1]||620);
   for(const [,attrs,v] of svg.matchAll(/<text ([^>]+)>([^<]+)<\/text>/g)){
     if(!attrs.includes('text-anchor="middle"'))continue;

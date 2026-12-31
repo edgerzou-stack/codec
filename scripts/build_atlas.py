@@ -49,7 +49,7 @@ def build():
 
     # One copy of the algorithms, distinct chapter controls and SVG namespaces.
     scripts=[sources('teachPixels','teachSyntax','teachMatrix','teachOrder','teachRate','teaching','book','calccore','calcfront','calcentropy','calcschedule',
-                     'replaycore','replayfront','replayentropy','replayschedule','calculator','timingSvg','stallTiming',
+                     'algorithmDrawing','replaycore','replayfront','replayentropy','replayschedule','calculator','timingSvg','stallTiming','eventTiming',
                      'rdDecision','rdPixels','rdTimeline','circuitSvg','signalWave','rdSchematic','rdWave','rdControl','pipelineSvg','rdPipeline','rdDatapath','scheduleviews','coreviews','frontviews','entropyviews','worked'),
              'function mountChapter(root,page){',
              sources('reader','observations','hardware','atlas'),'}',
@@ -60,7 +60,7 @@ def build():
     script='\n'.join(scripts)
     lab_html=(ROOT/'experiments.html').read_text().split('<main>',1)[1].split('</main>',1)[0]
     labs='<style>'+(LAB/'style.css').read_text()+'</style>'+lab_html
-    return ((LAB/'atlas.tpl').read_text().replace('<!--css-->',(LAB/'atlas.css').read_text())
+    return ((LAB/'atlas.tpl').read_text().replace('<!--css-->','\n'.join((LAB/name).read_text() for name in ('atlas.css','algorithmDrawing.css','overview.css')))
             .replace('<!--experiments-->',labs).replace('<!--js-->',script).replace('<!--data-->',payload))
 
 if __name__=='__main__':

@@ -39,7 +39,13 @@ function scheduleViews(container,key,model,view,playerAt){
     const circuit=key==='17/0'?(typeof module==='undefined'?rdDatapath:require('./rdDatapath.js'))(runs,groups,lane,input,model):null;
     const price=model.price??((d,r)=>d+2*r);
     const interactive=circuit&&model.price;
-    const pixelsView=interactive?(typeof module==='undefined'?rdPixels:require('./rdPixels.js'))(runs,groups):null;
+    const pixelsView=interactive||!circuit?(typeof module==='undefined'?rdPixels:require('./rdPixels.js'))(runs,groups):null;
+    const projection=!circuit?(typeof module==='undefined'?rdPipeline:require('./rdPipeline.js')):null;
+    function sampleAt(t){
+      const pipe=stages.map((_,s)=>lane.get(t-s)),out=pipe[8];
+      return {pipe,read:input.get(t),pending:groups.filter(x=>x.r.issue+x.i<=t&&t<x.t0),
+        header:out&&out.i===0?out.r.prefix.length:0};
+    }
     const timeline=interactive?(typeof module==='undefined'?rdTimeline:require('./rdTimeline.js'))(runs,groups):null;
     const decision=interactive?(typeof module==='undefined'?rdDecision:require('./rdDecision.js').rdDecision):null;
     const tag=x=>x.r.name+' #'+(x.i+1);
@@ -109,7 +115,10 @@ function scheduleViews(container,key,model,view,playerAt){
       const extra=interactive?'<div class="rdTracking">T'+t+'　'+tag(selected)+'　'+
         (k<0?'等待预测 · T'+t0:'S'+s+' '+stages[s])+'　·　λ = '+model.lambda+'</div>'+
         pixelsView(t,selected,model.lambda)+decision(model,t,selected)+timeline(t,selected):'';
-      return extra+(circuit?circuit.paint(t,selected,target.clientWidth||820):'')+'<div class="rdInput">T'+t+'　'+reason+'</div><div class="rdSplit"><div class="rdPipe">'+stageRows+'</div>'+
+      const extraViews=projection?'<section class="rdSub">'+pixelsView(t,selected)+
+        projection(sampleAt,model,t,selected,()=>tag(selected)+' · '+stages[s],
+          x=>x.r.mode==='H'?'#09665c':x.r.mode==='V'?'#254f99':'#724399',target.clientWidth||810)+'</section>':'';
+      return extra+extraViews+(circuit?circuit.paint(t,selected,target.clientWidth||820):'')+'<div class="rdInput">T'+t+'　'+reason+'</div><div class="rdSplit"><div class="rdPipe">'+stageRows+'</div>'+
         '<div class="rdFocus">'+diagram+'<b>'+tag(selected)+'　('+g.x+','+g.y+')</b>'+
         row('原值',vec(g.src))+row('上邻',vec(g.top.slice(0,4)))+row('左邻',g.left[0]+' / '+g.left[4])+(s<0?row('等待','T'+t0+' 进入预测级'):row(stages[s],s===8?'本组已返回':vec(g[fields[s]]))+math(selected,s))+
         '<div>'+pill(t0,'从预测跟踪')+pill(t0+8,'到写回')+'</div></div></div>'+
@@ -130,7 +139,7 @@ function scheduleViews(container,key,model,view,playerAt){
     }
     let now=0,scrollX=0,scrollY=0;
     if(interactive&&container.dataset)container.dataset.scale=model.scale??'auto';
-    if(interactive&&container.ownerDocument){
+    if(container.ownerDocument){
       let width=0;
       new ResizeObserver(()=>{
         if(target.clientWidth&&target.clientWidth!==width){
@@ -180,7 +189,7 @@ function scheduleViews(container,key,model,view,playerAt){
     };
     return t=>{
       now=t;
-      const start=interactive?selected.r.issue+selected.i:selected.t0;
+      const start=selected.r.issue+selected.i;
       if((t<start&&!(interactive&&((t>=80&&start===88)||(t>=128&&start===152))))||t>selected.t0+8)pinned=false;
       if(!pinned){
         const head=runs.find(r=>t>=r.first-8&&t<r.first);

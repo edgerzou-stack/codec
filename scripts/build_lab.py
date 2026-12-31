@@ -37,6 +37,7 @@ for path, title in zip(paths, titles):
 page = (root / 'lab/course.tpl').read_text().replace('<!--library-->', '\n'.join(links))
 for name in ('style.css', 'model.js', 'view.js', 'system.js', 'predict.js', 'entropy.js', 'filter.js', 'router.js'):
     page = page.replace(f'<!--{name}-->', (root / 'lab' / name).read_text())
+page = page.replace('<script>', '<script>\n' + (root / 'lab/pipelineSvg.js').read_text() + '\n', 1)
 target = root / 'experiments.html'
 if '--check' in sys.argv:
     if target.read_bytes() != page.encode():

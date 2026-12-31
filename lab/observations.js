@@ -14,7 +14,10 @@ function operationView(){
     panel.className='scope';
     panel.innerHTML='<h3>'+title+'</h3><small>事件序号从 T=0 开始，表示图中操作顺序</small><div class="paint"></div>';
     box.append(panel);
-    const clock=clockPanel(panel,n-1,t=>panel.querySelector('.paint').innerHTML=fn(t),ms);
+    const clock=clockPanel(panel,n-1,t=>{
+      panel.querySelector('.paint').innerHTML='<div class="sceneMeter"><i style="width:'+100*(t+1)/n+'%"></i></div>'+fn(t);
+      panel.querySelector('small').textContent='事件 '+(t+1)+' / '+n+'　·　T 表示操作序号，多个操作可能落在同一硬件周期。';
+    },ms);
     clock.go(0);
   }
   if(page===1){
@@ -67,10 +70,16 @@ function operationView(){
     }
     show('解码缓冲　/　突发与静止画面交替',61,t=>{
       const f=frames[t];
-      const points=name=>frames.slice(0,t+1).map((v,i)=>i*10+','+(110-v[name])).join(' ');
-      return '<svg viewBox="0 0 600 120" style="display:block;width:100%;background:#11323f;border-radius:8px"><path d="M0 60 H600" stroke="#527180" stroke-dasharray="3 5"/>'+
-        '<polyline points="'+points('h')+'" fill="none" stroke="#7be7ca" stroke-width="2"/><polyline points="'+points('qp')+'" fill="none" stroke="#ffc068" stroke-width="2"/></svg>'+
-        '<p>'+f.mode+'　·　绿线 H '+f.h.toFixed(2)+'%　·　橙线 QP '+f.qp.toFixed(1)+'　·　抽取 '+f.read.toFixed(2)+' 个百分点。纵轴共用 0–100 刻度，虚线位于 50。</p>';
+      const x=i=>41+i*9,y=v=>173-v*1.4;
+      const line=(name,color)=>'<polyline points="'+frames.slice(0,t+1).map((v,i)=>x(i)+','+y(v[name])).join(' ')+'" fill="none" stroke="'+color+'" stroke-width="2.5"/>'+
+        '<circle cx="'+x(t)+'" cy="'+y(f[name])+'" r="4" fill="'+color+'"/>';
+      return '<div class="plotFrame"><svg role="img" aria-label="缓冲水位与量化参数逐帧变化" viewBox="0 0 600 205">'+
+        '<rect x="'+x(5)+'" y="32" width="117" height="141" fill="#fff0d9"/><rect x="'+x(35)+'" y="32" width="117" height="141" fill="#dcf3ee"/>'+
+        '<g font-size="15" fill="#294c5f" text-anchor="middle"><text x="143" y="21">高复杂度</text><text x="414" y="21">静止画面</text>'+
+        [0,25,50,75,100].map(v=>'<path d="M41 '+y(v)+'H581" stroke="'+(v===50?'#637988':'#c7d8dd')+'" stroke-dasharray="4 4"/><text x="18" y="'+(y(v)+5)+'">'+v+'</text>').join('')+
+        range(7).map(i=>'<text x="'+x(i*10)+'" y="193">'+i*10+'</text>').join('')+'</g>'+
+        '<path d="M'+x(t)+' 32V173" stroke="#507591"/>'+line('h','#007769')+line('qp','#b35403')+'</svg></div>'+
+        '<p>'+f.mode+'　·　绿线 H '+f.h.toFixed(2)+'%　·　橙线 QP '+f.qp.toFixed(1)+'　·　抽取 '+f.read.toFixed(2)+' 个百分点。横轴为帧号，纵轴共用 0–100 刻度，深色虚线位于 50。</p>';
     },180);
     show('逐帧偿还　/　高开销帧如何影响后续预算',21,t=>{
       const debt=240000-12000*t;

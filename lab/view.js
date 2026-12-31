@@ -12,6 +12,51 @@ const fields = [
 });
 let tick, data, timer, selected = 0;
 const fmt = n => n.toFixed(2);
+const scoreStrip=document.createElement('div');
+el('tip').before(scoreStrip);
+function showContributions(rows){
+  const max=Math.max(1,...rows.map(r=>r.j));
+  scoreStrip.innerHTML='<p>蓝绿色为失真 D，金色为码率代价 λR。横条越短，总代价越低。</p>'+
+    rows.map(r=>'<div style="display:grid;grid-template-columns:40px minmax(0,1fr) 80px;align-items:center;margin:6px 0"><b>'+r.level+'</b>'+
+      '<div style="display:flex;background:#ffffff1f;height:15px" aria-label="D '+fmt(r.d)+'，λR '+fmt(r.j-r.d)+'">'+
+      '<i style="width:'+100*r.d/max+'%;background:#71e2c7"></i><i style="width:'+100*(r.j-r.d)/max+'%;background:#ffc577"></i></div>'+
+      '<b style="text-align:right">'+fmt(r.j)+'</b></div>').join('');
+}
+const scalarStages=['候选生成','失真计算','码率估计','代价判决'];
+const scalarTrace=document.createElement('div');
+scalarTrace.style.cssText='overflow:auto;max-width:100%';
+el('pipe').before(scalarTrace);
+scalarTrace.insertAdjacentHTML('beforebegin','<p>每格第一行是输入序号，第二行依次显示原系数、最小失真、最小码长和最终等级。最小失真与最小码长可能来自不同候选。点击有效格，展开该拍所有候选。</p>');
+function drawScalarTrace(){
+  const w=scalarTrace.clientWidth||820;
+  const count=Math.min(8,Math.max(2,Math.floor((w-94)/84)));
+  const first=Math.max(0,Math.min(8-count,tick-Math.floor(count/2)));
+  const frames=Array.from({length:count},(_,i)=>pipeline(data,first+i).map((item,s)=>{
+    if(!item)return null;
+    const id=first+i-s;
+    const value=[item.x,fmt(Math.min(...item.rows.map(r=>r.d))),fmt(Math.min(...item.rows.map(r=>r.r))),item.best.level][s];
+    return {id,label:'#'+id,value,color:['#0c6b68','#255893','#9e4f17','#6e478f'][id-1]};
+  }));
+  scalarTrace.innerHTML=pipelineSvg({first,tick,frames,stages:scalarStages,selected:tick-selected,width:Math.max(262,w)});
+}
+function pickScalarCell(event){
+  const cell=event.target.closest('[data-unit]');
+  if(!cell)return;
+  stopPlay();
+  tick=+cell.dataset.at;
+  selected=+cell.dataset.unit;
+  draw();
+  if(event.type==='keydown')scalarTrace.querySelector('[data-unit="'+selected+'"][data-at="'+tick+'"]').focus();
+}
+scalarTrace.onclick=pickScalarCell;
+scalarTrace.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();pickScalarCell(e)}};
+let scalarWidth=0;
+new ResizeObserver(()=>{
+  if(scalarTrace.clientWidth&&scalarWidth!==scalarTrace.clientWidth){
+    scalarWidth=scalarTrace.clientWidth;
+    drawScalarTrace();
+  }
+}).observe(scalarTrace);
 function resetLab(){
   stopPlay();
   tick = 0;
@@ -21,6 +66,7 @@ function resetLab(){
   });
   data = [x,-3,0,9].map(v => evaluate(v,qp,l,p));
   const {rows,best,delta} = data[0];
+  showContributions(rows);
   el('result').textContent = best.level;
   el('costs').innerHTML = rows.map(r => '<tr class="'+(r===best?'win':'')+'">'+
     [r.level,fmt(r.d),fmt(r.r),fmt(r.j)].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('');
@@ -30,7 +76,8 @@ function resetLab(){
 function draw(){
   const stages = pipeline(data,tick);
   el('pipe').replaceChildren();
-  ['候选生成','失真计算','码率估计','代价判决'].forEach((name,i)=>{
+  drawScalarTrace();
+  scalarStages.forEach((name,i)=>{
     const slot = stages[i], b = document.createElement('button');
     b.className = slot?'busy':'';
     b.setAttribute('aria-pressed',i===selected);

@@ -2,6 +2,7 @@
 // The computation emits its own register operands. Every rendered state is a snapshot,
 // so stepping backward never reuses a later write or a different input's queue.
 function replayEntropy(key,v,calc){
+  const visual=(typeof module==='undefined'?algorithmDrawing:require('./algorithmDrawing.js'))();
   const {steps,trace}=calc,lanes=[],ticks=[],frames=[];
   const is=(...keys)=>keys.includes(key);
   const num=x=>typeof x==='number'?+x.toFixed(3):x;
@@ -12,14 +13,16 @@ function replayEntropy(key,v,calc){
   const tile=(x,state=0)=>'<span style="display:inline-grid;place-items:center;min-width:32px;min-height:34px;padding:3px 7px;border-radius:5px;background:'+colors[state]+';color:#12384b;font:600 15px/1.4 system-ui">'+fmt(num(x))+'</span>';
   const cells=(data,style=()=>0)=>'<div style="display:flex;flex-wrap:wrap;gap:4px;margin:5px 0">'+data.map((x,j)=>tile(x,style(j))).join('')+'</div>';
   const grid=(data,n,style=()=>0)=>'<div style="display:grid;grid-template-columns:repeat('+n+',minmax(0,1fr));gap:3px;margin:5px 0;max-width:'+n*65+'px">'+data.map((x,j)=>tile(x,style(j))).join('')+'</div>';
-  const bits=(word,pos=-1)=>cells([...word],i=>i===pos?2:i<pos?1:3);
+  const bits=(word,pos=-1)=>'<section class="algWords">'+Array.from({length:Math.ceil(word.length/4)},(_,k)=>
+    '<span>'+[...word.slice(k*4,k*4+4)].map((x,j)=>{
+      const i=k*4+j;
+      return '<i title="从左数第 '+(i+1)+' 位" aria-current="'+(i===pos)+'" style="background:'+colors[i===pos?2:i<pos?1:3]+'">'+fmt(x)+'</i>';
+    }).join('')+'</span>').join('')+'</section>';
   const block=(title,body)=>'<div style="min-width:0;flex:1 1 170px"><b style="color:#135854;font-size:14px">'+fmt(title)+'</b>'+body+'</div>';
   const pair=(...blocks)=>'<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">'+blocks.join('')+'</div>';
   const binary=(x,w=8)=>x.toString(2).padStart(w,'0');
   const filled=(value,limit)=>'<div style="background:#d5e2e9;border-radius:4px;overflow:hidden;height:12px;margin:4px 0"><div style="height:100%;background:#159078;width:'+100*value/limit+'%"></div></div>';
-  const strip=(x,l,r,m)=>'<div style="position:relative;display:flex;height:32px;border:1px solid #788d95;margin:8px 0">'+
-    '<span style="width:'+100*l/x+'%;background:#98e5ce"></span><span style="width:'+100*r/x+'%;background:#ffcf8c"></span>'+
-    (m===undefined?'':'<span style="position:absolute;left:'+100*m/x+'%;height:38px;top:-4px;border-left:3px solid #983920"></span>')+'</div>';
+  const strip=(x,l,r,m)=>visual.interval(x,r?l:null,m)+(r?line('区间','绿 [0, '+l+')　橙 ['+l+', '+x+')'):'');
   const bars=(values,label)=>values.map((x,i)=>'<div style="display:grid;grid-template-columns:5em minmax(40px,1fr) 5em;gap:8px;align-items:center;font-size:14px"><span>'+fmt(label(i))+'</span>'+filled(x,Math.max(1,...values))+'<b>'+fmt(num(x))+'</b></div>').join('');
   const event=(unit,value,detail,state='work')=>{
     if(!lanes.includes(unit))lanes.push(unit);
@@ -148,7 +151,7 @@ function replayEntropy(key,v,calc){
         let best=Infinity;
         r.trials.forEach(({q,D,R,J},i)=>{
           best=Math.min(best,J);
-          const body=pair(block('试算 '+(i+1)+' / '+r.trials.length,grid(q,2,j=>q[j]?1:0)),block('比较树',line('代价',D+' + 3×'+R+' = '+J)+line('当前最小 J',best)));
+          const body=pair(block('试算 '+(i+1)+' / '+r.trials.length,grid(q,2,j=>q[j]?1:0)),block('比较树',line('代价',D+' + 3×'+R+' = '+J)+line('当前最小 J',best)+visual.trial(r.trials,i)));
           emit(i===r.trials.length-1?s:s-1,body,result('掩码枚举',i,'仅枚举非零项的保留组合'),result('失真与码长',D+' / '+R,'按掩码重建再估费'),result('最小代价',best,i===r.trials.length-1?hw:'比较后保留较小值'));
         });
       }else if(label==='组提交'){
@@ -164,9 +167,9 @@ function replayEntropy(key,v,calc){
         const inverse=!!r.q;
         const [a,b,c,d]=inverse?r.q.map(x=>x*12):r.diff;
         const row=[a+b,a-b,c+d,c-d];
-        const body=pair(block(inverse?'逆量化':'行输入',grid([a,b,c,d],2)),block('行蝶形',grid(row,2,()=>2)));
+        const body=pair(block(inverse?'逆量化':'行输入',grid([a,b,c,d],2)),block('行蝶形',grid(row,2,()=>2)))+visual.butterfly([a,b,c,d],'行');
         emit(s-1,body,result('行蝶形',vec(row),'行内相加与相减，锁存到转置寄存器'),...(inverse?[result('码长器',vec(r.q),'并行统计等级符号和前缀')]:[]));
-        emit(s,pair(block('转置读出',grid(row,2)),block(label,grid(data,2,()=>1)))+(inverse?line('预测值',vec(r.pred)):''),result('列蝶形',vec(data),formula));
+        emit(s,visual.butterfly(row,'列')+pair(block('转置读出',grid(row,2)),block(label,grid(data,2,()=>1)))+(inverse?line('预测值',vec(r.pred)):''),result('列蝶形',vec(data),formula));
       }else if(label.endsWith(' 计费')){
         charges.push(data[2]);selected.push(label.split(' 计费')[0]);
         emit(s,bars(charges,i=>selected[i])+line('本次 D / R / J',vec(data)),result('平方和',data[0]),result('码长汇总',data[1]),result('代价寄存器',data[2]));
@@ -199,6 +202,6 @@ function replayEntropy(key,v,calc){
       ticks.at(-1).events.push(result('结果锁存','有效',calc.result,'out'));
     }
   });
-  return {lanes,ticks,note,paint:t=>'<div style="padding:12px;color:#173845;background:#f6f9fb;border-radius:9px;font-size:15px;line-height:1.6;overflow-wrap:anywhere">'+frames[t]+'</div>'};
+  return {lanes,ticks,note,paint:t=>visual.frame(t,steps[ticks[t].step][0],frames[t])};
 }
 if(typeof module!=='undefined')module.exports=replayEntropy;
