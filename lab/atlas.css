@@ -257,12 +257,16 @@ article .pixelGroups div:not(.plate){margin:0}
 #p17-e0 .rdStops button:hover{background:#d9f4ec}
 #p17-e0 .rdLegend{font-size:14px;font-weight:700;gap:10px;background:#f1f5f7;padding:7px 9px;border-radius:6px}
 #p17-e0 .rdLegend strong{margin-left:auto;color:#7e4016}
-#p17-e0 .rdCells{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-#p17-e0 .rdCells section{border:1px solid #b8ccd3;border-radius:9px;overflow:hidden;background:#fff;min-width:0}
-#p17-e0 .rdCells h4{font-size:15px;line-height:1.6;margin:0;padding:5px 10px;background:#17384b;color:white}
+#p17-e0 .rdCells{overflow:auto;max-height:68vh;overscroll-behavior-x:contain}
 #p17-e0 .rdCells svg{display:block;width:100%;height:auto;cursor:default;font-family:system-ui,sans-serif;font-variant-numeric:tabular-nums}
-#p17-e0 .rdCells footer{margin:0;background:#f2f6f7;padding:5px 8px;font-size:13px;line-height:1.5;color:#294c61;display:block}
-@container(max-width:735px){#p17-e0 .rdCells{grid-template-columns:1fr}#p17-e0 .rdCells svg{max-width:510px;margin:auto}#p17-e0 .rdLegend strong{margin:0}}
+#p17-e0 [data-scale="detail"] .rdCells svg{min-width:1120px}
+#p17-e0 [data-scale="large"] .rdCells svg{min-width:1500px}
+#p17-e0 [data-scale="fit"] .rdCells{max-height:none}
+#p17-e0 .rdZoom{font-size:13px;color:#345266}
+#p17-e0 .rdZoom button{padding:4px 8px;margin-right:5px;font-size:13px}
+#p17-e0:not([data-pane="5"]) .rdWave{display:none}
+#p17-e0 .rdWave button[data-group]{padding:4px 7px}
+@container(max-width:735px){#p17-e0 [data-scale="auto"] .rdCells svg{min-width:995px}#p17-e0 .rdLegend strong{margin:0}}
 #p17-e0 .rdChain{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:7px;padding:5px 0}
 #p17-e0 .rdChain button{position:relative;font-size:13px;line-height:1.6;padding:3px 0;border:1px solid var(--lane);border-top:4px solid var(--lane);color:var(--lane);background:white;white-space:nowrap}
 #p17-e0 .rdChain button:disabled{border-color:#ced9df;background:#f1f5f7;cursor:default}
@@ -294,3 +298,5 @@ article .pixelGroups div:not(.plate){margin:0}
 
 #p17-e0 .rdTracking{background:#e5f3f1;color:#134f4b;font-weight:650;font-variant-numeric:tabular-nums;padding:6px 9px;border-radius:5px}
 @media(max-width:570px){#p17-e0 .rdScore{font-size:11px;grid-template-columns:1fr repeat(3,1.2fr) .85fr .85fr 1.4fr}#p17-e0 .rdScore>*{padding:2px 0}}
+
+@media(max-width:570px){#p17-e0 .rdTabs{display:grid;grid-template-columns:repeat(3,1fr)}#p17-e0 .rdTabs button{padding:4px}}

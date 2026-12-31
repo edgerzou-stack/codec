@@ -63,7 +63,7 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
   const sample=key==='17/0';
   const source=base.runs?(variant?base.alternate:base):variant===2?base:liveExample(key,variant);
   const model=sample?rdModel(source,settings.lambda):source;
-  if(sample)model.track=settings.track;
+  if(sample){model.track=settings.track;model.scale=settings.scale}
   const suffix=base.runs?(variant?'-horizontal':''):['-a','-b','-ref'][variant];
   const figure=document.createElement('figure');
   figure.className='pathFigure';
@@ -155,7 +155,7 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
   });
   if(sample){
     const panel=demo.querySelector('.cycleControls');
-    const tabs=['像素空间','数学推导','RD 决策','事务关联','硬件架构'];
+    const tabs=['像素空间','数学推导','RD 决策','事务关联','硬件架构','信号波形'];
     panel.insertAdjacentHTML('beforeend','<div class="rdTune"><label>λ <output>'+model.lambda+'</output><input type="range" min="0" max="4" step="0.01" value="'+model.lambda+'" aria-label="每比特代价"></label>'+
       [0,0.12,0.56,2].map(n=>'<button data-price="'+n+'">'+n+'</button>').join('')+'</div>'+
       '<div class="rdTabs">'+tabs.map((n,i)=>'<button data-pane="'+i+'">'+n+'</button>').join('')+'</div>');
@@ -204,7 +204,7 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
   function switchTo(i,t){
     player.halt();
     if(i===variant){player.go(t);return}
-    const replacement=pathFigure(route,number,base,key,i,t,{lambda:model.lambda,pane:figure.dataset.pane,track:model.track});
+    const replacement=pathFigure(route,number,base,key,i,t,{lambda:model.lambda,pane:figure.dataset.pane,track:model.track,scale:model.scale});
     replacement.querySelector('.samples').open=demo.querySelector('.samples').open;
     replacement.querySelector('.proof').open=demo.querySelector('.proof').open;
     const restoreFocus=figure.contains(figure.getRootNode().activeElement);

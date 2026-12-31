@@ -38,7 +38,13 @@ for(const model of [base,base.alternate]){
     draw(t);
     const f=node.firstChild.innerHTML;
     assert.ok(f.includes('data-cycle="'+t+'"')&&!/undefined|NaN|Infinity/.test(f));
-    assert.equal(f.match(/<section>/g).length,4);
+    assert.equal(f.match(/viewBox="0 0 1120 838"/g).length,1);
+    assert.ok(f.includes('class="rdWave" data-tick="'+t+'"'));
+    for(const [name,value] of Object.entries({issue_fire:+!!read,acc_we:+!!out,bank_we:+!!s.commit,
+      acc_j:out?d+2*r:'—',best_id:t===175?'C'+s.winner:'—'})){
+      const row=f.split('data-signal="'+name+'"')[1];
+      assert.ok(row&&row.split('class="swValue">')[1].split('<')[0]===String(value),name+' T'+t);
+    }
     if(!t)var first=f;
   }
   draw(0);

@@ -135,6 +135,11 @@ async function checkCase(send,inspect,fid,width){
   assert.equal(samples,10);
   console.log('Focused',fid,width,'two inputs, samples',samples);
   if(fid==='p17-e0'){
+    for(const [suffix,pane,t] of [['wave',5,80],['hw',4,23]]){
+      await inspect("location.hash='p17-e0-t"+t+"-"+suffix+"'");
+      await inspect("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))");
+      assert.deepEqual(await inspect("(()=>{const f=chapters.get(17).$('p17-e0');return [+f.dataset.pane,+f.querySelector('.rdCircuit').dataset.cycle,f.querySelector('.demo').open]})()"),[pane,t,true]);
+    }
     await inspect(`(()=>{
       const figure=()=>chapters.get(17).$('p17-e0');
       const one=q=>figure().querySelector(q);
@@ -150,10 +155,10 @@ async function checkCase(send,inspect,fid,width){
           if(+one('.rdCircuit').dataset.cycle!==t||one('.rdCircuit').scrollWidth>one('.rdCircuit').clientWidth+1)
             throw Error('RD width or clock '+t);
           const svgs=figure().querySelectorAll('.rdCells svg');
-          if(svgs.length!==4)throw Error('missing circuit');
+          if(svgs.length!==1)throw Error('missing circuit');
           for(const svg of svgs)for(const item of svg.querySelectorAll('text')){
             const b=item.getBBox();
-            if(b.x<0||b.y<0||b.x+b.width>400||b.y+b.height>208)throw Error('RD bounds '+item.textContent);
+            if(b.x<0||b.y<0||b.x+b.width>1120||b.y+b.height>838)throw Error('RD bounds '+item.textContent);
           }
           if(t===175&&!one('.rdCircuit').textContent.includes(variant?'C2 最小，J = 1965':'C1 最小，J = 1773'))throw Error('winner');
         }
@@ -163,6 +168,19 @@ async function checkCase(send,inspect,fid,width){
       one('[aria-label=下拍]').click();
       if(one('.rdChain [aria-pressed=true]').dataset.stage!=='2'||!one('.rdProbe').textContent.includes('C1·P0 #7')||
          !one('.rdCells rect[fill="#ffedbf"]'))throw Error('tracking');
+      pane(5);
+      const signal=name=>one('[data-signal="'+name+'"] .swValue').textContent;
+      jump(23);
+      if(signal('bank_j')!=='565'||signal('bank_we')!=='1')throw Error('bank write');
+      one('.swLayer [data-at="24"]').click();
+      if(figure().dataset.tick!=='24'||one('.rdCircuit').dataset.cycle!=='24'||one('.rdTx').dataset.tick!=='24')throw Error('wave cursor');
+      jump(80);
+      if(signal('issue_fire')!=='0'||signal('acc_we')!=='1')throw Error('old data must drain');
+      jump(142);
+      if(signal('bank_we')!=='0'||signal('acc_we')!=='1')throw Error('partial accumulator');
+      jump(175);
+      if(signal('best_id')!=='C1')throw Error('last edge');
+      jump(23);
       pane(0);
       one('.rpCompare button:nth-child(2)').click();
       pane(1);
@@ -190,7 +208,7 @@ async function checkCase(send,inspect,fid,width){
           const w=one('.rdTune input');
           w.value=lambda;w.dispatchEvent(new Event('input'));
           const winner=lambda<=lo?'C0':v?'C2':'C1';
-          if(!one('.rdRank').textContent.includes('硬件决选 '+winner)||!one('.rdCircuit').textContent.includes(winner+' 最小')||
+          if(signal('best_id')!==winner||!one('.rdRank').textContent.includes('硬件决选 '+winner)||!one('.rdCircuit').textContent.includes(winner+' 最小')||
             !one('.derivation').textContent.includes('选 '+winner)||!one('.effect').textContent.startsWith(winner)||
             !one('.explain').textContent.includes('TT_'+winner)||!one('.rpFormula').textContent.includes(' + '+lambda+' × ')||
             !one('.proof li:last-child').textContent.includes('选 '+winner))throw Error('λ '+lambda+' '+winner);
@@ -198,7 +216,7 @@ async function checkCase(send,inspect,fid,width){
       }
       figure().querySelectorAll('.calcPick button')[0].click();
       jump(23);
-      for(const [i,css] of ['.rdSpace','.rdMath','.rdDecision','.rdTx','.rdCircuit'].entries()){
+      for(const [i,css] of ['.rdSpace','.rdMath','.rdDecision','.rdTx','.rdCircuit','.rdWave'].entries()){
         pane(i);
         if(!one(css).clientWidth||one(css).scrollWidth>one(css).clientWidth+1||document.documentElement.scrollWidth>innerWidth)
           throw Error('layout '+css);
@@ -208,8 +226,9 @@ async function checkCase(send,inspect,fid,width){
   }
   if(process.env.TEACH_CAPTURE){
     if(fid==='p17-e0'){
-      for(const i of [0,1,2,3,4]){
+      for(const i of [4,5]){
         await inspect("chapters.get(17).$('p17-e0').querySelectorAll('.rdTabs button')["+i+"].click()");
+        await inspect("chapters.get(17).select('#p17-e0 '+("+i+"===4?'.rdCells':'.swTrace')).scrollIntoView({block:'center'})");
         const capture=await send('Page.captureScreenshot',{format:'png'});
         writeFileSync(new URL('../build/'+fid+'-'+width+'-pane'+i+'.png',import.meta.url),Buffer.from(capture.data,'base64'));
       }

@@ -56,6 +56,15 @@ function locate(){
     target=c.$('hardware');
     c.hw.go(Number(suffix.slice(1))-(c.chapter.hardware.origin||0));
   }
+  const detail=id===17&&suffix.match(/^e0-t(\d+)-(hw|wave)$/);
+  if(detail){
+    c.$('p17-e0').seekScene(null,+detail[1]);
+    const f=c.$('p17-e0');
+    f.querySelector('.demo').open=true;
+    f.querySelectorAll('.rdTabs button')[detail[2]==='hw'?4:5].click();
+    f.querySelector('.cycleControls').scrollIntoView();
+    return;
+  }
   const ex=suffix.match(/^e(\d+)(?:-t(\d+))?(?:-(a|b|horizontal|ref))?$/);
   if(ex){
     const fid='p'+id+'-e'+ex[1];

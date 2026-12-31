@@ -128,10 +128,15 @@ function scheduleViews(container,key,model,view,playerAt){
       selected=lane.get(model.track);
       pinned=true;
     }
-    let now=0;
+    let now=0,scrollX=0,scrollY=0;
+    if(interactive&&container.dataset)container.dataset.scale=model.scale??'auto';
     container.onclick=e=>{
       const b=e.target.closest('button');
       if(!b)return;
+      if(b.dataset.scale){
+        container.dataset.scale=model.scale=b.dataset.scale;
+        return;
+      }
       if(b.dataset.stage!==undefined){
         selected=lane.get(now-Number(b.dataset.stage));
         pinned=true;
@@ -160,7 +165,13 @@ function scheduleViews(container,key,model,view,playerAt){
         model.track=selected.t0;
         if(t===selected.t0)pinned=true;
       }
+      const prev=interactive&&target.querySelector?.('.rdCells');
+      if(prev?.clientWidth){scrollX=prev.scrollLeft;scrollY=prev.scrollTop}
       target.innerHTML=frame(t);
+      if(prev){
+        const current=target.querySelector('.rdCells');
+        current.scrollLeft=scrollX;current.scrollTop=scrollY;
+      }
     };
   }
   const cases={

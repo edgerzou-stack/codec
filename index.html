@@ -259,12 +259,16 @@ article .pixelGroups div:not(.plate){margin:0}
 #p17-e0 .rdStops button:hover{background:#d9f4ec}
 #p17-e0 .rdLegend{font-size:14px;font-weight:700;gap:10px;background:#f1f5f7;padding:7px 9px;border-radius:6px}
 #p17-e0 .rdLegend strong{margin-left:auto;color:#7e4016}
-#p17-e0 .rdCells{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-#p17-e0 .rdCells section{border:1px solid #b8ccd3;border-radius:9px;overflow:hidden;background:#fff;min-width:0}
-#p17-e0 .rdCells h4{font-size:15px;line-height:1.6;margin:0;padding:5px 10px;background:#17384b;color:white}
+#p17-e0 .rdCells{overflow:auto;max-height:68vh;overscroll-behavior-x:contain}
 #p17-e0 .rdCells svg{display:block;width:100%;height:auto;cursor:default;font-family:system-ui,sans-serif;font-variant-numeric:tabular-nums}
-#p17-e0 .rdCells footer{margin:0;background:#f2f6f7;padding:5px 8px;font-size:13px;line-height:1.5;color:#294c61;display:block}
-@container(max-width:735px){#p17-e0 .rdCells{grid-template-columns:1fr}#p17-e0 .rdCells svg{max-width:510px;margin:auto}#p17-e0 .rdLegend strong{margin:0}}
+#p17-e0 [data-scale="detail"] .rdCells svg{min-width:1120px}
+#p17-e0 [data-scale="large"] .rdCells svg{min-width:1500px}
+#p17-e0 [data-scale="fit"] .rdCells{max-height:none}
+#p17-e0 .rdZoom{font-size:13px;color:#345266}
+#p17-e0 .rdZoom button{padding:4px 8px;margin-right:5px;font-size:13px}
+#p17-e0:not([data-pane="5"]) .rdWave{display:none}
+#p17-e0 .rdWave button[data-group]{padding:4px 7px}
+@container(max-width:735px){#p17-e0 [data-scale="auto"] .rdCells svg{min-width:995px}#p17-e0 .rdLegend strong{margin:0}}
 #p17-e0 .rdChain{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:7px;padding:5px 0}
 #p17-e0 .rdChain button{position:relative;font-size:13px;line-height:1.6;padding:3px 0;border:1px solid var(--lane);border-top:4px solid var(--lane);color:var(--lane);background:white;white-space:nowrap}
 #p17-e0 .rdChain button:disabled{border-color:#ced9df;background:#f1f5f7;cursor:default}
@@ -296,6 +300,8 @@ article .pixelGroups div:not(.plate){margin:0}
 
 #p17-e0 .rdTracking{background:#e5f3f1;color:#134f4b;font-weight:650;font-variant-numeric:tabular-nums;padding:6px 9px;border-radius:5px}
 @media(max-width:570px){#p17-e0 .rdScore{font-size:11px;grid-template-columns:1fr repeat(3,1.2fr) .85fr .85fr 1.4fr}#p17-e0 .rdScore>*{padding:2px 0}}
+
+@media(max-width:570px){#p17-e0 .rdTabs{display:grid;grid-template-columns:repeat(3,1fr)}#p17-e0 .rdTabs button{padding:4px}}
 </style></head>
 <body><header><a href="#p6" class="brand">▥　CODEC <b>LAB</b></a><span>视频编码算法与实现</span><a href="#basics">14 个配套实验 ↓</a></header>
 <div class="shell"><aside><label for="find">22 篇算法讲义</label><input id="find" type="search" placeholder="检索章节和正文"><nav></nav></aside>
@@ -4101,12 +4107,313 @@ function rdTimeline(runs,groups){
 if(typeof module!=='undefined')module.exports=rdTimeline;
 
 'use strict';
+// Pure, dependency-free SVG fragments. Geometry and palette are author inputs.
+// Escape every displayed value; compose only trusted SVG in svg() and group().
+function circuitSvg(){
+  const ink='#203c50',idle='#758897';
+  const escape=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+  const svg=(w,h,title,body)=>'<svg xmlns="http://www.w3.org/2000/svg" role="img" viewBox="0 0 '+w+' '+h+'"><title>'+escape(title)+'</title>'+body+'</svg>';
+  const label=(x,y,value,size=17,color=ink,weight=600,anchor='middle')=>
+    '<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" font-size="'+size+'" font-weight="'+weight+'" fill="'+color+'">'+escape(value??'—')+'</text>';
+  const path=(d,color=idle,width=2,fill='none')=>'<path d="'+d+'" stroke="'+color+'" stroke-width="'+width+'" stroke-linejoin="round" fill="'+fill+'"/>';
+  const box=(x,y,w,h,stroke=idle,fill='white',r=2)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" stroke="'+stroke+'" fill="'+fill+'" stroke-width="1.6"/>';
+  const dot=(x,y,color=ink,r=4)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+color+'"/>';
+  // Absolute coordinates. A junction is explicit, crossings alone do not connect.
+  function wire(points,color=idle,arrow=true,width=2){
+    if(points.length<4||points.length%2||!points.every(Number.isFinite))throw Error('expected x,y pairs');
+    const n=points.length,[x,y]=points.slice(-2),dx=x-points[n-4],dy=y-points[n-3];
+    if(!dx&&!dy)throw Error('empty terminal segment');
+    const offset=arrow?7:0,angle=Math.atan2(dy,dx);
+    const tip=arrow?'<path d="M-8 -4L0 0L-8 4Z" transform="translate('+x+' '+y+') rotate('+angle*180/Math.PI+')" fill="'+color+'"/>':'';
+    return path('M'+points.slice(0,-2).concat(x-offset*Math.cos(angle),y-offset*Math.sin(angle)).join(' '),color,width)+tip;
+  }
+  function reg(x,y,w,name,value,c=idle,fill='#f1f6fb'){
+    return box(x,y-25,w,50,c,fill)+path('M'+(x+5)+' '+(y+25)+'l6 -7 6 7',c)+
+      label(x+w/2,y-4,name,15,ink)+label(x+w/2,y+17,value,18,c,700);
+  }
+  function memory(x,y,w,h,title,rows,c=idle){
+    const step=(h-30)/rows.length;
+    return box(x,y,w,h,c,'#f5f9fa')+label(x+w/2,y+21,title,16,c,700)+rows.map((r,i)=>
+      path('M'+x+' '+(y+30+i*step)+'h'+w,c,1)+label(x+w/2,y+36+(i+.5)*step,r,16,ink)).join('');
+  }
+  const mux=(x,y,w,h,value,c=idle)=>path('M'+x+' '+(y-h/2)+'l'+w+' '+h*.18+'v'+h*.64+'l-'+w+' '+h*.18+'Z',c,2,'#edf7f7')+label(x+w/2,y+6,value,17,c);
+  const op=(x,y,s,c=idle,r=18)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="white" stroke="'+c+'" stroke-width="2"/>'+label(x,y+6,s,20,c,700);
+  return {svg,label,path,box,dot,wire,reg,memory,mux,op};
+}
+if(typeof module!=='undefined')module.exports=circuitSvg;
+
+'use strict';
+// Dependency-free sampled digital waveforms. first + i identifies the rising
+// edge at the centre of cell i. Only the host changes time, via button[data-at].
+// bit: 0/1, bus: string/number, null: invalid. marks[i] outlines a tracked bus.
+function signalWave({first=0,tick,count,rows,title='信号波形'}){
+  if(!Number.isSafeInteger(first)||!Number.isInteger(tick)||!Number.isInteger(count)||
+     count<1||count>128||tick<first||tick>=first+count)throw RangeError('Invalid sampled window');
+  const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;')
+    .replaceAll('>','&gt;').replaceAll('"','&quot;');
+  const cursor=tick-first;
+  const samples=Array.from({length:count},(_,i)=>i);
+  const windows=[[0,2],[370,3],[515,5],[680,7],[828,9]];
+  const layout=windows.map(([width,max])=>{
+    const n=Math.min(max,count),start=Math.max(0,Math.min(count-n,cursor-Math.floor(n/2)));
+    const key='sw'+max;
+    return {width,n,start,key};
+  });
+  const styles=`<style>
+  .swTrace{display:block;position:relative;container-type:inline-size;background:#111f2d;color:#d8e6ef;border-radius:8px;overflow:hidden;font:13px/1.35 ui-monospace,Consolas,monospace}
+  .swTrace .swBody{display:block;position:relative;--names:104px;--values:70px;--start:0;--visible:var(--samples)}
+  .swTrace .swRow{display:grid;grid-template-columns:var(--names) var(--values) minmax(0,1fr);height:35px;border-bottom:1px solid #273849;align-items:stretch}
+  .swTrace .swName,.swTrace .swValue{display:flex;align-items:center;overflow:hidden;white-space:nowrap;border-right:1px solid #324657;padding:0 7px;background:#192a3b}
+  .swTrace .swValue{justify-content:flex-end;color:#ffdc87;background:#172637}
+  .swTrace .swScale{height:32px;font-weight:700;color:#cce1ec}
+  .swTrace .swGroup{display:block;padding:4px 9px;background:#253c52;color:#c2e4ff;font:600 13px/1.35 system-ui,sans-serif}
+  .swTrace .swClip{display:block;position:relative;overflow:hidden}
+  .swTrace .swStrip{display:grid;position:absolute;top:0;bottom:0;grid-template-columns:repeat(var(--samples),minmax(0,1fr));left:calc(-100% * var(--start) / var(--visible));width:calc(100% * var(--samples) / var(--visible))}
+  .swTrace .swClip svg{position:absolute;top:0;left:0;width:100%;height:100%;max-width:none;cursor:default}
+  .swTrace .swLabel{display:block;position:relative;text-align:center;align-self:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 3px;color:#ccedff}
+  .swTrace .swLabel.swMark{color:#ffd074;font-weight:700}
+  .swTrace .swLayer{position:absolute;left:calc(var(--names) + var(--values));right:0;top:0;bottom:0}
+  .swTrace .swLayer button{display:block;position:relative;border:0;border-radius:0;min-width:0;margin:0;padding:0;background:transparent;font:inherit;color:#b7d3e7}
+  .swTrace .swLayer button:before{content:"";position:absolute;top:32px;bottom:0;left:50%;border-left:1px dashed #94c3df38}
+  .swTrace .swLayer button span{position:absolute;top:0;left:0;right:0;text-align:center;line-height:32px}
+  .swTrace .swLayer button[aria-current=true]{background:#ffc2450c}
+  .swTrace .swLayer button[aria-current=true] span{color:#10202d;background:#ffcd68;font-weight:bold}
+  .swTrace .swLayer button[aria-current=true]:before{border-left:1px solid #ffcd6880}
+  .swTrace .swLayer button:hover,.swTrace .swLayer button:focus-visible{background:#96e2ff24;outline:2px solid #a6e5ff;outline-offset:-2px}
+  @container(max-width:514px){.swTrace .swBody{--names:90px;--values:61px;font-size:12px}.swTrace .swLabel{font-size:11px}.swTrace .swName,.swTrace .swValue{padding:0 4px}}
+  @container(max-width:289px){.swTrace .swBody{--names:85px;--values:0px}.swTrace .swValue{display:none}.swTrace .swClip{grid-column:3}}
+  ${layout.map(({width,key})=>'@container(min-width:'+width+'px){.swTrace .swBody{--visible:var(--'+key+'n);--start:var(--'+key+'s)}.swTrace .swLayer button:not(.'+key+'){visibility:hidden}.swTrace .swLayer button.'+key+'{visibility:visible}}').join('')}
+  </style>`;
+  const vars=layout.map(({key,n,start})=>'--'+key+'n:'+n+';--'+key+'s:'+start).join(';');
+  const strip=html=>'<span class="swClip"><span class="swStrip">'+html+'</span></span>';
+  const vector=html=>'<svg viewBox="0 0 '+count*100+' 34" preserveAspectRatio="none" aria-hidden="true">'+html+'</svg>';
+  const line=(d,color)=>'<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="2" vector-effect="non-scaling-stroke"/>';
+  const bits=(values,clock)=>{
+    let d='';
+    for(const i of samples){
+      if(clock)d+=(i?'':'M0 27')+'h50V7h50V27';
+      else{
+        const v=values[i];
+        if(v!==0&&v!==1&&typeof v!=='boolean')throw TypeError('Expected binary data');
+        d+=(i?'V':'M0 ')+(v?7:27)+'h100';
+      }
+    }
+    return vector(line(d,clock?'#92baff':'#66e2b4'));
+  };
+  const buses=(values,marks)=>{
+    let paths='',labels='';
+    for(const i of samples){
+      const x=i*100,valid=values[i]!=null,hit=valid&&marks?.[i];
+      if(valid){
+        paths+='<path d="M'+x+' 17l6 -11h88l6 11 -6 11h-88Z" fill="'+(hit?'#463825':'#173448')+
+          '" stroke="'+(hit?'#ffd074':'#75c3e7')+'" vector-effect="non-scaling-stroke"/>';
+      }else paths+=line('M'+x+' 17h100','#3b5264');
+      labels+='<span class="swLabel'+(hit?' swMark':'')+'">'+(valid?esc(values[i]):'')+'</span>';
+    }
+    return vector(paths)+labels;
+  };
+  let body='<span class="swRow swScale"><span class="swName">信号</span><span class="swValue">T'+tick+'</span></span>';
+  for(const {label,type,values,marks,description} of rows){
+    const name=esc(label);
+    if(type==='group'){
+      body+='<span class="swGroup">'+name+'</span>';
+      continue;
+    }
+    const clock=type==='clock';
+    if(!clock&&(values?.length!==count||!['bit','bus'].includes(type)))throw TypeError('Invalid row '+name);
+    const data=type==='bus'?buses(values,marks):bits(values,clock);
+    const now=clock?'↑':values[cursor]==null?'—':type==='bit'?Number(values[cursor]):values[cursor];
+    body+='<span class="swRow" data-signal="'+name+'"><span class="swName" title="'+esc(description??label)+'">'+name+
+      '</span><span class="swValue">'+esc(now)+'</span>'+strip(data)+'</span>';
+  }
+  const hits=samples.map(i=>{
+    const visible=layout.filter(v=>v.start<=i&&i<v.start+v.n).map(v=>v.key).join(' ');
+    return '<button type="button" class="'+visible+'" data-at="'+(first+i)+'" aria-current="'+(i===cursor)+
+      '" aria-label="跳到 T'+(first+i)+'"><span>T'+(first+i)+'</span></button>';
+  }).join('');
+  return styles+'<div class="swTrace" role="group" aria-label="'+esc(title)+'"><span class="swBody" style="--samples:'+count+';'+vars+'">'+
+    body+'<span class="swLayer swClip"><span class="swStrip">'+hits+'</span></span></span></div>';
+}
+if(typeof module!=='undefined')module.exports=signalWave;
+
+'use strict';
+// A folded path: forward transform →, reconstruction ←, commit →.
+// Each coloured register shows the group's NEW value at that stage, not the
+// input available to its neighbour in the same cycle.
+function rdSchematic(state,selected,model){
+  const {svg,label:L,wire:W,path,box:B,reg:R,op:O,memory,mux,dot}=(
+    typeof module==='undefined'?circuitSvg:require('./circuitSvg.js'))();
+  const {pipe:p,read,pending,D,R:rate,d,r,bank,winner,commit,header}=state;
+  const palette=['#076c68','#20579c','#ac4a0e','#72429b'],idle='#768693',dark='#14374b';
+  const col=x=>x?palette[+x.r.mode[1]]:idle;
+  const c=p.map(col),g=p.map(x=>x?.g);
+  const val=(i,k)=>g[i]?.[k][0]??'—';
+  const price=model.price??((a,b)=>a+2*b);
+  const weight=model.lambda??2;
+  const badge=(x,y,i)=>{
+    const item=p[i],hot=item&&item===selected;
+    return B(x-61,y-16,122,30,hot?'#c17811':c[i],hot?'#ffedbf':item?c[i]:'#f0f3f5',4)+
+      L(x,y+5,'S'+i+'  '+(item?item.r.name+' #'+(item.i+1):'空拍'),15,hot?'#704409':item?'white':idle,700);
+  };
+  const title=(y,v)=>L(20,y,v,18,dark,750,'start');
+  const delay=(x,y,w,name,value,color)=>B(x,y-16,w,32,color,'#f0f6fa')+
+    L(x+w/2,y+6,name+'   '+value,16,color);
+  const block=(x,y,w,a,b,k)=>B(x,y-28,w,56,k,'#f7fafb')+
+    L(x+w/2,y-5,a,16,dark)+L(x+w/2,y+17,b,16,k);
+  const tap=(x,y,k)=>dot(x,y,k,3.5);
+  let a=B(1,1,1118,837,'#bbced5','#fff',6)+
+    title(27,'01    读取与预测   /   八点并行，组间复用')+
+    L(1095,27,'正向变换  →',17,dark,650,'end');
+  // Input buffering and reference selection.
+  const rc=col(read),mode=+(p[0]?.r.mode[1]??-1);
+  a+=block(20,75,134,'原像素 SRAM',read?'地址 '+(16*read.g.y+read.g.x):'无读请求',rc)+
+    W([154,75,201,75],rc)+L(178,62,'8 px',14,rc)+
+    B(201,46,126,58,c[0],'#eef5f6')+L(264,66,'缓存 '+pending.length+'/16',16);
+  for(let i=0;i<16;i++)a+=B(209+i%8*14,72+13*(i>>3),10,10,'none',pending[i]?col(pending[i]):'#c4d4dc',1);
+  a+=W([327,75,355,75],c[0])+R(355,75,75,'X ×8',val(0,'src'),c[0])+
+    W([430,75,496,75,496,107],c[1])+tap(445,75,c[0]);
+  const refs=[p[0]?.r.dc,g[0]?.top[0],g[0]?.left[0],g[0]?Math.floor((g[0].top[0]+g[0].left[0]+1)/2):'—'];
+  a+=memory(20,117,152,156,'参考行 / 列',['直流','上邻','左邻','均值'].map((n,i)=>'C'+i+'   '+n+'   '+(refs[i]??'—')),c[0]);
+  for(let j=0;j<4;j++)a+=W([172,163+j*31,239,163+j*31],mode===j?c[0]:'#afbdc6',true,mode===j?3.5:1.5);
+  a+=mux(239,209,61,128,p[0]?.r.mode??'—',c[0])+L(270,123,'SEL',15,c[0])+W([270,128,270,156],c[0])+
+    W([300,209,355,209],c[0])+R(355,209,75,'P ×8',val(0,'pred'),c[0])+
+    W([430,209,496,209,496,151],c[1])+tap(462,209,c[0])+badge(375,145,0);
+  // A register boundary separates each operation from the next.
+  a+=O(496,129,'−',c[1],22)+W([518,129,541,129],c[1])+R(541,129,78,'残差',val(1,'err'),c[1])+badge(563,64,1);
+  function butterfly(x,i,name,value){
+    const k=c[i];
+    return W([x-26,129,x,129],k)+B(x,96,76,66,k,'#f6fafc')+
+      path('M'+(x+6)+' 114h10l30 30h6M'+(x+6)+' 144h10l30 -30h6',k)+
+      L(x+63,120,'+',18,k)+L(x+63,150,'−',18,k)+W([x+76,129,x+91,129],k)+
+      R(x+91,129,61,name,value,k);
+  }
+  a+=butterfly(645,2,'行',val(2,'row'))+badge(722,64,2)+
+    butterfly(823,3,'列',val(3,'coeff'))+badge(900,64,3)+
+    W([975,129,998,129],c[4])+block(998,129,99,'÷16','舍入',c[4])+badge(1044,64,4)+
+    W([1048,157,1048,194],c[4])+R(1000,219,96,'等级 Q',val(4,'q'),c[4]);
+  a+=L(721,193,'2 行 × 4 点',16,c[2])+L(897,193,'4 列 × 2 点',16,c[3])+
+    L(543,230,'行列之间按组寄存，图中展示第 0 路的值',16,idle,500,'start');
+  // Sideband alignment. A wire crossing without a dot is not a junction.
+  a+=W([445,75,445,313,404,313],c[0])+delay(159,313,245,'X   延迟 6 拍  →',val(7,'src'),c[7])+
+    W([159,313,110,313,110,351,326,351,326,385],c[7])+
+    W([462,209,462,277,520,277],c[0])+delay(520,277,194,'P   延迟 5 拍',val(6,'pred'),c[6])+
+    W([714,277,743,277,743,390],c[6]);
+  a+=W([1048,244,1048,325],c[5])+tap(1048,280,c[4])+
+    W([1048,280,1094,280,1094,509,1014,509],c[4])+
+    block(973,353,104,'×16','逆列 ±',c[5])+W([973,353,949,353],c[5])+
+    R(856,353,93,'逆列',val(5,'inv'),c[5])+badge(889,286,5)+
+    W([856,353,828,353,828,384],c[6])+block(781,412,94,'逆行 ÷8',val(6,'restored'),c[6])+
+    W([781,412,765,412],c[6])+O(743,412,'+',c[6],22)+W([721,412,702,412],c[6])+
+    block(620,412,82,'Clip','0…255',c[6])+W([620,412,599,412],c[6])+
+    R(508,412,91,'重建',val(6,'recon'),c[6])+badge(604,347,6);
+  a+=L(1080,430,'← 重建',17,dark,650,'end')+badge(422,352,7);
+  // Parallel SSE and code length reductions.
+  a+=W([508,412,390,412],c[7])+B(245,385,145,54,c[7],'#f1f7fa')+
+    L(317,406,'(X − 重建)²',17)+L(317,429,'8 路并行',16,c[7])+
+    W([245,412,219,412],c[7])+O(198,412,'Σ',c[7],21)+W([177,412,151,412],c[7])+
+    R(55,412,96,'D 组',g[7]?.d,c[7]);
+  a+=delay(818,509,196,'Q   延迟 2 拍',val(7,'q'),c[7])+W([818,509,775,509],c[7])+
+    block(623,509,152,'有符号码字','8 路计长',c[7])+W([623,509,219,509],c[7])+
+    L(420,496,g[7]?g[7].bits.map(b=>b.length).join(' + '):'八个等级的码长',16,c[7])+
+    O(198,509,'Σ',c[7],21)+W([177,509,151,509],c[7])+R(55,509,96,'R 组',g[7]?.r,c[7]);
+  const x=p[8],k=c[8],cost=price(D,rate);
+  a+=W([55,412,21,412,21,641,153,641],k)+W([55,509,40,509,40,759,153,759],k);
+  a+=badge(113,569,8)+L(200,575,'段内累加  →  段末写表  →  三段齐全后决选',18,dark,700,'start');
+  for(let i=0;i<2;i++){
+    const y=641+118*i;
+    a+=O(174,y,'+',k,21)+W([195,y,228,y],k)+R(228,y,105,i?'ΣR':'ΣD',x?(i?rate:D):null,k)+
+      W([333,y,355,y,355,y-44,174,y-44,174,y-21],k)+tap(355,y,k)+
+      L(261,y-51,x?(x.i?'旧值 '+(i?r:d):'首组清零'):'无写使能',15,k);
+  }
+  a+=L(101,628,x?'D '+x.g.d:'D —',17,k)+L(100,746,x?'R '+x.g.r+' + '+header:'R —',16,k)+
+    L(62,808,'R 加模式前缀位数，仅首段首组有效',15,idle,500,'start');
+  a+=W([355,759,427,759],k)+O(449,759,'×',k,22)+W([449,811,449,781],k)+L(503,816,'λ '+weight,17,k)+
+    W([471,759,544,759,544,723],k)+W([355,641,544,641,544,679],k)+O(544,701,'+',k,22)+
+    L(492,683,'J 段',16,k)+L(545,793,x?cost:'—',18,k);
+  const wr=commit?k:idle;
+  a+=W([566,701,594,701],wr)+O(615,701,'+',wr,21)+W([636,701,677,701],wr)+
+    W([770,785,770,818,615,818,615,722],wr)+L(702,810,'旧 J 回读',15,wr);
+  a+=B(677,593,183,192,wr,'#f4f8fa')+L(768,617,'候选 J   /   P0–P2',16,dark)+
+    L(770,573,'WE '+Number(!!commit)+'   '+(commit?x.r.mode:'保持'),16,wr)+W([770,577,770,593],wr);
+  for(const [i,v] of bank.entries()){
+    const y=644+38*i,active=commit&&x.r.mode==='C'+i;
+    a+=B(684,y-17,169,34,'none',active?'#ffedbf':'white')+L(705,y+5,'C'+i,16,palette[i]);
+    for(let n=0;n<3;n++)a+=B(726+11*n,y-9,8,18,'none',v.mask.includes(String(n))?palette[i]:'#d4dfe4');
+    a+=L(804,y+5,v.mask?v.j:'—',16,dark)+W([860,y,890,y,890,y+(i%2?-10:10),910,y+(i%2?-10:10)],v.mask==='012'?palette[i]:idle);
+  }
+  const win=winner>=0?palette[winner]:idle;
+  for(const [i,y] of [663,739].entries()){
+    const ready=bank.slice(2*i,2*i+2).every(v=>v.mask==='012'),line=ready?dark:idle;
+    a+=mux(910,y,55,62,'min',line)+W([965,y,985,y,985,i?711:691,1004,i?711:691],line);
+  }
+  a+=mux(1004,701,58,78,'min',win)+W([1062,701,1100,701],win)+L(1010,610,'比较树',17,dark)+
+    L(1000,798,winner>=0?'C'+winner+' 最小，J = '+bank[winner].j:'等待四路齐全',17,win);
+  return svg(1120,838,'四候选交织，八点共享流水。无圆点的交叉不连接。',a);
+}
+if(typeof module!=='undefined')module.exports=rdSchematic;
+
+'use strict';
+// Adapt the existing sampled groups to a signal viewer. issue_fire is the
+// observed admission event. There is no inferred ready/valid decomposition.
+function rdWave(state,model,t,selected){
+  const render=typeof module==='undefined'?signalWave:require('./signalWave.js');
+  const end=Math.max(...model.runs.map(r=>r.first+r.groups.length));
+  const count=Math.min(9,end),first=Math.max(0,Math.min(t-4,end-count));
+  const frames=Array.from({length:count},(_,i)=>state(first+i));
+  const rows=[];
+  const group=label=>rows.push({type:'group',label});
+  const bit=(label,get)=>rows.push({type:'bit',label,values:frames.map(f=>Number(Boolean(get(f))))});
+  const bus=(label,owner,get)=>rows.push({type:'bus',label,
+    values:frames.map(f=>owner(f)?get(owner(f),f):null),
+    marks:frames.map(f=>!!selected&&owner(f)===selected)});
+  const tag=x=>x.r.name+'#'+(x.i+1);
+  const stage=s=>frame=>frame.pipe[s];
+  const price=model.price??((d,r)=>d+2*r);
+  rows.push({type:'clock',label:'clk'});
+  group('读口　发射事件与原始亮度');
+  bit('issue_fire',f=>f.read);
+  bus('issue_tag',f=>f.read,tag);
+  bus('issue_addr',f=>f.read,x=>x.g.y*16+x.g.x);
+  bus('orig[0]',f=>f.read,x=>x.g.src[0]);
+  group('流水级　标签随组传递，数值取首点或首系数');
+  for(const [s,name,key] of [[0,'pred','pred'],[3,'coeff','coeff'],[4,'quant','q'],[6,'recon','recon']]){
+    bit(name+'_valid',stage(s));
+    if(s===0)bus('pred_tag',stage(s),tag);
+    bus(name+'[0]',stage(s),x=>x.g[key][0]);
+  }
+  group('S7　八点误差和与系数码长');
+  bit('cost_valid',stage(7));
+  bus('distortion',stage(7),x=>x.g.d);
+  bus('rate_bits',stage(7),x=>x.g.r);
+  group('S8　组写回与段末提交');
+  const commit=f=>f.commit&&f.pipe[8];
+  bit('acc_we',stage(8));
+  bus('acc_tag',stage(8),tag);
+  bus('group_j',stage(8),(x,f)=>price(x.g.d,x.g.r+f.header));
+  bus('acc_j',stage(8),(x,f)=>price(f.D,f.R));
+  bit('bank_we',commit);
+  bus('bank_id',commit,x=>x.r.mode);
+  bus('bank_j',commit,(x,f)=>f.bank[+x.r.mode[1]].j);
+  bus('best_id',f=>f.winner>=0?f:null,f=>'C'+f.winner);
+  const launch=selected.r.issue+selected.i;
+  const stop=t>=80&&t<88?'入口冻结，具体互锁未知。':t>=128&&t<152?'教学假设为 C3·P1 写完再发 P2。':'';
+  const links=[['读入',launch],['预测',selected.t0],['写回',selected.t0+8]].map(([name,time])=>
+    '<button type="button" data-at="'+time+'" data-group="'+selected.t0+'">'+name+' T'+time+'</button>').join(' ');
+  return '<div class="rdWave" data-tick="'+t+'"><p><b>'+tag(selected)+'</b>　'+links+'</p>'+
+    '<p>金框跟踪选中组。读到预测 '+(selected.t0-launch)+' 拍，预测到写回 8 拍。'+stop+'</p>'+
+    '<p>点击信号列对应的拍号或波形跳转。上升沿标记本拍，左列给出本拍值。灰线表示无有效数据。波形按教学模型推导，非 RTL 实测。</p>'+
+    render({first,tick:t,count,rows,title:'四候选采样信号 T'+t})+
+    '<p>issue_fire 仅表示本拍发射，无法据此还原 valid 和 ready。acc_j 为更新后的段内部分和，首组另计模式前缀。bank_j 为候选已提交的累计值，四路的三段全齐后才决选。</p></div>';
+}
+if(typeof module!=='undefined')module.exports=rdWave;
+
+'use strict';
 // Only the four-way TT example. Each entry describes the group at a different
 // pipeline boundary. Reconstruct state from the chosen trace, even on rewind.
 function rdDatapath(runs,groups,lane,input,model={}){
   const price=model.price??((d,r)=>d+2*r);
   const colors=['#086b68','#295cb0','#a64a12','#77429e'];
-  const dim='#637989',ink='#17344a',back='#edf2f5';
+  const dim='#637989';
   const tag=x=>x?x.r.name+' #'+(x.i+1):'空拍';
   const color=x=>x?colors[+x.r.mode[1]]:dim;
   const sum=a=>a.reduce((p,v)=>p+v,0);
@@ -4126,94 +4433,8 @@ function rdDatapath(runs,groups,lane,input,model={}){
     const D=d+(out?.g.d??0),R=r+(out?.g.r??0)+header;
     return {pipe,read,pending,bank,winner,d,r,D,R,header,commit:out&&t===last(out.r)};
   }
-  const text=(x,y,v,c=ink,size=16,w=600)=>'<text x="'+x+'" y="'+y+'" text-anchor="middle" fill="'+c+'" font-size="'+size+'" font-weight="'+w+'">'+v+'</text>';
-  const rect=(x,y,w,h,fill=back,c='none',r=5)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+fill+'" stroke="'+c+'"/>';
-  const path=(d,c,width=2)=>'<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+width+'" stroke-linejoin="round"/>';
-  const arrow=(x,y,u,c)=>path('M'+x+' '+y+'H'+(u-5),c)+'<path d="M'+u+' '+y+'l-7 -4v8Z" fill="'+c+'"/>';
-  const block=(x,y,w,v,c)=>rect(x,y-17,w,34,'#fff',c)+text(x+w/2,y+6,v,c);
-  const reg=(x,y,w,name,val,c)=>rect(x,y-22,w,44,'#f1f6fb',c,2)+path('M'+(x+4)+' '+(y+22)+'l5 -6 5 6',c)+
-    text(x+w/2+2,y-5,name,ink,13)+text(x+w/2+2,y+15,val??'—',c,17,750);
-  const op=(x,y,v,c)=>'<circle cx="'+x+'" cy="'+y+'" r="17" fill="#fff" stroke="'+c+'" stroke-width="2"/>'+text(x,y+6,v,c,19);
-  let tracked;
-  function badge(x,y,item){
-    const watch=item&&item===tracked;
-    return rect(x,y-14,98,28,watch?'#ffedbf':item?color(item):back,watch?'#ce8014':'none')+
-      text(x+49,y+5,tag(item),watch?'#704409':item?'white':'#536878',15);
-  }
-  const panel=(name,body,foot)=>'<section><h4>'+name+'</h4><svg viewBox="0 0 400 208" role="img" aria-label="'+name+'"><title>'+name+'</title>'+body+'</svg><footer>'+foot+'</footer></section>';
-  function source(read,pending,x){
-    const g=x?.g,c=color(x),w=color(read);
-    const mode=Number(x?.r.mode[1]);
-    const cols=[x?.r.dc,g?.top[0],g?.left[0],g?Math.floor((g.top[0]+g.left[0]+1)/2):null];
-    const addr=read?read.g.x+16*read.g.y:null;
-    let a=badge(6,22,read)+text(55,57,addr==null?'停止写入':'地址 '+addr,w,15)+arrow(104,22,141,w);
-    a+=rect(141,4,125,61,'#eef6f6','#6c989c')+text(203,23,'组缓存 · '+pending.length,ink,15);
-    for(let i=0;i<16;i++)a+=rect(149+i%8*14,31+Math.floor(i/8)*15,11,12,pending[i]?color(pending[i]):'#cfdddf','none',1);
-    a+=arrow(266,22,299,c)+reg(299,26,93,'原值 X ×8',g?.src[0],c)+text(345,66,'→ S1 / S7',ink,14);
-    a+=path('M8 78H392','#d5e0e6',1);
-    const names=['直流','上邻','左邻','均值'];
-    for(let j=0;j<4;j++){
-      const y=98+j*30,k=mode===j?c:dim;
-      a+=text(51,y+5,'C'+j+' '+names[j],mode===j?c:ink,15)+text(118,y+5,cols[j]??'—',ink);
-      a+=arrow(147,y,190,k);
-    }
-    a+='<path d="M190 84L235 111V175L190 202Z" fill="#e8f4f2" stroke="'+c+'" stroke-width="2"/>'+
-      text(211,149,x?.r.mode??'—',c)+arrow(235,143,299,c)+reg(299,143,93,'预测 P ×8',g?.pred[0],c)+
-      text(345,187,'→ S1 / S6',ink,14)+badge(275,99,x);
-    return panel('01　双口组缓存与预测选择 · S0',a,read?'写入八点　'+read.g.src.join(' '):'本拍无写入，缓存仍可向预测级供数');
-  }
-  function transform(p){
-    const [a,b,d,q]=p.slice(1,5),c=color(a);
-    let v=badge(6,27,a)+text(150,18,'X '+(a?.g.src[0]??'—'),c)+text(150,51,'P '+(a?.g.pred[0]??'—'),c);
-    v+=path('M182 13H202V21M182 46H202V37',c)+op(218,29,'−',c)+arrow(235,29,292,c)+reg(292,29,100,'S1 残差 ×8',a?.g.err[0],c);
-    for(const [j,x] of [b,d].entries()){
-      const k=color(x),y=80+50*j,g=x?.g;
-      const terms=g?(j?[g.row[0],g.row[4]]:[sum(g.err.slice(0,2)),sum(g.err.slice(2,4))]):[];
-      v+=badge(6,y,x)+text(146,y-5,terms[0]??'—',k,15)+text(146,y+15,terms[1]??'—',k,15);
-      v+=path('M173 '+(y-10)+'h18l35 20h18M173 '+(y+10)+'h18l35 -20h18',k);
-      v+=text(256,y-5,'+',k)+text(256,y+14,'−',k)+arrow(268,y+10,292,k)+reg(292,y,100,j?'S3 列蝶形':'S2 行蝶形',j?g?.coeff[0]:g?.row[0],k)+arrow(268,y-10,292,k);
-    }
-    v+=badge(6,181,q)+text(142,186,q?.g.coeff[0]??'—',color(q))+arrow(170,181,192,color(q))+
-      block(192,181,77,'÷16 取整',color(q))+arrow(269,181,292,color(q))+reg(292,181,100,'S4 等级 Q',q?.g.q[0],color(q));
-    return panel('02　残差与二维蝶形 · S1–S4',v,'行首系数取两对和之和，列首系数取上下行之和');
-  }
-  function inverse(p){
-    const [a,b,h]=p.slice(5,8),c=color(a),k=color(b),l=color(h);
-    let v=badge(6,27,a)+text(135,32,a?.g.q[0]??'—',c)+arrow(160,27,181,c)+block(181,27,88,'×16 逆列',c)+
-      arrow(269,27,292,c)+reg(292,27,100,'S5 逆列',a?.g.inv[0],c);
-    v+=badge(6,84,b)+block(115,84,92,'逆行 ÷8',k)+arrow(207,84,229,k)+op(246,84,'+',k)+
-      text(247,57,'P '+(b?.g.pred[0]??'—'),k,14)+path('M246 60v7',k)+arrow(263,84,292,k)+reg(292,84,100,'S6 限幅',b?.g.recon[0],k);
-    v+=path('M8 113H392','#d5e0e6',1)+badge(6,155,h)+text(55,190,'S7 并行',ink,15);
-    v+=text(150,143,h?h.g.src[0]+'−'+h.g.recon[0]:'X−重建',l,15)+arrow(186,138,203,l)+op(220,138,'x²',l)+arrow(237,138,257,l)+
-      block(257,138,54,'Σ8',l)+arrow(311,138,330,l)+block(330,138,64,h?'D '+h.g.d:'D —',l);
-    v+=text(149,189,h?'Q '+h.g.q[0]:'等级',l)+arrow(182,184,199,l)+block(199,184,112,'码长 ×8 求和',l)+
-      arrow(311,184,330,l)+block(330,184,64,h?'R '+h.g.r:'R —',l);
-    return panel('03　重建与失真、码率双路 · S5–S7',v,h?'八个等级的码长　'+h.g.bits.map(s=>s.length).join(' + ')+' bit':'X、P、Q 随组号延迟对齐，模式前缀在 S8 计入');
-  }
-  function feedback(s){
-    const {pipe,d,r,D,R,header,bank,winner,commit}=s;
-    const x=pipe[8],c=color(x),j=price(D,R);
-    let v=badge(6,21,x)+text(197,26,x?(commit?'段末写候选表':'段内暂存'):'无有效返回',c,16)+
-      text(331,26,x?'J段 '+j:'J段 —',ink,16);
-    for(const [i,name] of ['D','R'].entries()){
-      const y=76+73*i,old=i?r:d,next=i?R:D;
-      const add=x?i?x.g.r+header:x.g.d:null;
-      v+=text(39,y+5,name+' '+(add??'—'),c)+arrow(75,y,95,c)+op(112,y,'+',c)+
-        arrow(129,y,153,c)+reg(153,y,80,'Σ'+name,x?next:null,c);
-      v+=path('M233 '+y+'h12v-30H112v13',c)+text(63,y-23,x?'旧 '+old:'旧 —',c,14);
-      v+=path('M108 '+(y-23)+'l4 6 4 -6',c);
-    }
-    v+=text(120,196,header?'首组 R 含模式 '+header+' bit':x?'本段累计 '+D+' + '+(model.lambda??2)+'×'+R:'无写使能，候选表保持',ink,15);
-    for(let i=0;i<4;i++){
-      const y=44+i*39,write=commit&&x.r.mode==='C'+i;
-      v+=rect(262,y,132,35,write?colors[i]:back,'none',4)+text(284,y+23,'C'+i,write?'white':colors[i],15);
-      for(let j=0;j<3;j++)v+=rect(306+9*j,y+10,6,15,bank[i].mask.includes(String(j))?(write?'white':colors[i]):'#c6d2d8','none',1);
-      v+=text(362,y+23,bank[i].mask?bank[i].j:'—',write?'white':ink,bank[i].j%1?13:16);
-      if(write)v+=arrow(247,y+17,262,c);
-    }
-    return panel('04　段内反馈与候选 J 表 · S8',v,winner>=0?'三段齐全　C'+winner+' 最小，J = '+bank[winner].j:
-      commit?x.r.mode+' 写入　'+Number((bank[+x.r.mode[1]].j-j).toFixed(2))+' + '+j+' = '+bank[+x.r.mode[1]].j:'每行三格依次标记 P0、P1、P2，段末才更新 J');
-  }
+  const schematic=typeof module==='undefined'?rdSchematic:require('./rdSchematic.js');
+  const waves=typeof module==='undefined'?rdWave:require('./rdWave.js');
   function chain(pipe,selected){
     const names=['预测','残差','行变换','列变换','量化','逆列','重建','D / R','写回'];
     return '<div class="rdChain" aria-label="流水寄存器，点击跟踪一组">'+pipe.map((x,i)=>
@@ -4243,13 +4464,17 @@ function rdDatapath(runs,groups,lane,input,model={}){
   }
   function paint(t,selected){
     const s=state(t),{pipe,read,pending}=s;
-    tracked=selected;
+
     const gap=t>=128&&t<152?'等 C3·P1 写完，T152 发 P2（教学假设）':
       t>=80&&t<88?'入口冻结到 T88，互锁原因未知':read?'读 '+tag(read):'入口无新组';
     const mode=runs[0].v?'水平':'竖直';
     return '<div class="rdCircuit" data-cycle="'+t+'"><div class="rdLegend"><b>'+mode+'边界　T'+t+'</b>'+
       colors.map((c,i)=>'<span style="color:'+c+'">● C'+i+'</span>').join('')+'<strong>'+gap+'</strong></div>'+
-      chain(pipe,selected)+'<div class="rdProbe">'+follow(s,selected,t)+'</div><div class="rdCells">'+source(read,pending,pipe[0])+transform(pipe)+inverse(pipe)+feedback(s)+'</div></div>';
+      chain(pipe,selected)+'<div class="rdProbe">'+follow(s,selected,t)+'</div>'+
+      '<div class="rdZoom"><button data-scale="fit">全图</button><button data-scale="detail">原尺寸</button><button data-scale="large">放大</button>　圆点表示分支，交叉无点不连接</div>'+
+      '<div class="rdCells" tabindex="0" aria-label="微架构图，可滚动查看局部">'+schematic(s,selected,model)+'</div>'+
+      '<small>从上至下沿折返路径阅读。寄存器为本拍更新值，下级消费前一拍的值。X、P、Q 分别表示原像素、预测与量化等级。地址为组首像素的线性编号。段末采用本拍新和计算 J，末段写入时按新值比较。</small></div>'+
+      (model.runs?waves(state,model,t,selected):'');
   }
   return {state,paint};
 }
@@ -4385,10 +4610,15 @@ function scheduleViews(container,key,model,view,playerAt){
       selected=lane.get(model.track);
       pinned=true;
     }
-    let now=0;
+    let now=0,scrollX=0,scrollY=0;
+    if(interactive&&container.dataset)container.dataset.scale=model.scale??'auto';
     container.onclick=e=>{
       const b=e.target.closest('button');
       if(!b)return;
+      if(b.dataset.scale){
+        container.dataset.scale=model.scale=b.dataset.scale;
+        return;
+      }
       if(b.dataset.stage!==undefined){
         selected=lane.get(now-Number(b.dataset.stage));
         pinned=true;
@@ -4417,7 +4647,13 @@ function scheduleViews(container,key,model,view,playerAt){
         model.track=selected.t0;
         if(t===selected.t0)pinned=true;
       }
+      const prev=interactive&&target.querySelector?.('.rdCells');
+      if(prev?.clientWidth){scrollX=prev.scrollLeft;scrollY=prev.scrollTop}
       target.innerHTML=frame(t);
+      if(prev){
+        const current=target.querySelector('.rdCells');
+        current.scrollLeft=scrollX;current.scrollTop=scrollY;
+      }
     };
   }
   const cases={
@@ -5636,7 +5872,7 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
   const sample=key==='17/0';
   const source=base.runs?(variant?base.alternate:base):variant===2?base:liveExample(key,variant);
   const model=sample?rdModel(source,settings.lambda):source;
-  if(sample)model.track=settings.track;
+  if(sample){model.track=settings.track;model.scale=settings.scale}
   const suffix=base.runs?(variant?'-horizontal':''):['-a','-b','-ref'][variant];
   const figure=document.createElement('figure');
   figure.className='pathFigure';
@@ -5728,7 +5964,7 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
   });
   if(sample){
     const panel=demo.querySelector('.cycleControls');
-    const tabs=['像素空间','数学推导','RD 决策','事务关联','硬件架构'];
+    const tabs=['像素空间','数学推导','RD 决策','事务关联','硬件架构','信号波形'];
     panel.insertAdjacentHTML('beforeend','<div class="rdTune"><label>λ <output>'+model.lambda+'</output><input type="range" min="0" max="4" step="0.01" value="'+model.lambda+'" aria-label="每比特代价"></label>'+
       [0,0.12,0.56,2].map(n=>'<button data-price="'+n+'">'+n+'</button>').join('')+'</div>'+
       '<div class="rdTabs">'+tabs.map((n,i)=>'<button data-pane="'+i+'">'+n+'</button>').join('')+'</div>');
@@ -5777,7 +6013,7 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
   function switchTo(i,t){
     player.halt();
     if(i===variant){player.go(t);return}
-    const replacement=pathFigure(route,number,base,key,i,t,{lambda:model.lambda,pane:figure.dataset.pane,track:model.track});
+    const replacement=pathFigure(route,number,base,key,i,t,{lambda:model.lambda,pane:figure.dataset.pane,track:model.track,scale:model.scale});
     replacement.querySelector('.samples').open=demo.querySelector('.samples').open;
     replacement.querySelector('.proof').open=demo.querySelector('.proof').open;
     const restoreFocus=figure.contains(figure.getRootNode().activeElement);
@@ -7006,6 +7242,15 @@ function locate(){
   if(/^t\d+$/.test(suffix)){
     target=c.$('hardware');
     c.hw.go(Number(suffix.slice(1))-(c.chapter.hardware.origin||0));
+  }
+  const detail=id===17&&suffix.match(/^e0-t(\d+)-(hw|wave)$/);
+  if(detail){
+    c.$('p17-e0').seekScene(null,+detail[1]);
+    const f=c.$('p17-e0');
+    f.querySelector('.demo').open=true;
+    f.querySelectorAll('.rdTabs button')[detail[2]==='hw'?4:5].click();
+    f.querySelector('.cycleControls').scrollIntoView();
+    return;
   }
   const ex=suffix.match(/^e(\d+)(?:-t(\d+))?(?:-(a|b|horizontal|ref))?$/);
   if(ex){
