@@ -12,7 +12,7 @@ const colors=['#74d5bd','#9dc2f2','#f6c279','#d7a6ed','#bcd992','#ff998c'];
 const textIndex={};
 for(const i of order){
   const scratch=document.createElement('template');
-  scratch.innerHTML=book[i].content;
+  scratch.innerHTML=book[i].sections.map(s=>s.name+' '+s.html+' '+s.paths.flat().join(' ')).join(' ');
   textIndex[i]=[book[i].title,book[i].intro,book[i].file,scratch.content.textContent].join(' ').toLowerCase();
 }
 function directory(){
@@ -25,6 +25,7 @@ function directory(){
 $('find').oninput=directory;
 function stop(){clearInterval(timer);timer=null;$('play').textContent='▶ 播放'}
 function play(){
+  localStop();
   stop();
   if(tick===limit) setTick(0);
   $('play').textContent='Ⅱ 暂停';
@@ -162,7 +163,9 @@ function openPage(){
   if(['basics','intra','inter','transform','quant','scalar','scan','schedule','cabac','deblock','sao','alf','rc','system','library'].includes(hash)){
     location.replace('experiments.html#'+hash);return;
   }
-  page=Number(hash.slice(1));
+  localStop();
+  const [number,sub]=hash.slice(1).replace(/-view$/,'').split('-s');
+  page=Number(number);
   if(!book[page])page=19;
   stop();chapter=book[page];directory();
   document.title=chapter.title+' · Codec Lab';
@@ -174,29 +177,18 @@ function openPage(){
   if(chapter.time)timeline();else map();
   $('seek').max=limit;
   jump(0);
-  const article=select('article');
-  article.innerHTML=chapter.content;
-  $('reader').hidden=!article.textContent.trim();
-  select('a[href="#reader"]').hidden=$('reader').hidden;
-  $('toc').replaceChildren();
-  all('article h2,article h3').forEach(h=>{
-    const a=document.createElement('a');a.href='#reader';a.textContent=h.textContent.trim();
-    a.onclick=e=>{e.preventDefault();h.scrollIntoView()};$('toc').append(a);
-  });
-  all('article img,article svg').forEach(img=>img.onclick=()=>{
-    select('dialog div').replaceChildren(img.cloneNode(true));select('dialog').showModal();
-  });
-  $('frame').replaceChildren();
+  chapterBody();
+  $('jumpSpecial').textContent=chapter.time?'区间明细':page===20?'FLOW 八路回放':'专项动画';
+  $('jumpSpecial').href='#p'+page+'-view';
+
   $('source').href=chapter.file;
-  $('load').onclick=()=>{
-    const frame=document.createElement('iframe');frame.src=chapter.file;frame.title=chapter.title;
-    $('frame').replaceChildren(frame);frame.scrollIntoView();
-  };
   const next=order[(order.indexOf(page)+1)%order.length];
   $('nextPage').href='#p'+next;$('nextPage').textContent=book[next].title+' →';
-  scrollTo(0,0);
+  if(hash.endsWith('-view'))$('special').scrollIntoView();
+  else if(sub && $('lesson-'+sub))$('lesson-'+sub).scrollIntoView();
+  else scrollTo(0,0);
 }
-$('close').onclick=()=>select('dialog').close();
-all('.anchors a,footer a:first-child').forEach(a=>a.onclick=e=>{e.preventDefault();select(a.hash).scrollIntoView()});
+
+all('.anchors a:not(#jumpSpecial),footer a:first-child').forEach(a=>a.onclick=e=>{e.preventDefault();select(a.hash).scrollIntoView()});
 window.addEventListener('hashchange',openPage);
 openPage();

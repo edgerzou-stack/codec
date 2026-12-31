@@ -52,7 +52,7 @@ try{
   for(const width of [375,1440]){
     await send('Emulation.setDeviceMetricsOverride',{width,height:960,deviceScaleFactor:1,mobile:width<500});
     const tested=await inspect(`(async()=>{
-      const report={maps:0,steps:0,intervals:0,images:0};
+      const report={maps:0,steps:0,intervals:0,sections:0,routes:0,flows:0,scenes:0};
       for(const id of order){
         location.hash='p'+id;
         await new Promise(r=>setTimeout(r,60));
@@ -74,19 +74,68 @@ try{
         if(timer || Number($('seek').value)!==limit)throw Error('end '+id);
         $('start').click();$('next').click();
         if(tick!==1)throw Error('step '+id);
-        report.images+=all('article img').length;
+        if(!chapter.sections.length || all('.lessonText').length!==chapter.sections.length)throw Error('draft '+id);
+        report.sections+=chapter.sections.length;
+        report.routes+=all('.pathFigure').length;
+        report.scenes+=all('.scope').length;
+        if(all('article iframe,article img').length)throw Error('imported legacy material');
+        for(const block of all('.lessonText'))if(!block.querySelector('.pathFigure'))throw Error('missing route '+id);
+        const d=select('.demo');
+        d.open=true;
+        await new Promise(r=>setTimeout(r,20));
+        if(!d.querySelector('.held'))throw Error('hold '+id);
+        d.querySelector('input').click();
+        if(d.querySelector('.held'))throw Error('unexpected hold '+id);
+        for(const ctl of all('.scope .localControls input')){
+          ctl.value=ctl.max;ctl.dispatchEvent(new Event('input'));
+          if(ctl.closest('.scope').innerText.includes('undefined'))throw Error('scene '+id);
+        }
+        if(id===20){
+          for(const b of all('#flowChoices button')){
+            b.click();
+            if(all('.signal').length!==8)throw Error('flow lane');
+            report.flows+=all('.signal button').length;
+            select('.signal button').click();
+            if(!select('.signal output').textContent.includes('['))throw Error('flow start');
+          }
+          for(const b of all('#layoutChoices button')){
+            b.click();
+            if(!select('#addrCtrl input'))throw Error('layout controls');
+            const slider=select('#addrCtrl input');
+            slider.value=slider.max;slider.dispatchEvent(new Event('input'));
+            if(!select('#special .scope .paint').textContent.includes('读出'))throw Error('readout');
+          }
+          const marks=all('#meter>button');
+          marks[2].click();marks[1].click();marks[3].click();
+          if(all('.signal .marker').length!==16)throw Error('markers');
+          if(all('#matrixIndex button').length!==5)throw Error('matrices');
+          select('#matrixIndex button:last-child').click();
+          if(all('#coeffView td').length!==1024)throw Error('TU32');
+        }
+        if(document.documentElement.scrollWidth>innerWidth)throw Error('detail width '+id);
       }
       return report;
     })()`);
     assert.equal(tested.maps,14);
     assert.equal(tested.intervals,477);
+    assert.equal(tested.flows,1644);
+    assert.equal(tested.scenes,16);
     console.log('Atlas',width,tested);
   }
+  await inspect("location.hash='p20-view'");
+  await new Promise(r=>setTimeout(r,150));
+  assert.equal(await inspect("page===20 && Math.abs($('special').getBoundingClientRect().top)<30"),true);
+  await inspect("location.hash='p11-s3'");
+  await new Promise(r=>setTimeout(r,150));
+  assert.equal(await inspect("page===11 && Math.abs($('lesson-3').getBoundingClientRect().top)<35"),true);
   if(process.env.LAB_CAPTURE){
-    for(const id of [19,13,6]){
+    for(const id of [19,13,6,20,1,22]){
       await inspect('location.hash="p'+id+'"');
       await new Promise(r=>setTimeout(r,180));
       await inspect('jump(page===13?96:4)');
+      if(id===20||id===22)await inspect("$('special').scrollIntoView()");
+      if(id===1)await inspect("select('.lessonText').scrollIntoView();select('.demo').open=true");
+      await new Promise(r=>setTimeout(r,100));
       const snap=await send('Page.captureScreenshot',{format:'png'});
       writeFileSync(new URL('../build/atlas-'+id+'.png',import.meta.url),Buffer.from(snap.data,'base64'));
     }

@@ -43,6 +43,7 @@ jobs:
         run: |
           python scripts/build_lab.py --check
           python scripts/build_atlas.py --check
+          python scripts/check_chapters.py
           node --test --test-concurrency=1 scripts/test_*.js
 
       - name: Check Python syntax

@@ -59,9 +59,12 @@ git diff --stat
 安装 requirements.txt 后执行 `python3 scripts/build_atlas.py` 生成 index.html。
 lab/core.json 与 lab/front.json 描述节点、端口、状态和举例。lab/timing.py
 按原图数组、坐标轴或比较页公式还原半开区间。变更旧页时核对按路径排序的页号。
-生成器提取正文、剥离旧版导航和动态样式，并检查字符序列及图表数量。技术全文是静态阅读版。
-原生交互按需载入旧页，保留动态生成的内容、控制脚本、公式渲染及原排版。
-不要把一次教学操作误认为一个周期。
+正文只从 lab/chapters 下的独立讲义生成。每节以两个井号、标题、竖线、原资料定位开头。
+每个自然段一行，公式行以等号和空格开头，表格逐行以竖线分列。大于号加空格标记一条局部路径，
+用竖线交替分隔模块名与连线标签。生成器校验分节、表宽、路径长度和非空字段。
+lab/reader.js 负责局部握手时序和 FLOW 读写，lab/observations.js 负责各章专项动画。
+变换附录复用原始数值矩阵、接口声明、转置映射和条带坐标。旧正文不参与渲染。
+check_chapters.py 以源页为对照，检查长段复制、时序区间、成本表与矩阵。此检查无法证明全部语义等价。
 
 ## 离线实验页
 
@@ -78,10 +81,11 @@ lab/core.json 与 lab/front.json 描述节点、端口、状态和举例。lab/t
 
 ```sh
 python3 scripts/build_atlas.py --check
+python3 scripts/check_chapters.py
 python3 scripts/build_lab.py --check
 node --test --test-concurrency=1 scripts/test_*.js
 node scripts/test_browser.mjs
 node scripts/test_entropy.js --reference
 ```
 
-前三项可离线运行。浏览器检查在禁网条件下切换章节，检查本地链接、参数上下界、布局、检索和键盘。最后一项需要联网。原始页面无需重新生成。
+前四项可离线运行。浏览器检查在禁网条件下切换章节，检查本地链接、参数上下界、布局、检索和键盘。最后一项需要联网。原始页面无需重新生成。
