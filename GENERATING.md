@@ -92,6 +92,8 @@ node scripts/test_entropy.js --reference
 
 ### 章节硬件实例
 
-在 lab/cycles/datapath.py、frontarch.py 和 timingarch.py 维护各篇的场景。lab/cycles/hardware.py 绑定提问并在生成期做正交布线和穿框检查。节点按行编号，每条有向边带信号名。帧由节点数值、活动边号和算法说明组成。数值前缀 ! 表示等待，~ 表示气泡，= 表示输出。缺省表示当拍未标注，不推断为清零。origin 是窗口首拍。链接 #p15-t16 表示在第 15 个源文件所对应的章节跳到 T16。
+在 lab/cycles/datapath.py、frontarch.py 和 timingarch.py 维护各篇的场景。lab/cycles/hardware.py 绑定提问。plans.py 按每篇算法给功能区定位，并列出所辖信号编号。wiring.py 按端点和区域边界做正交布线和穿框检查。每条有向边带信号名。帧由节点数值、活动边号和算法说明组成。数值前缀 ! 表示等待，~ 表示气泡，= 表示输出。缺省表示当拍未标注，不推断为清零。origin 是窗口首拍。链接 #p15-t16 表示在第 15 个源文件所对应的章节跳到 T16。
 
 用 scripts/test_browser.mjs 离线核对帧值、活动线、锚点与播放。原甘特图表示完整区间，教学窗口只展开其中选定的连续周期。局部算例可独立使用不同输入。
+
+分节问题和解法保存在 lab/cycles/alg_examples.py 与 other_examples.py，按对应章的 cycles 顺序绑定。lab/worked.js 的专用视图使用源文件编号和从零开始的算例序号定位。改变顺序时请同步检查问题、图和时序。其他算例按实际事件起止拍绘制资源占用。

@@ -13,7 +13,7 @@ const textIndex={};
 for(const i of order){
   const scratch=document.createElement('template');
   scratch.innerHTML=book[i].sections.map(s=>s.name+' '+s.html+' '+s.paths.flat().join(' ')).join(' ');
-  textIndex[i]=[book[i].title,book[i].intro,book[i].hardware.title,book[i].hardware.question,book[i].file,scratch.content.textContent].join(' ').toLowerCase();
+  textIndex[i]=[book[i].title,book[i].intro,book[i].hardware.title,book[i].hardware.question,book[i].cycles.map(c=>c.question+' '+c.solution).join(' '),book[i].file,scratch.content.textContent].join(' ').toLowerCase();
 }
 function directory(){
   const q=$('find').value.trim().toLowerCase();

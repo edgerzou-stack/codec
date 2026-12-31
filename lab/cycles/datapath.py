@@ -3,7 +3,7 @@
 
 def diagram(title, note, nodes, edges, rows):
     signals = {label: i for i, (_, _, label) in enumerate(edges)}
-    assert len(signals) == len(edges) and len(nodes) == 12
+    assert len(signals) == len(edges)
     frames = [[values, [signals[wire] for wire in wires.split()], detail]
               for values, wires, detail in rows]
     return dict(title=title, note=note, nodes=[list(n) for n in nodes],

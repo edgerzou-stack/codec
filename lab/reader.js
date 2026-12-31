@@ -46,18 +46,21 @@ function clockPanel(panel,last,paint,ms=460,stride=1,origin=0){
   };
   return {go,halt,get time(){return index}};
 }
-function pathFigure(route,number,model,expanded){
+function pathFigure(route,number,model,key){
   const figure=document.createElement('figure');
   figure.className='pathFigure';
   const names=model.nodes,edges=route.filter((x,i)=>i%2);
   const view=cycleView(model.events,names.length);
   const states={work:'运算',hold:'等待',bubble:'气泡',out:'输出'};
-  figure.innerHTML='<figcaption><b>图 '+number+'　'+esc(names[0])+' → '+esc(names.at(-1))+'</b><span>局部数据流</span></figcaption>'+
-    '<div class="chain">'+names.map((name,i)=>'<div class="unit"><small>'+two(i+1)+'</small><b>'+esc(name)+'</b><span>'+(edges[i]?esc(edges[i])+' →':'本段输出')+'</span><em></em></div>').join('')+'</div>'+
-    '<details class="demo"><summary>逐拍推演　·　'+esc(model.title)+'</summary><p>'+
+  figure.innerHTML='<figcaption><b>例 '+number+'　'+esc(model.title)+'</b></figcaption>'+
+    '<h3>'+esc(model.question)+'</h3><p class="derivation">'+esc(model.solution)+'</p>'+
+    '<details class="demo" open><summary>逐拍推演　·　'+esc(model.title)+'</summary><p>'+
     (chapter.time?'图示时序与推导':'教学算例 · 局部时钟')+'　'+esc(model.note)+'</p>'+
-    '<div class="cycleControls"></div><div class="marks"></div><div class="stripe"></div><div class="explain" aria-live="polite"></div></details>';
-  const demo=figure.querySelector('details'),cells=[...figure.querySelectorAll('em')];
+    '<div class="cycleControls"></div><div class="marks"></div><div class="workArea"></div>'+
+    (key==='19/1'?'<small>横向为 x，纵向为 y，格内标注访问时钟。</small>':'')+
+    '<div class="explain" aria-live="polite"></div><details class="samples"><summary>查看相邻时钟与接口</summary><div class="stripe"></div></details></details>';
+  const demo=figure.querySelector('details');
+  const draw=workedView(figure.querySelector('.workArea'),key,model,view,t=>player.go(t));
   const stripe=demo.querySelector('.stripe'),marks=demo.querySelector('.marks');
   const next=(times,t)=>times.find(x=>x>t)??times[0];
   const player=clockPanel(demo.querySelector('.cycleControls'),view.last,t=>{
@@ -67,12 +70,9 @@ function pathFigure(route,number,model,expanded){
     const frames=ticks.map(view.at),now=frames[t-left];
     stripe.style.setProperty('--ticks',count);
     stripe.innerHTML='<div><b>时钟</b>'+ticks.map(x=>'<button data-time="'+x+'" class="'+(x===t?'here':'')+'">T'+x+'</button>').join('')+'</div>'+
-      names.map((name,i)=>'<div><b>'+esc(name)+'</b>'+frames.map((f,j)=>
+      names.map((name,i)=>'<div><b>'+esc(name)+(edges[i]?'<br>→ '+esc(edges[i]):'')+'</b>'+frames.map((f,j)=>
         '<span data-state="'+(f[i]?.[5]||'idle')+'" class="'+(ticks[j]===t?'here':'')+'">'+esc(f[i]?.[3]??'·')+'</span>').join('')+'</div>').join('');
-    cells.forEach((el,i)=>{
-      el.textContent=now[i]?.[3]??'—';
-      el.dataset.state=now[i]?.[5]||'idle';
-    });
+    draw(t);
     const lines=now.map((e,i)=>e?'<div><strong data-state="'+e[5]+'">'+states[e[5]]+'</strong><span><b>'+esc(names[i])+' · '+esc(e[3])+'</b>　'+esc(e[4])+
       (e[1]-e[0]>1?'　［第 '+(t-e[0]+1)+' / '+(e[1]-e[0])+' 拍］':'')+'</span></div>':'').join('');
     const upcoming=model.events.find(e=>e[0]>t);
@@ -89,7 +89,7 @@ function pathFigure(route,number,model,expanded){
   }
   if(view.last>=90)marks.append('长区间加速播放，±1 精确单步');
   demo.ontoggle=()=>{if(!demo.open)player.halt()};
-  demo.open=expanded;
+
   player.go(view.boundaries[0]);
   return figure;
 }
@@ -107,7 +107,7 @@ function chapterBody(){
     content.innerHTML=html;
     const lead=content.querySelector(':scope > p:first-child');
     if(lead)section.append(lead);
-    paths.forEach((path,i)=>section.append(pathFigure(path,(index+1)+'–'+(i+1),chapter.cycles[routeIndex++],i===0 && (index===0 || location.hash.endsWith('-s'+(index+1))))));
+    paths.forEach((path,i)=>section.append(pathFigure(path,(index+1)+'–'+(i+1),chapter.cycles[routeIndex],page+'/'+routeIndex++)));
     section.append(content);
     article.append(section);
     const a=document.createElement('a');
@@ -116,7 +116,7 @@ function chapterBody(){
     $('toc').append(a);
   });
   $('readerTitle').textContent='设计详解　·　'+chapter.sections.length+' 节';
-  $('readerCount').textContent=chapter.sections.reduce((n,s)=>n+s.paths.length,0)+' 幅分节数据流图';
+  $('readerCount').textContent=chapter.sections.reduce((n,s)=>n+s.paths.length,0)+' 个分节算例';
   $('summary').textContent=chapter.sections.length+' 节　/　'+$('readerCount').textContent;
   $('special').replaceChildren();
   operationView();

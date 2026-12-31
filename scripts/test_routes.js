@@ -52,3 +52,20 @@ assert.equal(valuesAt(15,16)[0],'!H1');
 assert.equal(valuesAt(19,4)[6]-valuesAt(19,4)[10],31504);
 assert.equal(Number(valuesAt(20,6)[10].replace('−','-')),83*(-12)+36*(-4));
 assert.equal(Number(valuesAt(20,6)[11]),64*(4+8+12+16));
+
+const plans=new Set(),questions=new Set();
+for(const chapter of Object.values(book)){
+  const {nodes,signals}=chapter.hardware;
+  const ids=nodes.flatMap(g=>g.ids).sort((a,b)=>a-b);
+  assert.deepEqual(ids,signals.map((_,i)=>i));
+  plans.add(JSON.stringify(nodes.map(({x,y,ids})=>[x,y,ids.length])));
+  for(const c of chapter.cycles){
+    assert.ok(c.question && c.solution && /[0-9]|BDECF|Fabcd/.test(c.solution),c.title);
+    questions.add(c.question);
+  }
+}
+assert.equal(plans.size,22);
+assert.equal(questions.size,181);
+assert.match(book[6].cycles[3].solution,/0.5×100/);
+assert.match(book[20].cycles[20].solution,/0、4、8、12/);
+assert.equal(new Set(book[19].cycles[1].events.filter(e=>e[2]===1 && /^\d,\d$/.test(e[3])).map(e=>e[3])).size,64);

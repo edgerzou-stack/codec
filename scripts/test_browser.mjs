@@ -58,7 +58,7 @@ try{
           location.hash='p'+id;
           await new Promise(resolve=>setTimeout(resolve,65));
           const model=chapter.hardware;
-          if(page!==id||all('.part').length!==12||document.documentElement.scrollWidth>innerWidth)throw Error('hardware width '+id);
+          if(page!==id||all('.assembly').length!==model.nodes.length||all('.part').length!==model.signals.length||document.documentElement.scrollWidth>innerWidth)throw Error('hardware width '+id);
           const slider=select('.hwControls input');
           for(const [i,[data,active,why]] of model.frames.entries()){
             slider.value=i;slider.dispatchEvent(new Event('input'));
@@ -66,14 +66,14 @@ try{
             const drawn=all('.net.live').map(g=>+g.dataset.i);
             if(drawn.length!==active.length||active.some(j=>!drawn.includes(j)))throw Error('signals '+id);
             for(const [j,v] of Object.entries(data)){
-              const el=all('.sample')[j];
+              const el=select('.part[data-port="'+j+'"] .sample');
               if(!el.textContent.endsWith(String(v).replace(/^[!~=]/,''))) throw Error('value '+id);
             }
             total++;
           }
           for(const el of all('.part text')){
             const b=el.getBBox();
-            if(b.x<0||b.x+b.width>196)throw Error('label '+id+' '+el.textContent);
+            if(b.x<0||b.x+b.width>207)throw Error('label '+id+' '+el.textContent);
           }
           select('.part').dispatchEvent(new MouseEvent('click'));
           if(!select('.part.picked')||!select('.net.linked'))throw Error('probe '+id);
@@ -130,6 +130,8 @@ try{
         all('.demo').forEach((d,i)=>{
           d.open=true;
           const m=chapter.cycles[i],buttons=d.querySelectorAll('.marks button');
+          const figure=d.closest('figure');
+          if(!d.open||figure.querySelector('h3').textContent!==m.question||figure.querySelector('.derivation').textContent!==m.solution)throw Error('worked example '+id);
           if(!d.querySelector('summary').textContent.includes(m.title))throw Error('binding '+id);
           if(buttons.length===3){
             buttons[1].click();
@@ -141,7 +143,7 @@ try{
           slider.value=0;slider.dispatchEvent(new Event('input'));
           d.querySelector('[aria-label=下拍]').click();
           if(+slider.value!==Math.min(1,+slider.max))throw Error('step '+id);
-          d.open=i===0;
+          d.open=true;
         });
         for(const ctl of all('.scope .localControls input')){
           ctl.value=ctl.max;ctl.dispatchEvent(new Event('input'));
@@ -194,6 +196,7 @@ try{
       if([19,4,15].includes(id))await inspect("(()=>{const s=select('.hwControls input');s.value=page===4?9:page===15?10:3;s.dispatchEvent(new Event('input'));$('hardware').scrollIntoView()})()");
       if(id===20||id===22)await inspect("$('special').scrollIntoView()");
       if(id===13)await inspect("const demo13=all('.demo')[1];demo13.open=true;demo13.querySelectorAll('.marks button')[1].click();demo13.closest('figure').scrollIntoView()");
+      if(id===6)await inspect("all('.pathFigure')[3].scrollIntoView();all('.demo')[3].querySelector('.marks button:last-child').click()");
       if(id===1)await inspect("select('.lessonText').scrollIntoView();select('.demo').open=true");
       await new Promise(r=>setTimeout(r,100));
       const snap=await send('Page.captureScreenshot',{format:'png'});

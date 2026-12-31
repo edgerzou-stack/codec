@@ -4,7 +4,7 @@
 def circuit(title, note, origin, units, wires, frames):
     nodes = [s.split() for s in units]
     edges = [[a, b, signal] for a, b, signal in wires]
-    assert len(nodes) == 12 and all(len(node) == 3 for node in nodes)
+    assert all(len(node) == 3 for node in nodes)
     for values, active, detail in frames:
         assert all(isinstance(v, str) and v for v in values.values())
         assert all(a in values and b in values for a, b, _ in (edges[i] for i in active))

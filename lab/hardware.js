@@ -1,7 +1,7 @@
 'use strict';
 function renderHardware(model,startTick){
   const panel=$('hardware');
-  const {title,note,frames,nodes,edges,wires,origin=0}=model;
+  const {title,note,frames,nodes:groups,signals:nodes,size,edges,wires,origin=0}=model;
   const kinds={reg:'寄存器',mem:'存储',mux:'选择',ctl:'控制',alu:'运算'};
   const icons={
     reg:'M2 1H30V27H2Z M2 13L9 19L2 25 M10 6H15V13H10Z M21 14H26V21H21Z',
@@ -20,27 +20,40 @@ function renderHardware(model,startTick){
     return '<g class="net'+(control?' control':'')+'" data-i="'+i+'"><title>'+esc(nodes[a][1]+' → '+name+' → '+nodes[b][1])+'</title>'+
       '<path class="halo" d="'+d+'"/><path class="wire" d="'+d+'" marker-end="url(#pin0)"/><path class="pulse" d="'+d+'"/></g>';
   };
-  const cell=([kind,name,role],i)=>{
-    const x=32+(i%4)*260,y=38+Math.floor(i/4)*184;
-    return '<g class="part" transform="translate('+x+','+y+')" role="button" tabindex="0" aria-label="'+esc(name)+'">'+
-      '<rect class="board" width="196" height="108" rx="8"/><path class="symbol '+kind+'" transform="translate(10 10)" d="'+icons[kind]+'"/>'+
-      '<text x="50" y="30" class="unitName">'+esc(name)+'</text><text x="98" y="58" class="unitRole" text-anchor="middle">'+esc(role)+'</text>'+
-      '<rect x="7" y="68" width="182" height="33" rx="4" class="readout"/><text x="98" y="91" text-anchor="middle" class="sample"></text></g>';
+  const unit=({name,x,y,h,ids})=>{
+    const kind=nodes[ids[0]][0];
+    const shape={
+      alu:'M0 0H210V'+(h-18)+'L192 '+h+'H18L0 '+(h-18)+'Z',
+      mem:'M0 8Q105 -6 210 8V'+(h-7)+'Q105 '+(h+5)+' 0 '+(h-7)+'Z',
+      mux:'M0 0L210 12V'+(h-12)+'L0 '+h+'Z',
+      ctl:'M14 0H196L210 14V'+h+'H0V14Z',
+      reg:'M0 0H210V'+h+'H0V'+(h-10)+'L9 '+(h-16)+'L0 '+(h-22)+'Z'
+    }[kind];
+    return '<g class="assembly '+kind+'" transform="translate('+x+','+y+')"><path class="housing" d="'+shape+'"/>'+
+      '<text class="groupTitle" text-anchor="middle" x="105" y="28">'+esc(name)+'</text>'+
+      ids.map((i,j)=>{
+        const [type,signal,role]=nodes[i];
+        return '<g class="part" data-port="'+i+'" transform="translate(0,'+(40+60*j)+')" role="button" tabindex="0" aria-label="'+esc(signal+'，'+role)+'">'+
+          '<title>'+esc(kinds[type]+' · '+signal+' · '+role)+'</title>'+
+          '<path class="pinLine" d="M12 0H198"/><path class="symbol '+type+'" transform="translate(13 12) scale(.85)" d="'+icons[type]+'"/>'+
+          '<text x="48" y="20" class="unitName">'+esc(signal)+'</text>'+
+          '<text x="48" y="43" class="sample"></text></g>';
+      }).join('')+'</g>';
   };
   panel.innerHTML='<div class="lessonHead"><small>算法实例　/　硬件逐拍</small><h2>'+esc(title)+'</h2><p class="question">'+esc(model.question)+'</p><details><summary>输入与时序假设</summary><p>'+esc(note)+'</p></details></div>'+
     '<div class="hwControls"></div><div class="reason" aria-live="polite"></div>'+
-    '<div class="schematic" tabindex="0"><svg viewBox="0 0 1040 552" role="group"><title>'+esc(title)+'</title><desc>① 阅读当拍计算。② 沿箭头观察并行读写。③ 选择单元检查输入与反馈。</desc>'+
+    '<div class="schematic" tabindex="0"><svg viewBox="0 0 '+size.join(' ')+'" role="group"><title>'+esc(title)+'</title><desc>① 阅读当拍计算。② 沿箭头观察并行读写。③ 选择单元检查输入与反馈。</desc>'+
     '<defs>'+markers.map((c,i)=>'<marker id="pin'+i+'" markerWidth="9" markerHeight="9" refX="8" refY="4.5" markerUnits="userSpaceOnUse" orient="auto"><path fill="'+c+'" d="M0 0L9 4.5L0 9Z"/></marker>').join('')+'</defs>'+
-    '<g class="routing">'+wires.map(drawWire).join('')+'</g>'+nodes.map(cell).join('')+'</svg></div>'+
-    '<div class="key">实线传数据　┄ 控制与地址　<b>● 本拍活动</b>　<strong>Ⅱ 等待</strong>　— 本拍未标注　<button class="zoom">放大图纸</button></div>'+
+    '<g class="routing">'+wires.map(drawWire).join('')+'</g>'+groups.map(unit).join('')+'</svg></div>'+
+    '<div class="key">实线传数据　┄ 控制与地址　<b>● 本拍活动</b>　<strong>Ⅱ 等待</strong>　灰字为单元职责　<button class="zoom">放大图纸</button></div>'+
     '<div class="narrowValues"></div><div class="probe"></div><details class="steps"><summary>展开完整算例 · '+frames.length+' 拍推导</summary>'+frames.map((f,i)=>'<button><b>T'+(i+origin)+'</b> '+esc(f[2])+'</button>').join('')+'</details>';
-  const parts=all('#hardware .part'),nets=all('#hardware .net'),steps=all('#hardware .steps button');
+  const parts=all('#hardware .part').sort((a,b)=>a.dataset.port-b.dataset.port),nets=all('#hardware .net'),steps=all('#hardware .steps button');
   const probe=select('#hardware .probe'),sheet=select('#hardware .schematic');
   let selected=-1;
   function inspectPart(t){
     const [values,active]=frames[t];
     const ids=selected<0?active:edges.map((e,i)=>i).filter(i=>edges[i].slice(0,2).includes(selected));
-    probe.innerHTML=(selected<0?'<b>当拍通路</b>　点图中单元查看端口':('<button>返回当拍通路</button>　<b>'+esc(kinds[nodes[selected][0]]+' · '+nodes[selected][1])+'</b>'))+
+    probe.innerHTML=(selected<0?'<b>当拍通路</b>　点图中单元查看端口':('<button>返回当拍通路</button>　<b>'+esc(kinds[nodes[selected][0]]+' · '+nodes[selected][1]+' · '+nodes[selected][2])+'</b>'))+
       '<div>'+ids.map(i=>{
         const [a,b,name]=edges[i];
         return '<span class="'+(active.includes(i)?'fired':'')+'">'+esc(nodes[a][1])+' → <b>'+esc(name)+'</b> → '+esc(nodes[b][1])+'</span>';
@@ -55,11 +68,14 @@ function renderHardware(model,startTick){
       g.dataset.mode=s;
       g.classList.toggle('picked',selected===i);
       const el=g.querySelector('.sample');
-      el.textContent=label[s]+' '+value(v);
+      el.textContent=v==null?nodes[i][2]:label[s]+' '+value(v);
       el.removeAttribute('textLength');
-      if(el.textContent.replace(/[^\x00-\xff]/g,'xx').length>17){
-        el.setAttribute('textLength',169);el.setAttribute('lengthAdjust','spacingAndGlyphs');
+      if(el.textContent.replace(/[^\x00-\xff]/g,'xx').length>14){
+        el.setAttribute('textLength',148);el.setAttribute('lengthAdjust','spacingAndGlyphs');
       }
+    });
+    all('#hardware .assembly').forEach((g,i)=>{
+      g.classList.toggle('lit',groups[i].ids.some(id=>values[id]!=null));
     });
     nets.forEach((g,i)=>{
       const [a,b]=edges[i],on=active.includes(i),blocked=on&&[a,b].some(j=>state(values[j])==='hold');

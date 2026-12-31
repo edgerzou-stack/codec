@@ -29,3 +29,17 @@ def attach(book):
     for pages in (schedule.build(book),core.build(),entropy.build(),front.build()):
         bind(book,pages)
     assert sum(len(item['cycles']) for item in book.values())==181
+
+
+def add_examples(book):
+    from . import alg_examples,other_examples
+    questions={**alg_examples.build(),**other_examples.build()}
+    assert set(questions)==set(range(1,23))
+    seen=set()
+    for n,items in questions.items():
+        cases=book[str(n)]['cycles']
+        assert len(items)==len(cases),n
+        for (question,solution),case in zip(items,cases):
+            assert question not in seen and question and solution,(n,question)
+            seen.add(question)
+            case.update(question=question,solution=solution)
