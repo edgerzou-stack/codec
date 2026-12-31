@@ -302,6 +302,16 @@ article .pixelGroups div:not(.plate){margin:0}
 @media(max-width:570px){#p17-e0 .rdScore{font-size:11px;grid-template-columns:1fr repeat(3,1.2fr) .85fr .85fr 1.4fr}#p17-e0 .rdScore>*{padding:2px 0}}
 
 @media(max-width:570px){#p17-e0 .rdTabs{display:grid;grid-template-columns:repeat(3,1fr)}#p17-e0 .rdTabs button{padding:4px}}
+#p17-e0:not([data-pane="6"]) .rdPipeline{display:none}
+#p17-e0 .rdPipeline{font-size:14px;line-height:1.6;color:#183f51;font-variant-numeric:tabular-nums}
+#p17-e0 .plTools{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0}
+#p17-e0 .plTools button{font-size:13px;padding:5px 8px}
+#p17-e0 .plTools [aria-pressed=true]{background:#173f51;color:white}
+#p17-e0 .plFocus{padding:6px 10px;background:#fff5db;color:#743c00;border-left:3px solid #e59a1c}
+#p17-e0 .plRead{font-weight:700;color:#075852;padding:4px 0}
+#p17-e0 .plWhy{margin:5px 0 10px}
+#p17-e0 .pipelineSvg{display:block;width:100%;height:auto;cursor:default}
+@media(max-width:570px){#p17-e0 .rdTabs{grid-template-columns:repeat(4,minmax(0,1fr))}#p17-e0 .rdTabs button{font-size:13px;padding:5px 0}}
 </style></head>
 <body><header><a href="#p6" class="brand">▥　CODEC <b>LAB</b></a><span>视频编码算法与实现</span><a href="#basics">14 个配套实验 ↓</a></header>
 <div class="shell"><aside><label for="find">22 篇算法讲义</label><input id="find" type="search" placeholder="检索章节和正文"><nav></nav></aside>
@@ -4408,6 +4418,119 @@ function rdWave(state,model,t,selected){
 if(typeof module!=='undefined')module.exports=rdWave;
 
 'use strict';
+// One sampled cell per physical stage per clock. Reproject, never reschedule.
+function pipelineSvg({first,tick,stages,frames,tracks=[],mode='stage',selected,width=820}){
+  const n=frames.length;
+  if(!Number.isSafeInteger(first)||!Number.isInteger(tick)||tick<first||tick>=first+n||
+    !n||n>64||!stages.length||!['stage','group'].includes(mode)||!Number.isFinite(width)||width<180)
+    throw RangeError('Invalid pipeline window');
+  const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+  const groups=new Map();
+  for(const [i,f] of frames.entries()){
+    if(f.length!==stages.length)throw RangeError('Missing stage');
+    f.forEach((cell,s)=>{
+      if(cell==null)return;
+      const id=cell.id;
+      if(!Number.isSafeInteger(id))throw TypeError('Expected integer transaction ID');
+      if(!groups.has(id))groups.set(id,{label:cell.label,cells:Array(n).fill(null)});
+      const row=groups.get(id);
+      if(row.cells[i]||row.label!==cell.label)throw Error('Ambiguous transaction');
+      row.cells[i]={...cell,stage:s};
+    });
+  }
+  const rows=tracks.map(r=>({...r,track:true}));
+  if(mode==='stage')stages.forEach((label,s)=>rows.push({label,cells:frames.map(f=>f[s]),stage:s}));
+  else rows.push(...Array.from(groups).sort((a,b)=>a[0]-b[0]).map(pair=>pair[1]));
+  const left=width<400?80:94,w=(width-left)/n,h=44,height=34+h*rows.length;
+  const ink='#173c51';
+  const text=(x,y,v,color=ink,size=13,weight=600)=>'<text x="'+x+'" y="'+y+'" text-anchor="middle" fill="'+color+'" font-size="'+size+'" font-weight="'+weight+'">'+esc(v)+'</text>';
+  const rect=(x,y,w,h,fill,stroke='none',sw=1)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="4" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+sw+'"/>';
+  const heading=mode==='stage'?'硬件流水级':'数据组';
+  let body=text(left/2,22,heading);
+  for(let i=0;i<n;i++){
+    const active=first+i===tick,x=left+i*w;
+    body+=rect(x,0,w-1,height,active?'#ffe2a0':i%2?'#f1f6f8':'#f8fbfc')+
+      text(x+w/2,22,'T'+(first+i),active?'#854000':ink,14,750);
+  }
+  rows.forEach(({label,cells,stage,track},j)=>{
+    if(cells.length!==n)throw RangeError('Bad track length');
+    const y=34+j*h;
+    body+=text(left/2,y+26,label,track?'#496579':ink);
+    cells.forEach((cell,i)=>{
+      const x=left+i*w,t=first+i,s=stage??cell?.stage;
+      if(!cell){
+        if(stage!=null)body+='<g data-empty="'+t+'-'+stage+'">'+rect(x+3,y+3,w-6,h-6,'#eef2f4','#cdd8dd')+text(x+w/2,y+26,'空','#647786')+'</g>';
+        return;
+      }
+      const hot=cell.id!=null&&cell.id===selected;
+      const main=mode==='group'&&!track?stages[s]:cell.label;
+      const title='T'+t+' '+label+' '+(mode==='group'&&!track?main:cell.label)+' '+(cell.value??'');
+      const fill=cell.color??'#dfebef',fg=cell.color?'white':ink;
+      body+='<g role="button" tabindex="0" data-at="'+t+'"'+(cell.id==null?'':' data-group="'+cell.id+'"')+
+        (s==null?'':' data-unit="'+s+'"')+' aria-label="'+esc(title)+'"><title>'+esc(title)+'</title>'+
+        rect(x+3,y+3,w-6,h-6,fill,hot?'#ffbc29':'none',3)+
+        text(x+w/2,y+(cell.value==null?26:18),main,fg,12)+
+        (cell.value==null?'':text(x+w/2,y+33,cell.value,fg,13,700))+'</g>';
+    });
+  });
+  return '<svg xmlns="http://www.w3.org/2000/svg" class="pipelineSvg" role="group" aria-label="'+heading+'逐拍图" viewBox="0 0 '+width+' '+height+'">'+
+    '<style>.pipelineSvg g[role=button]{cursor:pointer}.pipelineSvg g[role=button]:is(:hover,:focus) rect{stroke:#ef8a24;stroke-width:3}</style>'+body+'</svg>';
+}
+if(typeof module!=='undefined')module.exports=pipelineSvg;
+
+'use strict';
+function rdPipeline(state,model,t,selected,follow,color,width){
+  const render=typeof module==='undefined'?pipelineSvg:require('./pipelineSvg.js');
+  const stages=['S0 预测','S1 残差','S2 行变换','S3 列变换','S4 量化','S5 逆列','S6 重建','S7 D/R','S8 写回'];
+  const mode=model.projection??'stage';
+  const end=Math.max(...model.runs.map(r=>r.first+r.groups.length));
+  const count=Math.max(2,Math.min(11,Math.floor((width-(width<400?80:94))/75)));
+  const center=t-Math.floor(count/2);
+  const start=mode==='group'&&count>=9&&t>=selected.t0&&t<=selected.t0+8?
+    selected.t0-Math.floor((count-9)/2):center;
+  const first=Math.max(0,Math.min(start,end-count));
+  const samples=Array.from({length:count},(_,i)=>state(first+i)),now=samples[t-first];
+  const tag=x=>x.r.name+'#'+(x.i+1);
+  const price=model.price??((d,r)=>d+2*r);
+  function cell(x,s,frame){
+    if(!x)return null;
+    const g=x.g;
+    const value=s<7?g[['pred','err','row','coeff','q','inv','recon'][s]][0]:
+      s===7?g.d+'/'+g.r:'J'+price(g.d,g.r+frame.header);
+    return {id:x.t0,label:tag(x),value,color:color(x)};
+  }
+  const frames=samples.map(f=>f.pipe.map((x,s)=>cell(x,s,f)));
+  const tracks=[
+    {label:'读口 · X₀',cells:samples.map(f=>f.read?{id:f.read.t0,label:tag(f.read),value:f.read.g.src[0],color:color(f.read)}:{label:'未发射'})},
+    {label:'缓存 · 拍末',cells:samples.map(f=>({label:f.pending.length+' / 16'}))}
+  ];
+  const occupancy=now.pipe.filter(Boolean).length;
+  const holes=now.pipe.flatMap((x,s)=>x?[]:['S'+s]);
+  const next=now.pending[0];
+  const gap=now.pipe[0]?'S0 接收 '+tag(now.pipe[0]):next?'S0 空，队首 '+tag(next)+' 在 T'+next.t0+' 进入':'S0 无新组';
+  const why=t>=40&&t<56?'T32 开始读 C0·P1，16 组到 T47 才读齐。S0 在 T40–47 空出 8 拍，S8 到 T48–55 才出现这段空拍。':
+    t>=80&&t<88?'T80–87 读口暂停，原因未知。缓存中的 C2·P1 仍逐拍送入 S0，计算核没有气泡。':
+    t>=120&&t<136?'C3·P1 在 T127 读齐，T128 才进入 S0。前面的空拍继续向写回级传播。':
+    t>=136&&t<168?'教学调度假设 C3·P1 写完后再发 P2。T152 开始读 P2，T160 才进入 S0。':
+    '一组含 8 点。连续供数时每拍进入一组，从 S0 到 S8 相隔 8 拍。';
+  const choice=(key,label)=>'<button data-projection="'+key+'" aria-pressed="'+(mode===key)+'">'+label+'</button>';
+  const scene=(tick,label)=>'<button data-at="'+tick+'">'+label+'</button>';
+  const focus=now.pipe.includes(selected)?follow(now,selected,t):
+    '跟踪 '+tag(selected)+' · T'+selected.t0+' 预测，T'+(selected.t0+8)+' 写回';
+  return '<div class="rdPipeline" data-tick="'+t+'" data-mode="'+mode+'">'+
+    '<div class="plTools">'+choice('stage','硬件流水级')+choice('group','数据组')+
+    scene(40,'T40 气泡')+scene(80,'T80 停发')+scene(selected.t0,'跟到 S0')+scene(selected.t0+8,'跟到 S8')+'</div>'+
+    '<div class="plRead">T'+t+'　'+gap+'　·　有效 '+occupancy+'/9　'+(holes.length?'空级 '+holes.join(' '):'满流水')+'</div>'+
+    '<div class="plFocus">'+focus+'</div>'+
+    '<div class="plWhy">'+why+'</div>'+
+    render({first,tick:t,frames,stages,tracks,mode,selected:selected.t0,width})+
+    (mode==='group'&&!frames.some(f=>f.some(Boolean))?'<p>窗口内没有在途计算组。点「跟到 S0」查看所选组开始预测。</p>':'')+
+    '<small>金列为当前拍，金框跟踪同一组。点彩格同步跳转。S0–S6 显示首点或首系数，S7 为八点 D/R，S8 为含适用前缀的本组 J。'+
+    (mode==='group'?'每行只列该组实际执行的步骤，行外留白不代表硬件空闲。':'灰色「空」表示这一级没有有效组，沿右下方向追踪空拍。')+'</small></div>';
+}
+if(typeof module!=='undefined')module.exports=rdPipeline;
+
+'use strict';
 // Only the four-way TT example. Each entry describes the group at a different
 // pipeline boundary. Reconstruct state from the chosen trace, even on rewind.
 function rdDatapath(runs,groups,lane,input,model={}){
@@ -4435,6 +4558,7 @@ function rdDatapath(runs,groups,lane,input,model={}){
   }
   const schematic=typeof module==='undefined'?rdSchematic:require('./rdSchematic.js');
   const waves=typeof module==='undefined'?rdWave:require('./rdWave.js');
+  const pipeline=typeof module==='undefined'?rdPipeline:require('./rdPipeline.js');
   function chain(pipe,selected){
     const names=['预测','残差','行变换','列变换','量化','逆列','重建','D / R','写回'];
     return '<div class="rdChain" aria-label="流水寄存器，点击跟踪一组">'+pipe.map((x,i)=>
@@ -4462,7 +4586,7 @@ function rdDatapath(runs,groups,lane,input,model={}){
     ];
     return '<b>'+tag(selected)+'　S'+stage+'</b>　'+explain[stage];
   }
-  function paint(t,selected){
+  function paint(t,selected,width=820){
     const s=state(t),{pipe,read,pending}=s;
 
     const gap=t>=128&&t<152?'等 C3·P1 写完，T152 发 P2（教学假设）':
@@ -4474,7 +4598,7 @@ function rdDatapath(runs,groups,lane,input,model={}){
       '<div class="rdZoom"><button data-scale="fit">全图</button><button data-scale="detail">原尺寸</button><button data-scale="large">放大</button>　圆点表示分支，交叉无点不连接</div>'+
       '<div class="rdCells" tabindex="0" aria-label="微架构图，可滚动查看局部">'+schematic(s,selected,model)+'</div>'+
       '<small>从上至下沿折返路径阅读。寄存器为本拍更新值，下级消费前一拍的值。X、P、Q 分别表示原像素、预测与量化等级。地址为组首像素的线性编号。段末采用本拍新和计算 J，末段写入时按新值比较。</small></div>'+
-      (model.runs?waves(state,model,t,selected):'');
+      (model.runs?waves(state,model,t,selected)+pipeline(state,model,t,selected,follow,color,width):'');
   }
   return {state,paint};
 }
@@ -4591,7 +4715,7 @@ function scheduleViews(container,key,model,view,playerAt){
       const extra=interactive?'<div class="rdTracking">T'+t+'　'+tag(selected)+'　'+
         (k<0?'等待预测 · T'+t0:'S'+s+' '+stages[s])+'　·　λ = '+model.lambda+'</div>'+
         pixelsView(t,selected,model.lambda)+decision(model,t,selected)+timeline(t,selected):'';
-      return extra+(circuit?circuit.paint(t,selected):'')+'<div class="rdInput">T'+t+'　'+reason+'</div><div class="rdSplit"><div class="rdPipe">'+stageRows+'</div>'+
+      return extra+(circuit?circuit.paint(t,selected,target.clientWidth||820):'')+'<div class="rdInput">T'+t+'　'+reason+'</div><div class="rdSplit"><div class="rdPipe">'+stageRows+'</div>'+
         '<div class="rdFocus">'+diagram+'<b>'+tag(selected)+'　('+g.x+','+g.y+')</b>'+
         row('原值',vec(g.src))+row('上邻',vec(g.top.slice(0,4)))+row('左邻',g.left[0]+' / '+g.left[4])+(s<0?row('等待','T'+t0+' 进入预测级'):row(stages[s],s===8?'本组已返回':vec(g[fields[s]]))+math(selected,s))+
         '<div>'+pill(t0,'从预测跟踪')+pill(t0+8,'到写回')+'</div></div></div>'+
@@ -4612,9 +4736,29 @@ function scheduleViews(container,key,model,view,playerAt){
     }
     let now=0,scrollX=0,scrollY=0;
     if(interactive&&container.dataset)container.dataset.scale=model.scale??'auto';
+    if(interactive&&container.ownerDocument){
+      let width=0;
+      new ResizeObserver(()=>{
+        if(target.clientWidth&&target.clientWidth!==width){
+          width=target.clientWidth;
+          target.innerHTML=frame(now);
+        }
+      }).observe(container);
+      container.onkeydown=e=>{
+        if((e.key==='Enter'||e.key===' ')&&e.target.matches('.pipelineSvg [data-at]')){
+          e.preventDefault();
+          e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+        }
+      };
+    }
     container.onclick=e=>{
-      const b=e.target.closest('button');
+      const b=e.target.closest('button,.pipelineSvg [data-at]');
       if(!b)return;
+      if(b.dataset.projection){
+        model.projection=b.dataset.projection;
+        target.innerHTML=frame(now);
+        return;
+      }
       if(b.dataset.scale){
         container.dataset.scale=model.scale=b.dataset.scale;
         return;
@@ -5872,7 +6016,7 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
   const sample=key==='17/0';
   const source=base.runs?(variant?base.alternate:base):variant===2?base:liveExample(key,variant);
   const model=sample?rdModel(source,settings.lambda):source;
-  if(sample){model.track=settings.track;model.scale=settings.scale}
+  if(sample){model.track=settings.track;model.scale=settings.scale;model.projection=settings.projection}
   const suffix=base.runs?(variant?'-horizontal':''):['-a','-b','-ref'][variant];
   const figure=document.createElement('figure');
   figure.className='pathFigure';
@@ -5964,7 +6108,7 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
   });
   if(sample){
     const panel=demo.querySelector('.cycleControls');
-    const tabs=['像素空间','数学推导','RD 决策','事务关联','硬件架构','信号波形'];
+    const tabs=['像素空间','数学推导','RD 决策','事务关联','硬件架构','信号波形','流水时空'];
     panel.insertAdjacentHTML('beforeend','<div class="rdTune"><label>λ <output>'+model.lambda+'</output><input type="range" min="0" max="4" step="0.01" value="'+model.lambda+'" aria-label="每比特代价"></label>'+
       [0,0.12,0.56,2].map(n=>'<button data-price="'+n+'">'+n+'</button>').join('')+'</div>'+
       '<div class="rdTabs">'+tabs.map((n,i)=>'<button data-pane="'+i+'">'+n+'</button>').join('')+'</div>');
@@ -6013,7 +6157,7 @@ function pathFigure(route,number,base,key,variant=0,position=null,settings={}){
   function switchTo(i,t){
     player.halt();
     if(i===variant){player.go(t);return}
-    const replacement=pathFigure(route,number,base,key,i,t,{lambda:model.lambda,pane:figure.dataset.pane,track:model.track,scale:model.scale});
+    const replacement=pathFigure(route,number,base,key,i,t,{lambda:model.lambda,pane:figure.dataset.pane,track:model.track,scale:model.scale,projection:model.projection});
     replacement.querySelector('.samples').open=demo.querySelector('.samples').open;
     replacement.querySelector('.proof').open=demo.querySelector('.proof').open;
     const restoreFocus=figure.contains(figure.getRootNode().activeElement);
@@ -7243,12 +7387,13 @@ function locate(){
     target=c.$('hardware');
     c.hw.go(Number(suffix.slice(1))-(c.chapter.hardware.origin||0));
   }
-  const detail=id===17&&suffix.match(/^e0-t(\d+)-(hw|wave)$/);
+  const detail=id===17&&suffix.match(/^e0-t(\d+)-(hw|wave|pipe|groups)$/);
   if(detail){
     c.$('p17-e0').seekScene(null,+detail[1]);
     const f=c.$('p17-e0');
     f.querySelector('.demo').open=true;
-    f.querySelectorAll('.rdTabs button')[detail[2]==='hw'?4:5].click();
+    f.querySelectorAll('.rdTabs button')[{hw:4,wave:5,pipe:6,groups:6}[detail[2]]].click();
+    if(['groups','pipe'].includes(detail[2]))f.querySelector('[data-projection="'+(detail[2]==='groups'?'group':'stage')+'"]').click();
     f.querySelector('.cycleControls').scrollIntoView();
     return;
   }

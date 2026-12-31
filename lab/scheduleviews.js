@@ -109,7 +109,7 @@ function scheduleViews(container,key,model,view,playerAt){
       const extra=interactive?'<div class="rdTracking">T'+t+'　'+tag(selected)+'　'+
         (k<0?'等待预测 · T'+t0:'S'+s+' '+stages[s])+'　·　λ = '+model.lambda+'</div>'+
         pixelsView(t,selected,model.lambda)+decision(model,t,selected)+timeline(t,selected):'';
-      return extra+(circuit?circuit.paint(t,selected):'')+'<div class="rdInput">T'+t+'　'+reason+'</div><div class="rdSplit"><div class="rdPipe">'+stageRows+'</div>'+
+      return extra+(circuit?circuit.paint(t,selected,target.clientWidth||820):'')+'<div class="rdInput">T'+t+'　'+reason+'</div><div class="rdSplit"><div class="rdPipe">'+stageRows+'</div>'+
         '<div class="rdFocus">'+diagram+'<b>'+tag(selected)+'　('+g.x+','+g.y+')</b>'+
         row('原值',vec(g.src))+row('上邻',vec(g.top.slice(0,4)))+row('左邻',g.left[0]+' / '+g.left[4])+(s<0?row('等待','T'+t0+' 进入预测级'):row(stages[s],s===8?'本组已返回':vec(g[fields[s]]))+math(selected,s))+
         '<div>'+pill(t0,'从预测跟踪')+pill(t0+8,'到写回')+'</div></div></div>'+
@@ -130,9 +130,29 @@ function scheduleViews(container,key,model,view,playerAt){
     }
     let now=0,scrollX=0,scrollY=0;
     if(interactive&&container.dataset)container.dataset.scale=model.scale??'auto';
+    if(interactive&&container.ownerDocument){
+      let width=0;
+      new ResizeObserver(()=>{
+        if(target.clientWidth&&target.clientWidth!==width){
+          width=target.clientWidth;
+          target.innerHTML=frame(now);
+        }
+      }).observe(container);
+      container.onkeydown=e=>{
+        if((e.key==='Enter'||e.key===' ')&&e.target.matches('.pipelineSvg [data-at]')){
+          e.preventDefault();
+          e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+        }
+      };
+    }
     container.onclick=e=>{
-      const b=e.target.closest('button');
+      const b=e.target.closest('button,.pipelineSvg [data-at]');
       if(!b)return;
+      if(b.dataset.projection){
+        model.projection=b.dataset.projection;
+        target.innerHTML=frame(now);
+        return;
+      }
       if(b.dataset.scale){
         container.dataset.scale=model.scale=b.dataset.scale;
         return;

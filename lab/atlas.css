@@ -300,3 +300,13 @@ article .pixelGroups div:not(.plate){margin:0}
 @media(max-width:570px){#p17-e0 .rdScore{font-size:11px;grid-template-columns:1fr repeat(3,1.2fr) .85fr .85fr 1.4fr}#p17-e0 .rdScore>*{padding:2px 0}}
 
 @media(max-width:570px){#p17-e0 .rdTabs{display:grid;grid-template-columns:repeat(3,1fr)}#p17-e0 .rdTabs button{padding:4px}}
+#p17-e0:not([data-pane="6"]) .rdPipeline{display:none}
+#p17-e0 .rdPipeline{font-size:14px;line-height:1.6;color:#183f51;font-variant-numeric:tabular-nums}
+#p17-e0 .plTools{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0}
+#p17-e0 .plTools button{font-size:13px;padding:5px 8px}
+#p17-e0 .plTools [aria-pressed=true]{background:#173f51;color:white}
+#p17-e0 .plFocus{padding:6px 10px;background:#fff5db;color:#743c00;border-left:3px solid #e59a1c}
+#p17-e0 .plRead{font-weight:700;color:#075852;padding:4px 0}
+#p17-e0 .plWhy{margin:5px 0 10px}
+#p17-e0 .pipelineSvg{display:block;width:100%;height:auto;cursor:default}
+@media(max-width:570px){#p17-e0 .rdTabs{grid-template-columns:repeat(4,minmax(0,1fr))}#p17-e0 .rdTabs button{font-size:13px;padding:5px 0}}

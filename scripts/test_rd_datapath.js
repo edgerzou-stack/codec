@@ -45,6 +45,23 @@ for(const model of [base,base.alternate]){
       const row=f.split('data-signal="'+name+'"')[1];
       assert.ok(row&&row.split('class="swValue">')[1].split('<')[0]===String(value),name+' T'+t);
     }
+    const grid=f.split('class="rdPipeline"')[1].split('</svg>')[0];
+    assert.ok(grid.includes('data-tick="'+t+'"'));
+    expected.forEach((x,i)=>{
+      if(!x)return assert.ok(grid.includes('data-empty="'+t+'-'+i+'"'));
+      const value=i<7?x.g[['pred','err','row','coeff','q','inv','recon'][i]][0]:
+        i===7?x.g.d+'/'+x.g.r:'J'+(x.g.d+2*(x.g.r+(x.i?0:x.r.prefix.length)));
+      const mark='data-at="'+t+'" data-group="'+x.t0+'" data-unit="'+i+'"';
+      assert.ok(grid.includes(mark)&&grid.split(mark)[1].split('</g>')[0].includes('>'+value+'</text>'),mark);
+    });
+    model.projection='group';
+    draw(t);
+    const groupGrid=node.firstChild.innerHTML.split('class="rdPipeline"')[1].split('</svg>')[0];
+    assert.ok(groupGrid.includes('data-mode="group"'));
+    const tags=str=>[...str.matchAll(/data-at="\d+" data-group="\d+" data-unit="\d+"/g)].map(m=>m[0]).sort();
+    const current=m=>m.startsWith('data-at="'+t+'"');
+    assert.deepEqual(tags(groupGrid).filter(current),tags(grid).filter(current));
+    model.projection='stage';
     if(!t)var first=f;
   }
   draw(0);

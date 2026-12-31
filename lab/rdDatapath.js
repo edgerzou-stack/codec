@@ -26,6 +26,7 @@ function rdDatapath(runs,groups,lane,input,model={}){
   }
   const schematic=typeof module==='undefined'?rdSchematic:require('./rdSchematic.js');
   const waves=typeof module==='undefined'?rdWave:require('./rdWave.js');
+  const pipeline=typeof module==='undefined'?rdPipeline:require('./rdPipeline.js');
   function chain(pipe,selected){
     const names=['预测','残差','行变换','列变换','量化','逆列','重建','D / R','写回'];
     return '<div class="rdChain" aria-label="流水寄存器，点击跟踪一组">'+pipe.map((x,i)=>
@@ -53,7 +54,7 @@ function rdDatapath(runs,groups,lane,input,model={}){
     ];
     return '<b>'+tag(selected)+'　S'+stage+'</b>　'+explain[stage];
   }
-  function paint(t,selected){
+  function paint(t,selected,width=820){
     const s=state(t),{pipe,read,pending}=s;
 
     const gap=t>=128&&t<152?'等 C3·P1 写完，T152 发 P2（教学假设）':
@@ -65,7 +66,7 @@ function rdDatapath(runs,groups,lane,input,model={}){
       '<div class="rdZoom"><button data-scale="fit">全图</button><button data-scale="detail">原尺寸</button><button data-scale="large">放大</button>　圆点表示分支，交叉无点不连接</div>'+
       '<div class="rdCells" tabindex="0" aria-label="微架构图，可滚动查看局部">'+schematic(s,selected,model)+'</div>'+
       '<small>从上至下沿折返路径阅读。寄存器为本拍更新值，下级消费前一拍的值。X、P、Q 分别表示原像素、预测与量化等级。地址为组首像素的线性编号。段末采用本拍新和计算 J，末段写入时按新值比较。</small></div>'+
-      (model.runs?waves(state,model,t,selected):'');
+      (model.runs?waves(state,model,t,selected)+pipeline(state,model,t,selected,follow,color,width):'');
   }
   return {state,paint};
 }

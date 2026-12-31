@@ -135,7 +135,7 @@ async function checkCase(send,inspect,fid,width){
   assert.equal(samples,10);
   console.log('Focused',fid,width,'two inputs, samples',samples);
   if(fid==='p17-e0'){
-    for(const [suffix,pane,t] of [['wave',5,80],['hw',4,23]]){
+    for(const [suffix,pane,t] of [['groups',6,23],['pipe',6,40],['wave',5,80],['hw',4,23]]){
       await inspect("location.hash='p17-e0-t"+t+"-"+suffix+"'");
       await inspect("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))");
       assert.deepEqual(await inspect("(()=>{const f=chapters.get(17).$('p17-e0');return [+f.dataset.pane,+f.querySelector('.rdCircuit').dataset.cycle,f.querySelector('.demo').open]})()"),[pane,t,true]);
@@ -145,6 +145,20 @@ async function checkCase(send,inspect,fid,width){
       const one=q=>figure().querySelector(q);
       const jump=t=>one('.rdStops [data-at="'+t+'"]').click();
       const pane=i=>one('.rdTabs [data-pane="'+i+'"]').click();
+      pane(6);
+      one('.plTools [data-at="40"]').click();
+      if(!one('[data-empty="40-0"]')||!one('.pipelineSvg [data-at="40"][data-unit="1"]'))throw Error('bubble T40');
+      one('.pipelineSvg [data-at="40"][data-unit="1"] text').dispatchEvent(new MouseEvent('click',{bubbles:true}));
+      if(!one('.plFocus').textContent.includes('C3·P0 #8')||!one('.rdProbe').textContent.includes('C3·P0 #8'))throw Error('tracking T40');
+      one('[data-projection="group"]').click();
+      one('[aria-label=下拍]').click();
+      if(!one('.plFocus').textContent.includes('S2')||one('.rdWave').dataset.tick!=='41'||one('.rdTx').dataset.tick!=='41')throw Error('advance T41');
+      const before=one('.plFocus').textContent;
+      figure().querySelectorAll('.calcPick button')[1].click();
+      if(one('.rdPipeline').dataset.mode!=='group'||one('.plFocus').textContent===before)throw Error('switch input');
+      one('[data-projection="stage"]').click();
+      jump(80);
+      if(!one('.plRead').textContent.includes('9/9')||one('[data-empty^="80-"]'))throw Error('buffer T80');
       pane(4);
       jump(23);
       for(const variant of [1,0]){
@@ -208,7 +222,7 @@ async function checkCase(send,inspect,fid,width){
           const w=one('.rdTune input');
           w.value=lambda;w.dispatchEvent(new Event('input'));
           const winner=lambda<=lo?'C0':v?'C2':'C1';
-          if(signal('best_id')!==winner||!one('.rdRank').textContent.includes('硬件决选 '+winner)||!one('.rdCircuit').textContent.includes(winner+' 最小')||
+          if(!one('.pipelineSvg [data-at="175"][data-unit="8"]').textContent.endsWith('J'+signal('group_j'))||signal('best_id')!==winner||!one('.rdRank').textContent.includes('硬件决选 '+winner)||!one('.rdCircuit').textContent.includes(winner+' 最小')||
             !one('.derivation').textContent.includes('选 '+winner)||!one('.effect').textContent.startsWith(winner)||
             !one('.explain').textContent.includes('TT_'+winner)||!one('.rpFormula').textContent.includes(' + '+lambda+' × ')||
             !one('.proof li:last-child').textContent.includes('选 '+winner))throw Error('λ '+lambda+' '+winner);
@@ -216,19 +230,30 @@ async function checkCase(send,inspect,fid,width){
       }
       figure().querySelectorAll('.calcPick button')[0].click();
       jump(23);
-      for(const [i,css] of ['.rdSpace','.rdMath','.rdDecision','.rdTx','.rdCircuit','.rdWave'].entries()){
+      for(const [i,css] of ['.rdSpace','.rdMath','.rdDecision','.rdTx','.rdCircuit','.rdWave','.rdPipeline'].entries()){
         pane(i);
         if(!one(css).clientWidth||one(css).scrollWidth>one(css).clientWidth+1||document.documentElement.scrollWidth>innerWidth)
           throw Error('layout '+css);
+      }
+      one('[data-projection="group"]').click();
+      const trace=one('.pipelineSvg');
+      const n=trace.querySelectorAll('[data-group="15"][data-unit]').length;
+      if(trace.clientWidth>=769?n!==9:n<2)throw Error('group window '+n);
+      for(const label of trace.querySelectorAll('g text')){
+        const rect=label.parentNode.querySelector('rect').getBBox(),box=label.getBBox();
+        if(box.x<rect.x||box.x+box.width>rect.x+rect.width)throw Error('cell overflow '+label.textContent);
       }
       one('.cycleControls').scrollIntoView();
     })()`);
   }
   if(process.env.TEACH_CAPTURE){
     if(fid==='p17-e0'){
-      for(const i of [4,5]){
-        await inspect("chapters.get(17).$('p17-e0').querySelectorAll('.rdTabs button')["+i+"].click()");
-        await inspect("chapters.get(17).select('#p17-e0 '+("+i+"===4?'.rdCells':'.swTrace')).scrollIntoView({block:'center'})");
+      for(const i of [6,7]){
+        const projection=i===6?'stage':'group';
+        const stop=i===6?'.plTools [data-at="40"]':'.rdStops [data-at="23"]';
+        await inspect(`chapters.get(17).select('#p17-e0 [data-projection="${projection}"]').click()`);
+        await inspect(`chapters.get(17).select('#p17-e0 ${stop}').click()`);
+        await inspect("chapters.get(17).select('#p17-e0 .cycleControls').scrollIntoView()");
         const capture=await send('Page.captureScreenshot',{format:'png'});
         writeFileSync(new URL('../build/'+fid+'-'+width+'-pane'+i+'.png',import.meta.url),Buffer.from(capture.data,'base64'));
       }
