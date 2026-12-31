@@ -21,6 +21,15 @@ function renderHardware(model,startTick){
       '<path class="halo" d="'+d+'"/><path class="wire" d="'+d+'" marker-end="url(#pin0)"/><path class="pulse" d="'+d+'"/></g>';
   };
   const unit=({name,x,y,h,ids})=>{
+    if(model.selector&&ids[0]===12){
+      return '<g class="assembly mux" transform="translate(306,70)">'+
+        '<path class="housing" d="M0 0L84 35V227L0 242Z"/>'+
+        '<g class="part" data-port="12" role="button" tabindex="0" aria-label="选择 C3 的完成位">'+
+        '<text x="42" y="83" text-anchor="middle" class="unitName">4 选 1</text>'+
+        '<text x="42" y="120" text-anchor="middle" class="unitName">选 C3</text>'+
+        '<text x="42" y="166" text-anchor="middle" class="sample"></text>'+
+        '<path d="M0 214H84" stroke="#54e5c3" stroke-width="3"/></g></g>';
+    }
     const kind=nodes[ids[0]][0];
     const shape={
       alu:'M0 0H210V'+(h-18)+'L192 '+h+'H18L0 '+(h-18)+'Z',
@@ -47,6 +56,18 @@ function renderHardware(model,startTick){
     '<g class="routing">'+wires.map(drawWire).join('')+'</g>'+groups.map(unit).join('')+'</svg></div>'+
     '<div class="key">实线传数据　┄ 控制与地址　<b>● 本拍活动</b>　<strong>Ⅱ 等待</strong>　灰字为单元职责　<button class="zoom">放大图纸</button></div>'+
     '<div class="narrowValues"></div><div class="probe"></div><details class="steps"><summary>展开完整算例 · '+frames.length+' 拍推导</summary>'+frames.map((f,i)=>'<button><b>T'+(i+origin)+'</b> '+esc(f[2])+'</button>').join('')+'</details>';
+  if(model.selector){
+    const diagram=panel.querySelector('.schematic');
+    diagram.classList.add('arbiter');
+    diagram.querySelector('svg').insertAdjacentHTML('beforeend',
+      '<g fill="#dceff5" font-size="17"><text x="454" y="48">① 只读 C3，完成位从左到右为 P2、P1、P0</text>'+
+      '<text x="454" y="85">② 发 P2 的条件为 P1 = 1 且 P0 = 1</text>'+
+      '<text x="454" y="122" fill="#ffce84" class="gateStatus"></text>'+
+      '<text x="726" y="294" text-anchor="middle">许可</text>'+
+      '<text x="889" y="379">返回</text><text x="708" y="590">组号</text>'+
+      '<text x="388" y="540" text-anchor="middle">新和</text>'+
+      '<text x="165" y="619">③ 最后一组写回后，置 C3 的 P1 完成位</text></g>');
+  }
   const parts=all('#hardware .part').sort((a,b)=>a.dataset.port-b.dataset.port),nets=all('#hardware .net'),steps=all('#hardware .steps button');
   const probe=select('#hardware .probe'),sheet=select('#hardware .schematic');
   let selected=-1;
@@ -63,6 +84,9 @@ function renderHardware(model,startTick){
   function paint(t){
     const [values,active,why]=frames[t];
     select('#hardware .reason').innerHTML='<b>T'+(origin+t)+'</b><span>'+esc(why)+'</span>';
+    if(model.selector)panel.querySelector('.gateStatus').textContent=
+      origin+t===151?'本拍收齐 16 组，拍末置位，T152 放行':
+      origin+t<152?'缺 P1，已收 '+values[10]+' 组，距放行还有 '+(152-origin-t)+' 拍':'P1 和 P0 都已完成，正在读取 P2';
     parts.forEach((g,i)=>{
       const v=values[i],s=state(v);
       g.dataset.mode=s;
@@ -106,4 +130,5 @@ function renderHardware(model,startTick){
     e.target.textContent=sheet.classList.toggle('wide')?'适应宽度':'放大图纸';
   };
   player.go(startTick===null?0:startTick-origin);
+  return player;
 }

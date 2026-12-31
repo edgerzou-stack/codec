@@ -1,12 +1,14 @@
 'use strict';
 function calcSchedule(key,v){
   const [page,id]=key.split('/').map(Number);
-  const steps=[],push=(name,expr,hw,values)=>steps.push([name,expr,hw,values]);
+  const data={},steps=[],push=(name,expr,hw,values)=>steps.push([name,expr,hw,values]);
   const sum=a=>a.reduce((x,y)=>x+y,0);
-  const finish=(title,input,rule,result)=>({title,input,rule,steps,result});
+  const finish=(title,input,rule,result)=>({title,input,rule,steps,result,data});
   const lanes=v?4:8;
+  data.width=lanes;
   if(page===5){
     const size=v?4:8,area=size*size,parent=4*area,trigger=2*area,unlock=trigger+parent;
+    Object.assign(data,{size,area,parent,trigger,unlock});
     if(id===2){
       const edge=size*8,scales=[size,size*2,size*4,edge];
       const times=scales.map(s=>{
@@ -25,6 +27,7 @@ function calcSchedule(key,v){
   if(key==='15/0'){
     const pred=Array.from({length:8},(_,x)=>80+x*3),source=pred.map(x=>x+(v?-3:2));
     const e=source.map((x,i)=>x-pred[i]),row=sum(e),dc=row*8,q=Math.round(dc/16),r=q*16/64;
+    Object.assign(data,{pred,source,e,row,dc,q,r});
     push('预测相减',source+' 减去 '+pred+' 得 '+e,'八个减法器锁存首行残差。',e);
     push('行列求和',e.join('+')+'='+row+'，8×'+row+'='+dc,'转置缓存按列读取八行的直流项。',[row,dc]);
     push('量化与逆量化',dc+'÷16='+q+'，乘回 16 再除 64，得到 '+r,'仅保留直流项，广播到全块。',[q,r]);
@@ -34,6 +37,7 @@ function calcSchedule(key,v){
   }
   if(page===15||page===17){
     const n=page===17?4:1,patterns=n===4?[8,24,24,24,32]:[8,8,8,8],count=n===4?3:5;
+    Object.assign(data,{n,count,patterns});
     let work=0,wait=0;
     for(const [method,num] of [['TT',n===4?1:2],['BT',n===4?1:2],['QT',1]]){
       const cycles=n*num*256/lanes;
@@ -67,6 +71,7 @@ function calcSchedule(key,v){
       }
       return tasks;
     });
+    data.answers=answers;
     return finish(['连续地址与写口间隙','三个首写时刻','末组完成边界'][id],'TT、BT、QT 点数依次为 '+groups.map(x=>x.join('/')).join('；')+'。每拍 '+lanes+' 点。','各自连续读，读 d 拍，延迟 3d+13 后写 d 拍。',id===0?'第五段在 T'+answers[0][4].first+' 首写，间隔 '+(answers[0][4].first-answers[0][3].end)+' 拍。':
       id===1?'首写拍 '+answers.map(x=>x[0].first):'三路写完边界 '+answers.map(x=>x.at(-1).end));
   }
@@ -77,11 +82,14 @@ function calcSchedule(key,v){
     18:[8,8,16,16,16,16,32,16,8,8,16]
   };
   const pages=key==='14/1'?[13,14]:[key==='13/2'?14:page];
+  data.rows=[];
   const results=pages.map(n=>{
+    const jobs=[];data.rows.push(jobs);
     let i=0,o=0,work=0,mask=0;
     const writes=[];
     for(const [k,size] of orders[n].entries()){
       const d=size*8/lanes,l=3*d+13,start=Math.max(i,o-l),a=start+l,end=a+d;
+      jobs.push({k,i,o,d,l,start,a,end});
       const expr='d='+d+'，L=3×'+d+'+13='+l+'，S=max('+i+','+o+'−'+l+')='+start;
       const action='读 ['+start+','+(start+d)+')，写 ['+a+','+end+')。';
       const read='入口等 '+(start-i)+' 拍，',gap='写口'+(k?'空档':'填充')+' '+(a-o)+' 拍。';

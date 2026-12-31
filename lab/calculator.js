@@ -1,45 +1,30 @@
 'use strict';
-function computedExample(key,v){
+// One trace supplies every view, including seeking, event boundaries and the port history.
+function liveExample(key,v){
   const n=Number(key.split('/')[0]);
-  return ([1,11,19,21].includes(n)?calcEntropy:[8,9,10,20].includes(n)?calcCore:
-    [5,12,13,14,15,16,17,18].includes(n)?calcSchedule:calcFront)(key,v);
+  const [calculate,replay]=[1,11,19,21].includes(n)?[calcEntropy,replayEntropy]:
+    [8,9,10,20].includes(n)?[calcCore,replayCore]:[5,12,13,14,15,16,17,18].includes(n)?
+      [calcSchedule,replaySchedule]:[calcFront,replayFront];
+  const calc=calculate(key,v),trace=replay(key,v,calc);
+  const steps=[],events=[],prior=[];
+  let index=-1;
+  trace.ticks.forEach(({step,events:active},t)=>{
+    if(index!==step){
+      const [label,formula]=calc.steps[step];
+      steps.push([t,label,formula]);
+      index=step;
+    }
+    for(const [lane,value,detail,state] of active){
+      const old=prior[lane];
+      if(old&&old[1]===t&&old[3]===String(value)&&old[4]===detail&&old[5]===state){
+        old[1]++;
+      }else{
+        prior[lane]=[t,t+1,lane,String(value),detail,state];
+        events.push(prior[lane]);
+      }
+    }
+  });
+  return {title:calc.title,question:calc.title,given:calc.input,rule:calc.rule,solution:calc.result,
+    note:trace.note,nodes:trace.lanes,steps,events,trace};
 }
-function calculationPanel(figure,key,deep){
-  const panel=document.createElement('details');
-  panel.className='calculation';
-  panel.open=!deep;
-  panel.innerHTML='<summary>换输入复算</summary><div class="calcPick"><button>输入 A</button><button>输入 B</button></div>'+
-    '<div class="calcSource"></div><div class="calcControls"></div><div class="calcSteps"></div>'+
-    '<div class="calcLive"></div><div class="calcAnswer"></div>';
-  const pick=panel.querySelectorAll('.calcPick button'),controls=panel.querySelector('.calcControls');
-  const live=panel.querySelector('.calcLive'),steps=panel.querySelector('.calcSteps');
-  let player;
-  function choose(v){
-    player?.halt();
-    const m=computedExample(key,v);
-    panel.querySelector('summary').textContent='换输入复算　·　'+m.title;
-    pick.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===v)));
-    panel.querySelector('.calcSource').innerHTML='<b>已知</b>　'+esc(m.input)+'<br><b>规则</b>　'+esc(m.rule)+
-      '<br><small>独立教学时钟，每步演示一次运算或调度决策。下方原题时钟单独播放。</small>';
-    steps.innerHTML=m.steps.map(([label],i)=>'<button data-step="'+i+'">'+(i+1)+' '+esc(label)+'</button>').join('');
-    controls.replaceChildren();
-    player=clockPanel(controls,m.steps.length-1,t=>{
-      const [title,formula,hw,values]=m.steps[t];
-      for(const b of steps.children)b.setAttribute('aria-pressed',String(+b.dataset.step===t));
-      const focus=steps.children[t];
-      if(focus.offsetTop<steps.scrollTop||focus.offsetTop+focus.offsetHeight>steps.scrollTop+steps.clientHeight)
-        steps.scrollTop=Math.max(0,focus.offsetTop-20);
-      const chips=values?.length?'<div class="calcValues">'+values.map(x=>'<span>'+esc(x)+'</span>').join('')+'</div>':'';
-      live.innerHTML='<b>'+esc(title)+'</b><div>'+esc(formula)+'</div>'+chips+'<small>硬件动作　'+esc(hw)+'</small>';
-      panel.querySelector('.calcAnswer').textContent=t===m.steps.length-1?'结果　'+m.result:'';
-    },1350);
-    player.go(0);
-  }
-  steps.onclick=e=>{if(e.target.dataset.step!==undefined)player.go(+e.target.dataset.step)};
-  pick.forEach((b,j)=>b.onclick=()=>choose(j));
-  panel.ontoggle=()=>{if(!panel.open)player.halt()};
-  choose(0);
-  const anchor=figure.querySelector('h3');
-  anchor.before(panel);
-  anchor.insertAdjacentHTML('beforebegin','<small class="fixedLabel">原题对照 · 固定输入与时钟</small>');
-}
+if(typeof module!=='undefined')module.exports=liveExample;

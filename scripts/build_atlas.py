@@ -44,12 +44,24 @@ def build():
     add_examples(data)
     print('Atlas',len(data),totals)
     payload=json.dumps(data,ensure_ascii=False,sort_keys=True).replace('<','\\u003c')
-    sources=['calccore','calcfront','calcentropy','calcschedule','calculator',
-             'scheduleviews','coreviews','frontviews','entropyviews','worked',
-             'reader','observations','hardware','atlas']
-    script='\n'.join((LAB/(name+'.js')).read_text() for name in sources)
+    def sources(*names):
+        return '\n'.join((LAB/(name+'.js')).read_text() for name in names)
+
+    # One copy of the algorithms, distinct chapter controls and SVG namespaces.
+    scripts=[sources('book','calccore','calcfront','calcentropy','calcschedule',
+                     'replaycore','replayfront','replayentropy','replayschedule','calculator',
+                     'scheduleviews','coreviews','frontviews','entropyviews','worked'),
+             'function mountChapter(root,page){',
+             sources('reader','observations','hardware','atlas'),'}',
+             'function mountLabs(root){',
+             sources('model','view','system','predict','entropy','filter').replace(
+                 'const el = id => document.getElementById(id);','const el = id => root.getElementById(id);'),
+             '}',sources('volume')]
+    script='\n'.join(scripts)
+    lab_html=(ROOT/'experiments.html').read_text().split('<main>',1)[1].split('</main>',1)[0]
+    labs='<style>'+(LAB/'style.css').read_text()+'</style>'+lab_html
     return ((LAB/'atlas.tpl').read_text().replace('<!--css-->',(LAB/'atlas.css').read_text())
-            .replace('<!--js-->',script).replace('<!--data-->',payload))
+            .replace('<!--experiments-->',labs).replace('<!--js-->',script).replace('<!--data-->',payload))
 
 if __name__=='__main__':
     print('Generating hardware atlas')

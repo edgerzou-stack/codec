@@ -100,3 +100,29 @@ def draw(plan,model):
         used.extend(segments(path))
     model['signals']=model.pop('nodes')
     model.update(nodes=units,wires=paths,size=[width,height])
+
+
+def arbiter(model):
+    """Separate selector pins at full row pitch. Feedback enters from below."""
+    units=[
+        ('候选完成位',30,34,[0,1,2,3]),
+        ('候选选择',306,70,[12]),
+        ('尾段发射条件',454,154,[4,5]),
+        ('读口与变换核',766,154,[6,7]),
+        ('返回标签',766,434,[11,10]),
+        ('C3 代价回写',454,434,[9,8])]
+    paths=[[(240,y),(306,y)] for y in (104,164,224,284)]
+    paths.extend([
+        [(664,224),(684,224),(684,284),(664,284)],
+        [(664,298),(717,298),(717,224),(766,224)],
+        [(976,224),(1001,224),(1001,284),(976,284)],
+        [(871,306),(871,440)],
+        [(976,504),(1001,504),(1001,564),(976,564)],
+        [(766,564),(714,564),(714,504),(664,504)],
+        [(454,504),(421,504),(421,564),(454,564)],
+        [(871,588),(871,643),(135,643),(135,314)],
+        [(664,564),(690,564),(690,524),(664,524)],
+        [(390,284),(454,284)]])
+    model['signals']=model.pop('nodes')
+    model.update(nodes=[dict(name=name,x=x,y=y,h=40+60*len(ids),ids=ids)
+                        for name,x,y,ids in units],wires=paths,size=[1030,672],selector=True)

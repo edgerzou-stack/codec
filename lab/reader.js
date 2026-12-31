@@ -11,7 +11,14 @@ function cycleView(events,count){
   const sorted=set=>[...set].sort((a,b)=>a-b);
   const boundaries=sorted(edges),last=boundaries.pop()-1;
   return {last,boundaries,waits:sorted(waits),outputs:sorted(outputs),
-    at:t=>lanes.map(row=>row.find(e=>e[0]<=t && t<e[1]))};
+    at:t=>lanes.map(row=>{
+      let lo=0,hi=row.length;
+      while(lo<hi){
+        const mid=(lo+hi)>>1;
+        if(row[mid][1]<=t)lo=mid+1;else hi=mid;
+      }
+      return row[lo]?.[0]<=t?row[lo]:undefined;
+    })};
 }
 if(typeof module!=='undefined')module.exports={cycleView};
 let localStop=()=>{};
@@ -38,7 +45,7 @@ function clockPanel(panel,last,paint,ms=460,stride=1,origin=0){
   first.onclick=()=>go(0);slider.oninput=()=>go(+slider.value);
   start.onclick=()=>{
     if(interval)return halt();
-    stop();localStop();localStop=halt;
+    claimClock(halt);stop();localStop();localStop=halt;
     if(index===last)render(0);
     interval=setInterval(()=>render(typeof stride==='function'?stride(index):index+stride),ms);
     panel.classList.add('running');
@@ -53,27 +60,27 @@ function stepIndex(steps,t){
 if(typeof module!=='undefined')module.exports.stepIndex=stepIndex;
 
 function pathFigure(route,number,base,key,variant=0,position=null){
-  if(position===null && base.alternate && location.hash.endsWith('-horizontal') &&
-      location.hash.startsWith('#p'+key.replace('/','-e')+'-t'))variant=1;
-  const model=variant?base.alternate:base;
+  const model=base.runs?(variant?base.alternate:base):variant===2?base:liveExample(key,variant);
+  const suffix=base.runs?(variant?'-horizontal':''):['-a','-b','-ref'][variant];
   const figure=document.createElement('figure');
   figure.className='pathFigure';
   const caseID='p'+key.replace('/','-e');
   figure.id=caseID;
-  const names=model.nodes,edges=route.filter((x,i)=>i%2);
+  const names=model.nodes,edges=model.trace?[]:route.filter((x,i)=>i%2);
   const view=cycleView(model.events,names.length);
   const {steps}=model;
   const stops=[...new Set([...view.boundaries,...steps.map(row=>row[0])])].sort((a,b)=>a-b);
+  const important=[...steps.map(s=>s[0]),...view.waits,...view.outputs].sort((a,b)=>a-b);
   const proof=steps.map(([t,title,detail])=>
     '<li><button data-jump="'+t+'">T'+t+'</button><div><b>'+esc(title)+'</b>　'+esc(detail)+'</div></li>').join('');
   const states={work:'运算',hold:'等待',bubble:'气泡',out:'输出'};
-  figure.innerHTML='<figcaption><b>例 '+number+'　'+esc(model.title)+'</b><a class="exampleLink" href="#'+caseID+'">定位此例</a></figcaption>'+
+  figure.innerHTML='<figcaption><b>例 '+number+'　'+esc(model.trace?'输入 '+(variant?'B':'A'):base.title)+'</b><a class="exampleLink" href="#'+caseID+'">定位此例</a></figcaption>'+
     '<h3>'+esc(model.question)+'</h3>'+
     '<dl class="premises"><dt>给定输入</dt><dd>'+esc(model.given)+'</dd><dt>规则与假设</dt><dd>'+esc(model.rule)+'</dd></dl>'+
-    '<details class="demo" open><summary>逐拍推演　·　'+esc(model.title)+'</summary><p>'+
-    (chapter.time?'图示时序与推导':'教学算例 · 局部时钟')+'　'+esc(model.note)+'</p>'+
+    '<details class="demo" open><summary>逐拍推演　·　'+esc(model.trace?'计算与硬件数据流':model.title)+'</summary><p>'+
+    (model.trace?'教学时序':chapter.time?'图示时序与推导':'教学算例 · 局部时钟')+'　'+esc(model.note)+'</p>'+
     '<div class="cycleControls"></div><div class="marks"></div><div class="workArea" data-case="'+key+'"></div>'+
-    (key==='19/1'?'<small>横向为 x，纵向为 y，蓝色为当前访问，绿色为已处理。格内标访问拍，非零点判决后改显输入与输出等级。</small>':'')+
+    (!model.trace&&key==='19/1'?'<small>横向为 x，纵向为 y，蓝色为当前访问，绿色为已处理。格内标访问拍，非零点判决后改显输入与输出等级。</small>':'')+
     '<div class="reason"><button aria-label="上一步推导">‹</button><div><b></b><div></div></div><button aria-label="下一步推导">›</button></div>'+
     '<details class="proof"><summary>展开 '+steps.length+' 步计算与结论</summary><ol>'+proof+'</ol><p class="derivation">'+esc(model.solution)+'</p></details>'+
     '<span class="stageLabel">本拍硬件动作</span><div class="explain" aria-live="polite"></div><details class="samples"><summary>查看相邻时钟与接口</summary><div class="stripe"></div></details></details>';
@@ -81,7 +88,12 @@ function pathFigure(route,number,base,key,variant=0,position=null){
   const reason=demo.querySelector('.reason'),back=reason.firstElementChild,forward=reason.lastElementChild;
   const items=Array.from(demo.querySelectorAll('.proof li'));
   let stage=-1;
-  const draw=workedView(figure.querySelector('.workArea'),key,model,view,t=>player.go(t));
+  const area=figure.querySelector('.workArea');
+  if(model.trace)area.classList.add('liveDiagram');
+  const draw=model.trace?t=>{
+    area.innerHTML=model.trace.paint(t);
+    area.dataset.tick=t;
+  }:workedView(figure.querySelector('.workArea'),key,model,view,t=>player.go(t));
   const stripe=demo.querySelector('.stripe'),marks=demo.querySelector('.marks');
   const next=(times,t)=>times.find(x=>x>t)??times[0];
   const player=clockPanel(demo.querySelector('.cycleControls'),view.last,t=>{
@@ -94,6 +106,7 @@ function pathFigure(route,number,base,key,variant=0,position=null){
       names.map((name,i)=>'<div><b>'+esc(name)+(edges[i]?'<br>→ '+esc(edges[i]):'')+'</b>'+frames.map((f,j)=>
         '<span data-state="'+(f[i]?.[5]||'idle')+'" class="'+(ticks[j]===t?'here':'')+'">'+esc(f[i]?.[3]??'·')+'</span>').join('')+'</div>').join('');
     draw(t);
+    figure.dataset.tick=t;
     const current=stepIndex(steps,t);
     if(stage!==current){
       if(stage>=0)items[stage].removeAttribute('aria-current');
@@ -105,13 +118,17 @@ function pathFigure(route,number,base,key,variant=0,position=null){
       back.disabled=stage===0;
       forward.disabled=stage===steps.length-1;
     }
-    figure.querySelector('.exampleLink').href='#'+caseID+'-t'+t+(variant?'-horizontal':'');
+    figure.querySelector('.exampleLink').href='#'+caseID+'-t'+t+suffix;
     const lines=now.map((e,i)=>e?'<div><strong data-state="'+e[5]+'">'+states[e[5]]+'</strong><span><b>'+esc(names[i])+' · '+esc(e[3])+'</b>　'+esc(e[4])+
       (e[1]-e[0]>1?'　［第 '+(t-e[0]+1)+' / '+(e[1]-e[0])+' 拍］':'')+'</span></div>':'').join('');
     const upcoming=model.events.find(e=>e[0]>t);
     demo.querySelector('.explain').innerHTML=lines||(upcoming?
       '当前无节点更新。再过 '+(upcoming[0]-t)+' 拍，'+esc(names[upcoming[2]])+' 将在 T'+upcoming[0]+' 处理 '+esc(upcoming[3])+'。':'本次推演结束。');
-  },650,t=>Math.min(t+(model.runs?1:Math.ceil((view.last+1)/90)),stops.find(x=>x>t)??view.last));
+  },model.trace&&view.last<50?1100:650,t=>{
+    const stride=model.runs?1:Math.ceil((view.last+1)/90);
+    const marks=model.trace?important:stops;
+    return Math.min(t+stride,marks.find(x=>x>t)??view.last);
+  });
   back.onclick=()=>player.go(steps[stage-1][0]);
   forward.onclick=()=>player.go(steps[stage+1][0]);
   demo.querySelector('.proof').onclick=ev=>{
@@ -128,29 +145,35 @@ function pathFigure(route,number,base,key,variant=0,position=null){
   if(view.last>=90&&!model.runs)marks.append('长区间加速播放，±1 精确单步');
   demo.ontoggle=()=>{if(!demo.open)player.halt()};
 
-  const deep=location.hash.replace(/-horizontal$/,'').match(/^#(p[0-9]+-e[0-9]+)-t([0-9]+)$/);
-  if(model.runs){
+  figure.dataset.scene=suffix.slice(1)||'vertical';
+  function switchTo(i,t){
+    player.halt();
+    if(i===variant){player.go(t);return}
+    const replacement=pathFigure(route,number,base,key,i,t);
+    figure.replaceWith(replacement);
+  }
+  figure.seekScene=(scene,t)=>switchTo(base.runs?Number(scene==='horizontal'):scene==='a'?0:scene==='b'?1:2,t);
+  {
     const chooser=document.createElement('div');
     chooser.className='calcPick';
-    ['竖直边界','水平边界'].forEach((name,i)=>{
+    (model.runs?['竖直边界','水平边界']:['输入 A','输入 B','原题']).forEach((name,i)=>{
       const b=document.createElement('button');
       b.textContent=name;
       b.setAttribute('aria-pressed',String(i===variant));
       b.onclick=()=>{
         if(i===variant)return;
-        player.halt();
-        figure.replaceWith(pathFigure(route,number,base,key,i,player.time));
+        switchTo(i,model.runs?player.time:0);
       };
       chooser.append(b);
     });
     figure.querySelector('h3').after(chooser);
-    figure.querySelector('.premises').insertAdjacentHTML('afterend',
+    if(model.runs)figure.querySelector('.premises').insertAdjacentHTML('afterend',
       '<details class="codeRule"><summary>像素、蝶形与码字怎么算</summary>'+
       '<p>坐标 (x,y) 从左上开始。直流取上、左 32 点的舍入均值 '+model.runs[0].dc+'，双向预测逐点取 (上+左+1) 右移一位。小块按先行后列的顺序读取，每组两行，每行四点。每段读齐后，每拍将一组送入流水。</p>'+
       '<p>行蝶形的四组权重依次为 ++++、+−+−、++−−、+−−+。列蝶形把上下两行相加与相减。逆向先列后行，再除以 8。等级 q 为正时序号 n=2q−1，否则 n=−2q。把 n+1 写成二进制，在前面补“位数减一”个零。例如 −2 → 4 → 101 → 00101，占 5 bit。零也占 1 bit。</p>'+
       '<p>这是简化的整数变换和码字模型。只计模式与系数，省略共同的划分语法。时序沿用原图读写窗口，内部八级为教学假设。</p></details>');
-  }else calculationPanel(figure,key,deep&&deep[1]===caseID);
-  player.go(position??(deep && deep[1]===caseID?Number(deep[2]):view.boundaries[0]));
+  }
+  player.go(position??0);
   return figure;
 }
 function chapterBody(){

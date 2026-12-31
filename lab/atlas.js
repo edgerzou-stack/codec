@@ -1,30 +1,11 @@
-'use strict';
-const $=id=>document.getElementById(id);
-const select=s=>document.querySelector(s);
-const all=s=>[...document.querySelectorAll(s)];
-const book=JSON.parse($('corpus').textContent);
-const groups={'预测与残差':[6,3,4,5,20,19],'率失真决策':[10,8,9,11],'流水线对照':[13,14,12,15,16,17,18],'熵编码与环路':[1,21,2,22],'码率与缓冲':[7]};
-const order=Object.values(groups).flat();
-const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const two=n=>String(n).padStart(2,'0');
-let chapter,page,tick,limit,timer,paths=[],visible=[];
-const colors=['#74d5bd','#9dc2f2','#f6c279','#d7a6ed','#bcd992','#ff998c'];
-const textIndex={};
-for(const i of order){
-  const scratch=document.createElement('template');
-  scratch.innerHTML=book[i].sections.map(s=>s.name+' '+s.html+' '+s.paths.flat().join(' ')).join(' ');
-  textIndex[i]=[book[i].title,book[i].intro,book[i].hardware.title,book[i].hardware.question,book[i].cycles.map(c=>c.question+' '+c.solution).join(' '),book[i].file,scratch.content.textContent].join(' ').toLowerCase();
-}
-function directory(){
-  const q=$('find').value.trim().toLowerCase();
-  select('nav').innerHTML=Object.entries(groups).map(([name,ids])=>{
-    const list=ids.filter(i=>textIndex[i].includes(q));
-    return list.length?'<h3>'+name+'</h3>'+list.map(i=>'<a class="'+(i===page?'on':'')+'" href="#p'+i+'">'+two(order.indexOf(i)+1)+'　'+esc(book[i].title)+'</a>').join(''):'';
-  }).join('')||'无匹配章节';
-}
-$('find').oninput=directory;
+const $=id=>root.getElementById(id);
+const select=s=>root.querySelector(s);
+const all=s=>[...root.querySelectorAll(s)];
+const chapter=book[page];
+let tick,limit,timer,paths=[],visible=[];
 function stop(){clearInterval(timer);timer=null;$('play').textContent='▶ 播放'}
 function play(){
+  claimClock(stop);
   localStop();
   stop();
   if(tick===limit) setTick(0);
@@ -158,19 +139,6 @@ function updateTime(){
   $('clock').textContent='T = '+tick+' / '+limit;
   $('caption').innerHTML='<b>'+active.length+' 条活动轨道</b>'+esc(active.join('　')||(tick===limit?'全部区间结束':'该拍无活动条带'));
 }
-function openPage(){
-  const hash=location.hash.slice(1).replace(/-horizontal$/,'');
-  if(['basics','intra','inter','transform','quant','scalar','scan','schedule','cabac','deblock','sao','alf','rc','system','library'].includes(hash)){
-    location.replace('experiments.html#'+hash);return;
-  }
-  localStop();
-  const example=hash.match(/^(p[0-9]+-e[0-9]+)(?:-t[0-9]+)?$/);
-  const cycle=!example && hash.match(/-t(\d+)$/);
-  const [number,sub]=hash.slice(1).replace(/-(view|t\d+|e\d+(-t\d+)?)$/,'').split('-s');
-  page=Number(number);
-  if(!book[page])page=19;
-  stop();chapter=book[page];directory();
-  document.title=chapter.title+' · Codec Lab';
   $('eyebrow').textContent='CODEC LAB　/　'+two(order.indexOf(page)+1)+'　/　'+chapter.file.split('/')[1].toUpperCase();
   select('h1').textContent=chapter.title;
   $('diagram').scrollLeft=0;
@@ -180,20 +148,20 @@ function openPage(){
   $('seek').max=limit;
   jump(0);
   chapterBody();
-  renderHardware(chapter.hardware,cycle?Number(cycle[1]):null);
+  const hw=renderHardware(chapter.hardware,null);
   $('jumpSpecial').textContent=chapter.time?'区间明细':page===20?'FLOW 八路回放':'专项动画';
   $('jumpSpecial').href='#p'+page+'-view';
 
   $('source').href=chapter.file;
   const next=order[(order.indexOf(page)+1)%order.length];
   $('nextPage').href='#p'+next;$('nextPage').textContent=book[next].title+' →';
-  if(example && $(example[1]))$(example[1]).scrollIntoView();
-  else if(cycle)$('hardware').scrollIntoView();
-  else if(hash.endsWith('-view'))$('special').scrollIntoView();
-  else if(sub && $('lesson-'+sub))$('lesson-'+sub).scrollIntoView();
-  else scrollTo(0,0);
-}
 
-all('.anchors a:not(#jumpSpecial),footer a:first-child').forEach(a=>a.onclick=e=>{e.preventDefault();select(a.hash).scrollIntoView()});
-window.addEventListener('hashchange',openPage);
-openPage();
+if(page===order.at(-1)){
+  $('nextPage').href='#basics';
+  $('nextPage').textContent='进入配套实验 →';
+}
+all('.anchors a:not(#jumpSpecial),footer a:first-child').forEach(a=>a.onclick=e=>{
+  e.preventDefault();
+  select(a.hash).scrollIntoView();
+});
+return {root,$,select,all,chapter,hw,stop,jump,get tick(){return tick},get timer(){return timer},get limit(){return limit},get visible(){return visible}};

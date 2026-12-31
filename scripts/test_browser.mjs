@@ -46,8 +46,29 @@ try{
   await send('Runtime.enable');
   await send('Network.enable');
   await send('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
+  await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
   await send('Page.navigate',{url:new URL('../index.html',import.meta.url).href});
-  await new Promise(r=>setTimeout(r,650));
+  await new Promise(r=>setTimeout(r,1100));
+  assert.deepEqual(errors,[]);
+  assert.deepEqual(await inspect(`[chapters.size,all('.lessonHost').length,
+    order.reduce((n,i)=>n+chapters.get(i).all('.pathFigure').length,0),
+    labIds.filter(id=>labRoot.getElementById(id).getBoundingClientRect().height>0).length]`),[22,22,181,15]);
+  await inspect(`(()=>{
+    const f=chapters.get(6).$('p6-e0');
+    f.querySelectorAll('.calcPick button')[1].click();
+    const e=chapters.get(6).$('p6-e0');
+    e.querySelector('[aria-label=下拍]').click();
+    location.hash='p17-t142';
+  })()`);
+  await new Promise(r=>setTimeout(r,200));
+  assert.ok(await inspect("chapters.get(17).select('.gateStatus').textContent.includes('缺 P1')"));
+  if(process.env.LAB_CAPTURE){
+    const snap=await send('Page.captureScreenshot',{format:'png'});
+    writeFileSync(new URL('../build/arbiter.png',import.meta.url),Buffer.from(snap.data,'base64'));
+  }
+  await inspect("location.hash='p6'");
+  await new Promise(r=>setTimeout(r,160));
+  assert.ok(await inspect("chapters.get(6).$('p6-e0').dataset.scene==='b'&&chapters.get(6).$('p6-e0').dataset.tick==='1'"));
   assert.deepEqual(errors,[]);
   for(const width of [390,850,1320]){
     await send('Emulation.setDeviceMetricsOverride',{width,height:960,deviceScaleFactor:1,mobile:width<500});
@@ -57,6 +78,7 @@ try{
         for(let id=${first};id<${first}+11;id++){
           location.hash='p'+id;
           await new Promise(resolve=>setTimeout(resolve,65));
+          const {$,all,select,chapter}=chapters.get(id);
           const model=chapter.hardware;
           if(page!==id||all('.assembly').length!==model.nodes.length||all('.part').length!==model.signals.length||document.documentElement.scrollWidth>innerWidth)throw Error('hardware width '+id);
           const slider=select('.hwControls input');
@@ -90,12 +112,12 @@ try{
   }
   await inspect("location.hash='p15-t16'");
   await new Promise(r=>setTimeout(r,200));
-  assert.ok(await inspect("page===15 && select('.reason b').textContent==='T16' && Math.abs($('hardware').getBoundingClientRect().top)<30"));
-  await inspect("select('.hwControls button').click()");
+  assert.ok(await inspect("page===15 && chapters.get(page).select('.reason b').textContent==='T16' && Math.abs(chapters.get(page).$('hardware').getBoundingClientRect().top)<30"));
+  await inspect("chapters.get(page).select('.hwControls button').click()");
   await new Promise(r=>setTimeout(r,1700));
-  assert.ok(await inspect("select('.reason b').textContent==='T17' && !!select('.hwControls.running')"));
-  await inspect("select('.hwControls button').click()");
-  assert.ok(await inspect("!select('.hwControls.running')"));
+  assert.ok(await inspect("chapters.get(page).select('.reason b').textContent==='T17' && !!chapters.get(page).select('.hwControls.running')"));
+  await inspect("chapters.get(page).select('.hwControls button').click()");
+  assert.ok(await inspect("!chapters.get(page).select('.hwControls.running')"));
   for(const width of [375,1440]){
     await send('Emulation.setDeviceMetricsOverride',{width,height:960,deviceScaleFactor:1,mobile:width<500});
     const tested=await inspect(`(async()=>{
@@ -103,11 +125,13 @@ try{
       for(const id of order){
         location.hash='p'+id;
         await new Promise(r=>setTimeout(r,60));
+        const instance=chapters.get(id);
+        const {$,select,all,chapter,jump,visible,limit}=instance;
         if(page!==id || document.documentElement.scrollWidth>innerWidth) throw Error('page or width '+id);
         if(chapter.time){
           report.intervals+=all('.bar').length;
           $('nextEvent').click();
-          if(!tick) throw Error('edge '+id);
+          if(!instance.tick) throw Error('edge '+id);
           for(const [a,b] of visible) if(a>=b||b>limit)throw Error('duration '+id);
         }else{
           report.maps++;
@@ -118,15 +142,18 @@ try{
           }
         }
         jump(limit);
-        if(timer || Number($('seek').value)!==limit)throw Error('end '+id);
+        if(instance.timer || Number($('seek').value)!==limit)throw Error('end '+id);
         $('start').click();$('next').click();
-        if(tick!==1)throw Error('step '+id);
+        if(instance.tick!==1)throw Error('step '+id);
         if(!chapter.sections.length || all('.lessonText').length!==chapter.sections.length)throw Error('draft '+id);
         report.sections+=chapter.sections.length;
         report.routes+=all('.pathFigure').length;
         report.scenes+=all('.scope').length;
         if(all('article iframe,article img').length)throw Error('imported legacy material');
         for(const block of all('.lessonText'))if(!block.querySelector('.pathFigure'))throw Error('missing route '+id);
+        all('.pathFigure').forEach((f,i)=>{
+          if(!chapter.cycles[i].runs)f.querySelectorAll('.calcPick button')[2].click();
+        });
         all('.demo').forEach((d,i)=>{
           d.open=true;
           const drawing=d.querySelector('[data-case]');
@@ -202,15 +229,26 @@ try{
             g.querySelector('.rdFocus button:last-child').click();
             if(!g.querySelector('.rdFocus').textContent.includes('等级码字'))throw Error('bits '+fid);
           }else{
-            const calc=f.querySelector('.calculation');
             for(const variant of [1,0]){
-              calc.querySelectorAll('.calcPick button')[variant].click();
-              const example=computedExample(id+'/'+i,variant);
-              const buttons=calc.querySelectorAll('.calcSteps button');
-              if(buttons.length!==example.steps.length||calc.querySelector('.calcAnswer').textContent)throw Error('init '+fid);
-              buttons[buttons.length-1].click();
-              if(!calc.querySelector('.calcAnswer').textContent.includes(example.result))throw Error('result '+fid);
-              buttons[0].click();
+              const before=$(fid);
+              before.querySelector('.cycleControls button').click();
+              before.querySelectorAll('.calcPick button')[variant].click();
+              const scene=$(fid),demo=scene.querySelector('.demo'),key=id+'/'+i;
+              const expected=liveExample(key,variant),slider=demo.querySelector('input');
+              if(before.querySelector('.running')||scene.querySelectorAll('input').length!==1||
+                +slider.value!==0||+slider.max!==expected.trace.ticks.length-1||
+                scene.querySelector('.premises dd').textContent!==expected.given||
+                scene.querySelector('.derivation').textContent!==expected.solution)throw Error('switch '+fid);
+              for(const t of [0,Math.floor(+slider.max/2),+slider.max,0]){
+                slider.value=t;slider.dispatchEvent(new Event('input'));
+                const frame=expected.trace.ticks[t],area=demo.querySelector('.liveDiagram');
+                const mirror=document.createElement('div');mirror.innerHTML=expected.trace.paint(t);
+                if(+area.dataset.tick!==t||area.innerHTML!==mirror.innerHTML||
+                  demo.querySelector('.reason b + div').textContent!==expected.steps[frame.step][2]||
+                  !demo.querySelector('.stripe .here')||
+                  !frame.events.every(e=>demo.querySelector('.explain').textContent.includes(e[2])))
+                  throw Error('stale frame '+fid+' T'+t);
+              }
               report.switches++;
             }
           }
@@ -255,26 +293,26 @@ try{
   }
   await inspect("location.hash='p13-e1-t71'");
   await new Promise(r=>setTimeout(r,180));
-  assert.equal(await inspect("page===13 && $('p13-e1').querySelector('.demo input').value==='71' && $('p13-e1').querySelector('.algorithm').textContent.includes('108')"),true);
-  await inspect("$('p13-e1').querySelector('[data-at=\"72\"]').click()");
-  assert.equal(await inspect("$('p13-e1').querySelector('.algorithm').textContent.includes('已放行')"),true);
+  assert.equal(await inspect("page===13 && chapters.get(page).$('p13-e1').querySelector('.demo input').value==='71' && chapters.get(page).$('p13-e1').querySelector('.algorithm').textContent.includes('108')"),true);
+  await inspect("chapters.get(page).$('p13-e1').querySelector('[data-at=\"72\"]').click()");
+  assert.equal(await inspect("chapters.get(page).$('p13-e1').querySelector('.algorithm').textContent.includes('已放行')"),true);
   await inspect("location.hash='p20-view'");
   await new Promise(r=>setTimeout(r,150));
-  assert.equal(await inspect("page===20 && Math.abs($('special').getBoundingClientRect().top)<30"),true);
+  assert.equal(await inspect("page===20 && Math.abs(chapters.get(page).$('special').getBoundingClientRect().top)<30"),true);
   await inspect("location.hash='p11-s3'");
   await new Promise(r=>setTimeout(r,150));
-  assert.equal(await inspect("page===11 && Math.abs($('lesson-3').getBoundingClientRect().top)<35"),true);
+  assert.equal(await inspect("page===11 && Math.abs(chapters.get(page).$('lesson-3').getBoundingClientRect().top)<35"),true);
   if(process.env.LAB_CAPTURE){
     for(const id of [19,13,6,20,1,22,4,15,17,7]){
       await inspect('location.hash="p'+id+'"');
       await new Promise(r=>setTimeout(r,180));
-      await inspect('jump(page===13?96:4)');
-      if([19,4,15].includes(id))await inspect("(()=>{const s=select('.hwControls input');s.value=page===4?9:page===15?10:3;s.dispatchEvent(new Event('input'));$('hardware').scrollIntoView()})()");
-      if(id===20||id===22)await inspect("$('special').scrollIntoView()");
-      if(id===13)await inspect("const demo13=all('.demo')[1];demo13.open=true;demo13.querySelectorAll('.marks button')[1].click();demo13.closest('figure').scrollIntoView()");
-      if(id===6)await inspect("all('.pathFigure')[3].scrollIntoView();all('.demo')[3].querySelector('.marks button:last-child').click()");
-      if(id===1)await inspect("select('.lessonText').scrollIntoView();select('.demo').open=true");
-      const selectedCase={19:'19-e4-t4',13:'13-e2-t208',17:'17-e0-t39',7:'7-e10-t7',20:'20-e17-t2',22:'22-e3-t3',4:'4-e4-t3',15:'15-e0-t10',1:'1-e10-t3'}[id];
+      await inspect('chapters.get(page).jump(page===13?96:4)');
+      if([19,4,15].includes(id))await inspect("(()=>{const s=chapters.get(page).select('.hwControls input');s.value=page===4?9:page===15?10:3;s.dispatchEvent(new Event('input'));chapters.get(page).$('hardware').scrollIntoView()})()");
+      if(id===20||id===22)await inspect("chapters.get(page).$('special').scrollIntoView()");
+      if(id===13)await inspect("const demo13=chapters.get(page).all('.demo')[1];demo13.open=true;demo13.querySelectorAll('.marks button')[1].click();demo13.closest('figure').scrollIntoView()");
+      if(id===6)await inspect("chapters.get(page).all('.pathFigure')[3].scrollIntoView();chapters.get(page).all('.demo')[3].querySelector('.marks button:last-child').click()");
+      if(id===1)await inspect("chapters.get(page).select('.lessonText').scrollIntoView();chapters.get(page).select('.demo').open=true");
+      const selectedCase={19:'19-e4-t4',13:'13-e2-t208-b',17:'17-e0-t39',7:'7-e10-t7-b',20:'20-e17-t2-a',22:'22-e3-t3',4:'4-e4-t3-b',15:'15-e0-t10',1:'1-e10-t3'}[id];
       if(selectedCase)await inspect('location.hash="p'+selectedCase+'"');
       await new Promise(r=>setTimeout(r,200));
       const snap=await send('Page.captureScreenshot',{format:'png'});
@@ -283,10 +321,10 @@ try{
   }
   await inspect("location.hash='p13'");
   await new Promise(r=>setTimeout(r,180));
-  await inspect("$('play').click()");
+  await inspect("chapters.get(page).$('play').click()");
   await new Promise(r=>setTimeout(r,300));
-  assert.ok(await inspect("tick>0 && timer!==null"));
-  await inspect("stop()");
+  assert.ok(await inspect("chapters.get(page).tick>0 && chapters.get(page).timer!==null"));
+  await inspect("chapters.get(page).stop()");
   assert.deepEqual(errors,[]);
   await send('Page.navigate',{url:url.href});
   await new Promise(r=>setTimeout(r,500));

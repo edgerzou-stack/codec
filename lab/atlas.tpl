@@ -1,9 +1,10 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Codec Lab · 视频编码硬件图册</title><style><!--css--></style></head>
-<body><header><a href="#p19" class="brand">▥　CODEC <b>LAB</b></a><span>视频编码硬件图册</span><a href="experiments.html">14 个配套实验 ↗</a></header>
+<body><header><a href="#p6" class="brand">▥　CODEC <b>LAB</b></a><span>视频编码硬件图册</span><a href="#basics">14 个配套实验 ↓</a></header>
 <div class="shell"><aside><label for="find">22 篇架构详解</label><input id="find" type="search" placeholder="检索章节和正文"><nav></nav></aside>
-<main>
+<main id="volume"></main></div>
+<template id="lessonTemplate">
 <div id="eyebrow"></div><h1></h1>
 <div id="summary"></div><p id="intro"></p>
 <div class="anchors"><a href="#reader">分节讲义 ↓</a><a href="#special" id="jumpSpecial">专项动画</a><a href="#hardware">内部架构</a><a href="#scene">概览与时序</a><a href="#worked">算例与约束</a><a href="#legacy">查阅原件</a></div>
@@ -18,7 +19,8 @@
 <section id="reader"><h2 id="readerTitle"></h2><p id="readerCount"></p>
 <div id="toc"></div><div id="special"></div><article></article></section>
 <section id="legacy"><h2>原始资料</h2><a id="source" target="_blank" rel="noopener">查看历史版本与原始控件 ↗</a></section>
-<footer><a href="#hardware">↑ 返回架构图</a><a id="nextPage"></a></footer></main></div>
+<footer><a href="#hardware">↑ 返回架构图</a><a id="nextPage"></a></footer></template>
+<template id="labTemplate"><!--experiments--></template>
 
 <script id="corpus" type="application/json"><!--data--></script>
 <script><!--js--></script></body></html>

@@ -190,3 +190,23 @@ article .workedBars>div{display:grid;grid-template-columns:70px 1fr 50px;align-i
 .rdScore strong{background:#c6eddf;color:#105649}
 @media(max-width:900px){.rdSplit{grid-template-columns:1fr}.rdPipe button{grid-template-columns:24% 26% 50%}.rdScore{font-size:12px}.rdScore>*{padding:2px}.calculation,.rdLab{padding:6px;font-size:14px}.rdPipe code{font-size:12px}}
 .calcSteps{position:relative}
+.lessonHost{display:block;min-width:0;padding-bottom:32px;border-bottom:3px double #bbcfcb;margin-bottom:32px}
+#labs{padding-top:22px}
+@media(max-width:860px){aside{position:static}.shell{display:block}html{scroll-padding-top:6px}}
+.liveDiagram{padding:12px;margin:8px 0;border:1px solid #d3e2df;border-radius:10px;background:#fff;overflow:auto;line-height:1.55;font-size:15px;font-variant-numeric:tabular-nums}
+.liveDiagram svg{max-width:100%;height:auto;display:block;margin:auto}
+.timingCells{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:3px;margin:8px 0}
+.timingCells span{text-align:center;padding:5px 0;border-radius:4px;background:#e8efef;min-height:16px}
+.timingCells .written{background:#adedd8}.timingCells .reading{background:#ffe3a4}.timingCells .held{background:#ffc4bb}.timingCells .issued{background:#c3dffa}
+.fillRow{display:flex;align-items:center;gap:10px;padding:6px 0}.fillRow progress{min-width:0;flex:1;accent-color:#06796a}
+.quadTiles,.childTiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.quadTiles .timingCells{grid-template-rows:repeat(var(--n),1fr);height:166px}
+.childTiles{grid-template-columns:1fr 1fr}.childTiles span{padding:15px 0}
+.portJob{padding:8px}.portJob+.portJob{border-top:1px solid #cadad9}
+@media(max-width:650px){.quadTiles{grid-template-columns:1fr 1fr}.childTiles{display:block}.liveDiagram{padding:6px;font-size:14px}.liveDiagram svg{min-width:540px}.portJob{padding:3px}}
+.schematic.arbiter svg{min-width:900px}
+.schematic.arbiter.wide svg{min-width:1280px}
+.arbiter .unitName,.arbiter .sample{font-size:17px}
+.arbiter .part[data-port="3"] .unitName{fill:#ffda91}
+.arbiter .net[data-i="11"] .wire{stroke-width:2.5}
+#hardware .reason b{white-space:nowrap;color:#873e0a;font-size:16px}

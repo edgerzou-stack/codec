@@ -17,7 +17,10 @@ def attach_hardware(book):
             assert all(a in values and b in values for a,b,_ in (m['edges'][k] for k in active))
         assert any(str(v).startswith(('!','~')) for values,_,_ in m['frames'] for v in values.values())
         m['question']=QUESTIONS[number-1]
-        wiring.draw(layouts[number],m)
+        if number==17:
+            wiring.arbiter(m)
+        else:
+            wiring.draw(layouts[number],m)
         book[str(number)]['hardware']=m
 
 
@@ -38,7 +41,7 @@ QUESTIONS = [
     '两个队列处理相同面积。到第 10 项时，哪一队会多等 24 拍？',
     'H0 的 64 个残差都是 2。读 V0 的同时，H0 的直流量化值如何得到？',
     '从同一个 T0 开始，三分、二分和整块的最后一项都在 T37 开写，谁先结束？',
-    '候选 C3 的首段代价为 14，中段为 21。什么时候能发尾段，部分和应保存多久？',
+    'C3 的 P0 已到，P1 正在返回。为什么 P2 要等到 T152 才能发？',
     '整块还在写回，横向三分的尾段已经就绪。它为什么还要等二分任务？',
     '系数 15 除以步长 26 后最接近 1。把码率也算上，保留 1 还是清零？',
     '4×4 残差块的四行依次填满 1、2、3、4。如何从行和得到纵向前两个系数？',
