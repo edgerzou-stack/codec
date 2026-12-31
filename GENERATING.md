@@ -113,9 +113,9 @@ node scripts/test_entropy.js --reference
 
 ### 章节硬件实例
 
-在 lab/cycles/datapath.py、frontarch.py 和 timingarch.py 维护各篇的场景。lab/cycles/hardware.py 绑定提问。plans.py 按每篇算法给功能区定位，并列出所辖信号编号。wiring.py 按端点和区域边界做正交布线和穿框检查。每条有向边带信号名。帧由节点数值、活动边号和算法说明组成。数值前缀 ! 表示等待，~ 表示气泡，= 表示输出。缺省表示当拍未标注，不推断为清零。origin 是窗口首拍。链接 #p15-t16 表示在第 15 个源文件所对应的章节跳到 T16。
+在 lab/cycles/datapath.py、frontarch.py 和 timingarch.py 维护各篇的场景。lab/cycles/hardware.py 绑定提问。源编号 6、17 保留专用电路。其余 20 章在 pixel_sheets.py、scheduler_sheets.py、syntax_sheets.py 逐端口定义器件、内部运算和坐标。sheet_route.py 仅计算正交布线，禁穿框和共线覆盖，交叉点没有电气连接。每条有向边带信号名。帧由节点数值、活动边号和算法说明组成。数值前缀 ! 表示等待，~ 表示气泡，= 表示输出。缺省表示当拍未标注，不推断为清零。origin 是窗口首拍。链接 #p15-t16 表示在第 15 个源文件所对应的章节跳到 T16。
 
-用 scripts/test_browser.mjs 离线核对帧值、活动线、锚点与播放。原甘特图表示完整区间，教学窗口只展开其中选定的连续周期。局部算例可独立使用不同输入。
+用 node scripts/test_sheet_routes.js 检查端口、布线和逐拍探针。用 node scripts/test_browser.mjs --sheets 在 390、850、1320 像素离线核对这 20 章的帧值、活动线、锚点、波形与播放。lab/sheets.js 从同一帧提取所选单元的连线活动位、等待、气泡和相邻采样值。活动位仅表示本拍发生记录，不能当成接口握手。原甘特图表示完整区间，教学窗口只展开其中选定的连续周期。局部算例可独立使用不同输入。
 
 分节问题和解法保存在 lab/cycles/alg_examples.py 与 other_examples.py，按对应章的 cycles 顺序绑定。lab/worked.js 的专用视图使用源文件编号和从零开始的算例序号定位。改变顺序时请同步检查问题、图和时序。专用动态图由 lab/worked.js 分派至原有场景和 coreviews.js、frontviews.js、entropyviews.js、scheduleviews.js。缺少场景会报错。scripts/test_visuals.js 逐拍验证新增场景的渲染与复位。浏览器测试同时覆盖原有例题。链接 #p13-e1-t71 定位第 13 个源文件中的第二个算例，局部时钟 T71。
 

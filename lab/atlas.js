@@ -217,6 +217,7 @@ function updateTime(){
       const slot=$('p17-e0').parentElement,rect=slot.getBoundingClientRect();
       if(rect.bottom< -640||rect.top>innerHeight+640)slot.release();
     }else{
+      hw.disconnect?.();
       lastPort=select('.part.picked')?.dataset.port;
       lastTime=hw.time+(chapter.hardware.origin||0);
       wide=!!select('.schematic.wide');

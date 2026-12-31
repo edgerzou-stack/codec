@@ -14,6 +14,13 @@ function renderHardware(model,startTick){
   const symbol=i=>(operators[i]||'ALU').replaceAll('|',' → ');
   const styles=`<style>
   #hardware.logic{background:white;color:#193e51;border:1px solid #bfcfda;border-radius:10px}
+  .logic .hwTrace:not(:empty){padding:12px;background:#f5f9fa;border-top:1px solid #c9d8e0;overflow-wrap:anywhere;color:#173e53}
+  .logic .hwTrace .stOps{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .logic .hwTrace b{margin-right:auto}
+  .logic .hwTrace p{font-size:14px;margin:5px 0;color:#075d57;min-height:2em}
+  .logic .hwTrace .stOps button{font-size:13px;padding:5px 10px}
+  .logic .hwTrace [aria-pressed=true]{background:#173e53;color:white}
+  .logic .hwTrace small{color:#496473}
   .logic .lessonHead :is(h2,.question,summary,p){color:#173d50}
   .logic .lessonHead small,.logic .steps summary,.logic .key b,.logic .probe .fired b{color:#006e64}
   .logic .key strong{color:#a7490b}
@@ -24,7 +31,8 @@ function renderHardware(model,startTick){
   .logic .schematic.wide svg{min-width:0}
   .logic .schematic.intra:not(.wide) svg{min-width:min(810px,100%)}
   @media(max-width:740px){.logic .schematic.intra:not(.wide) svg{min-width:810px}}
-  .logic .schematic:not(.intra):not(.wide) svg{min-width:var(--sheet)}
+  .logic .schematic:not(.intra):not(.wide) svg{min-width:min(900px,100%)}
+  @media(max-width:1000px){.logic .schematic:not(.intra):not(.wide) svg{min-width:900px}}
   .logic .schematic .routing,.logic .schematic .net{pointer-events:none}
   .logic .schematic.intra [data-math]{font-family:ui-monospace,monospace}
   .logic .schematic.intra .part[data-mode=idle] .sample{font-size:15px}
@@ -66,49 +74,62 @@ function renderHardware(model,startTick){
     return '<g class="net'+(control(edges[i])?' control':'')+'" data-i="'+i+'"><title>'+esc(nodes[a][1]+' → '+name+' → '+nodes[b][1])+'</title>'+
       '<path class="halo" d="'+d+'"/><path class="wire" d="'+d+'" marker-end="url(#pin0)"/><path class="pulse" d="'+d+'"/></g>';
   };
-  function arithmetic(i){
-    const ops=operators[i].split('|');
-    const r=ops.length===1?20:ops.length===2?13:10;
-    const x=j=>34+(j-(ops.length-1)/2)*(ops.length===3?23:33);
-    const y=()=>30;
-    // An arithmetic chain runs left to right inside a single port.
-    return ops.map((name,j)=>{
-      const a=x(j),b=y(j);
-      const connector=j?path('M'+(a-r-7)+' 30h7',data,1.6):'';
-      return connector+'<circle cx="'+a+'" cy="'+b+'" r="'+r+'" stroke="'+data+'" fill="white" stroke-width="1.5"/>'+
-        caption(a,b+4,name,Math.min(16,Math.floor(r*2/Math.max(1,name.length*.7))),data,700);
-    }).join('');
-  }
-  function outline(type,i){
-    const shell=d=>'<path class="shell" d="'+d+'"/>';
-    if(type==='reg')return shell('M0 3H210V57H0Z')+path('M10 57l8 -10 8 10',data)+caption(22,30,'Q',16,data);
-    if(type==='mem')return shell('M0 3H210V57H0Z')+path('M35 3V57M0 16H35M0 30H35M0 44H35M17 3V57',data,1.1);
-    if(type==='mux')return shell('M0 3L210 6V54L0 57Z')+mux(7,30,29,40,'',check)+path('M22 4V14M1 22H7M1 38H7M36 30H41',check,1.5);
-    if(type==='ctl')return shell('M0 4H190L210 6V54L190 56H0Z')+caption(23,35,'EN',15,check);
-    // Topology uses distinct pin heights. Keep the incoming and outgoing
-    // boundary of each operator intact even at the outermost port (+/-24).
-    return shell('M0 5H35L47 7H210V53H47L35 55H0Z')+
-      path('M210 5V55','var(--tone)',1.6)+
-      arithmetic(i);
-  }
-  const unit=({name,x,y,ids})=>'<g class="assembly" transform="translate('+x+','+y+')">'+
-    caption(105,27,name,17,ink,750)+ids.map((i,j)=>{
-      const [type,signal,role]=nodes[i];
-      return '<g class="part" data-port="'+i+'" transform="translate(0,'+(40+j*60)+')" role="button" tabindex="0" aria-label="'+esc(signal+'，'+role)+'">'+
-        '<title>'+esc(kinds[type]+' · '+signal+' · '+role)+'</title>'+outline(type,i)+
-        '<text x="'+(type==='alu'?134:121)+'" y="24" class="unitName" text-anchor="middle">'+esc(signal)+'</text>'+
-        '<text x="'+(type==='alu'?134:121)+'" y="45" class="sample" text-anchor="middle"></text></g>';
-    }).join('')+'</g>';
   panel.innerHTML=styles+'<div class="lessonHead"><small>算法实例　/　硬件逐拍</small><h2>'+esc(title)+'</h2><p class="question">'+esc(model.question)+'</p><details><summary>输入与时序假设</summary><p>'+esc(note)+'</p></details></div>'+
     '<div class="hwControls"></div><div class="reason" aria-live="polite"></div>'+
     '<div class="schematic'+(intra?' intra':'')+'" style="--sheet:'+Math.ceil(sheetSize[0]*.81)+'px" tabindex="0"><svg viewBox="0 0 '+sheetSize.join(' ')+'" role="group" aria-label="'+esc(title)+'"><desc>① 阅读当拍计算。② 沿箭头观察并行读写。③ 选择单元检查输入与反馈。</desc>'+
     '<defs>'+markers.map((c,i)=>'<marker id="pin'+i+'" markerWidth="9" markerHeight="9" refX="8" refY="4.5" markerUnits="userSpaceOnUse" orient="auto"><path fill="'+c+'" d="M0 0L9 4.5L0 9Z"/></marker>').join('')+'</defs>'+
-    (intra?intraCircuit(model,drawWire,circuitSvg()):'<g class="routing">'+wires.map(drawWire).join('')+'</g>'+groups.map(unit).join(''))+'</svg></div>'+
+    (intra?intraCircuit(model,drawWire,circuitSvg()):chapterSheet(model,drawWire,circuitSvg()))+'</svg></div>'+
     '<div class="key">实线传数据　┄ 控制与地址　<b>● 本拍活动</b>　<strong>Ⅱ 等待</strong>　灰字为单元职责　<button class="zoom">查看全图</button></div>'+
-    '<div class="narrowValues"></div><div class="probe"></div><details class="steps"><summary>展开完整算例 · '+frames.length+' 拍推导</summary>'+frames.map((f,i)=>'<button><b>T'+(i+origin)+'</b> '+esc(f[2])+'</button>').join('')+'</details>';
+    '<div class="narrowValues"></div><div class="hwTrace"></div><div class="probe"></div><details class="steps"><summary>展开完整算例 · '+frames.length+' 拍推导</summary>'+frames.map((f,i)=>'<button><b>T'+(i+origin)+'</b> '+esc(f[2])+'</button>').join('')+'</details>';
   const parts=all('#hardware .part').sort((a,b)=>a.dataset.port-b.dataset.port),nets=all('#hardware .net'),steps=all('#hardware .steps button');
   const probe=select('#hardware .probe'),sheet=select('#hardware .schematic');
   let selected=-1;
+  const trace=select('#hardware .hwTrace');
+  if(!intra){
+    const jump=document.createElement('button');
+    jump.textContent='同步波形 ↓';
+    jump.onclick=()=>trace.scrollIntoView({block:'center'});
+    select('#hardware .key').append(jump);
+  }
+  let mode=panel.dataset.waveMode||'spec';
+  function plot(t){
+    const focus=selected<0?firstTap:selected;
+    const {rows,quiet}=sheetSignals(model,focus);
+    const codes=new Map(),labels=new Map();
+    function compact(v){
+      if(v==null||String(v).replace(/[^ -~]/g,'xx').length<=5)return v;
+      if(!codes.has(v)){
+        const id='@'+(codes.size+1);
+        codes.set(v,id);labels.set(id,v);
+      }
+      return codes.get(v);
+    }
+    const width=Math.max(224,Math.floor(trace.clientWidth||panel.clientWidth)-24);
+    const svg=timingSvg({rows:rows.map(r=>({...r,values:r.values.map(compact)})),first:origin,tick:t+origin,
+      mode,width,decode:v=>labels.get(v)??v,title:nodes[focus][1]+' · T'+(t+origin)});
+    const tab=(m,text)=>'<button data-format="'+m+'" aria-pressed="'+(mode===m)+'">'+text+'</button>';
+    const values=rows.filter(r=>r.type==='bus'&&r.values[t]!=null).map(r=>esc(r.name+' '+r.values[t]));
+    trace.dataset.tick=t+origin;
+    trace.dataset.port=focus;
+    trace.innerHTML='<div class="stOps"><b>'+esc(nodes[focus][1])+'　T'+(t+origin)+'</b>'+
+      tab('spec','Spec 时序图')+tab('debug','Verdi 风格波形')+
+      '<button data-prev>−1</button><button data-next>+1</button><button data-return>回到电路 ↑</button></div><p>'+ (values.join('　')||'当前探针无数据记录')+'</p>'+svg+
+      (labels.size?'<p>'+Array.from(labels,([key,v])=>esc(key+' = '+v)).join('　')+'</p>':'')+
+      (quiet.length?'<p>本窗口未记录活动，保留图中连线并省略波形行　'+esc(quiet.join('、'))+'</p>':'')+
+      '<small>点击电路单元选择探针，点击波形定位采样沿。入、出表示连线在本拍被标记，等待另列。紫线表示寄存器沿后记录。灰区无观测值。</small>';
+  }
+  trace.onclick=e=>{
+    const b=e.target.closest('button');
+    if(!b)return;
+    if(b.hasAttribute('data-prev'))player.go(player.time-1);
+    if(b.hasAttribute('data-next'))player.go(player.time+1);
+    if(b.dataset.time!=null)player.go(Number(b.dataset.time)-origin);
+    if(b.dataset.format){
+      mode=panel.dataset.waveMode=b.dataset.format;
+      plot(player.time);
+    }
+    if(b.hasAttribute('data-return'))sheet.scrollIntoView({block:'center'});
+  };
   // A stable tap per chapter. Display neighbours' own sampled values, not
   // assumed bus payloads. An unobserved port is never interpreted as a zero.
   const firstTap={1:10,2:7,3:7,4:8,5:7,6:5,7:3,8:3,9:7,10:5,11:9,12:9,13:9,14:5,15:6,16:9,18:7,19:7,20:9,21:3,22:2}[page];
@@ -197,8 +218,8 @@ function renderHardware(model,startTick){
       const el=g.querySelector('.sample');
       el.textContent=v==null?nodes[i][2]:label[s]+' '+value(v);
       el.removeAttribute('textLength');
-      if(el.textContent.replace(/[^\x00-\xff]/g,'xx').length>12){
-        el.setAttribute('textLength',intra?158:126);el.setAttribute('lengthAdjust','spacingAndGlyphs');
+      if(el.textContent.replace(/[^\x00-\xff]/g,'xx').length>(intra?12:Math.floor((groups[i].w-18)/10.6))){
+        el.setAttribute('textLength',intra?158:groups[i].w-18);el.setAttribute('lengthAdjust','spacingAndGlyphs');
       }
     });
     all('#hardware .assembly').forEach((g,i)=>{
@@ -216,6 +237,7 @@ function renderHardware(model,startTick){
     select('#hardware .narrowValues').innerHTML=Object.entries(values).map(([i,v])=>
       '<div>'+esc(nodes[i][1])+'　<b>'+label[state(v)]+' '+esc(value(v))+'</b></div>').join('');
     inspectPart(t);
+    if(!intra)plot(t);
   }
   const controls=select('#hardware .hwControls'),player=clockPanel(controls,frames.length-1,paint,1450,1,origin);
   const waits=frames.map((f,i)=>i).filter(i=>Object.values(frames[i][0]).some(v=>['hold','bubble'].includes(state(v))));
@@ -233,6 +255,17 @@ function renderHardware(model,startTick){
     e.target.textContent=sheet.classList.toggle('wide')?'恢复可读尺寸':'查看全图';
   };
   player.go(startTick===null?0:startTick-origin);
+  if(!intra){
+    let prior=trace.clientWidth;
+    const resize=new ResizeObserver(()=>{
+      if(trace.clientWidth&&prior!==trace.clientWidth){
+        prior=trace.clientWidth;
+        plot(player.time);
+      }
+    });
+    resize.observe(trace);
+    player.disconnect=()=>resize.disconnect();
+  }
   return player;
 }
 

@@ -4,7 +4,7 @@ import {existsSync,readFileSync,writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {parseArgs} from 'node:util';
-const {values:opts}=parseArgs({options:{chapter:{type:"string"},case:{type:'string'},width:{type:'string',multiple:true}}});
+const {values:opts}=parseArgs({options:{sheets:{type:'boolean'},chapter:{type:"string"},case:{type:'string'},width:{type:'string',multiple:true}}});
 const focus=opts.case!==undefined;
 // Mount only the requested chapter. Each invocation owns a fresh browser.
 const subset=opts.chapter===undefined?null:[Number(opts.chapter)];
@@ -83,7 +83,8 @@ try{
     await new Promise(r=>setTimeout(r,1100));
   }
   assert.deepEqual(errors,[]);
-  if(focus)for(const w of new Set(opts.width.map(Number))){
+  if(opts.sheets)await checkSheets(send,inspect);
+  else if(focus)for(const w of new Set(opts.width.map(Number))){
     await send('Emulation.setDeviceMetricsOverride',{width:w,height:1000,deviceScaleFactor:1,mobile:w<500});
     await checkCase(send,inspect,opts.case,w);
   }
@@ -92,7 +93,7 @@ try{
     await checkAll(send,inspect);
   }
   assert.deepEqual(errors,[]);
-  console.log('Assertions complete',focus?opts.case+' @ '+opts.width:subset?'chapter '+opts.chapter:'full offline, links, search, keyboard');
+  console.log('Assertions complete',opts.sheets?'chapter circuits and waves':focus?opts.case+' @ '+opts.width:subset?'chapter '+opts.chapter:'full offline, links, search, keyboard');
 }finally{
   if(chrome.exitCode===null && chrome.signalCode===null) await call('Browser.close');
   assert.equal(await closed,0,'browser exit');
@@ -477,7 +478,8 @@ async function checkAll(send,inspect){
           }
           for(const el of all('.part text')){
             const b=el.getBBox();
-            if(b.x<0||b.x+b.width>207)throw Error('label '+id+' '+el.textContent);
+            const cell=model.nodes[Number(el.closest('.part').dataset.port)];
+            if(b.x<0||b.x+b.width>(model.heading?cell.w:207))throw Error('label '+id+' '+el.textContent);
           }
           select('.part').dispatchEvent(new MouseEvent('click'));
           if(!select('.part.picked')||!select('.net.linked'))throw Error('probe '+id);
@@ -917,4 +919,95 @@ async function checkReading(send,inspect){
   }
   await navigate('p6');
   await stats('After scroll');
+}
+
+// Run all custom floorplans on the actual one-page document. Use the hash to
+// enter the waveform window so lazy attachment, origins and scrolling are tested.
+async function checkSheets(send,inspect){
+  const ids=await inspect('order.filter(i=>i!==6&&i!==17)');
+  assert.equal(ids.length,20);
+  for(const width of [390,850,1320]){
+    await send('Emulation.setDeviceMetricsOverride',{width,height:1070,deviceScaleFactor:1,mobile:width<500});
+    let frames=0,probes=0;
+    for(const id of ids){
+      const offset=await inspect('chapters.get('+id+').chapter.hardware.origin||0');
+      await inspect("location.hash='p"+id+"-t"+offset+"'");
+      await new Promise(resolve=>setTimeout(resolve,165));
+      const result=await inspect(`(()=>{
+        const c=chapters.get(${id}),m=c.chapter.hardware,o=m.origin??0;
+        const hw=c.$('hardware'),q=s=>hw.querySelector(s),all=s=>[...hw.querySelectorAll(s)];
+        const fail=msg=>{throw Error(m.title+' '+innerWidth+' '+msg)};
+        if(Math.abs(hw.getBoundingClientRect().top)>32)fail('anchor '+hw.getBoundingClientRect().top);
+        if(document.documentElement.scrollWidth>innerWidth)fail('document overflow');
+        if(all('.part').length!==m.signals.length||all('.net').length!==m.edges.length)fail('topology');
+        const trace=q('.hwTrace'),slider=q('.hwControls input');
+        function checkTime(t){
+          if(+trace.dataset.tick!==o+t||+slider.value!==t||q('.reason b').textContent!=='T'+(o+t)||
+            +q('.hwTrace .here').dataset.time!==o+t)fail('clock '+t);
+          const [data,edges]=m.frames[t];
+          const live=all('.net.live').map(n=>+n.dataset.i);
+          if(live.length!==edges.length||!edges.every(x=>live.includes(x)))fail('edges '+t);
+          const p=+trace.dataset.port;
+          const hits=m.edges.flatMap(([a,b],i)=>(a===p||b===p)&&m.frames.some(([,live])=>live.includes(i))?[i]:[]);
+          const rows=all('.hwTrace [data-signal]');
+          if(hits.some((e,j)=>+rows[j].dataset.value!==+edges.includes(e)))fail('edge probe '+t);
+          const v=data[p],expected=v==null?'—':String(v).replace(/^[!~=]/,'');
+          const firstBus=hits.length+['!','~'].filter(tag=>m.frames.some(([d])=>String(d[p]).startsWith(tag))).length;
+          if(rows[firstBus].dataset.value!==expected)fail('sample '+p+' T'+t);
+          for(const [i,value] of Object.entries(data)){
+            const text=q('.part[data-port="'+i+'"] .sample');
+            if(!text.textContent.endsWith(String(value).replace(/^[!~=]/,'')))fail('value '+i+' T'+t);
+            const b=text.getBBox();
+            if(b.x<0||b.x+b.width>m.nodes[i].w+0.5||b.y+b.height>m.nodes[i].h+1)fail('sample boundary '+i+' '+text.textContent);
+          }
+        }
+        for(const part of all('.part')){
+          const i=Number(part.dataset.port),cell=m.nodes[i];
+          const bounds=[...part.querySelectorAll('text')].map(el=>[el.getBBox(),el.textContent]);
+          bounds.forEach(([b,text],j)=>{
+            if(b.x<0||b.x+b.width>cell.w+.5||b.y<0||b.y+b.height>cell.h+1)fail('bounds '+i+' '+text);
+            for(const [a,prev] of bounds.slice(0,j)){
+              if(b.x<a.x+a.width-1&&a.x<b.x+b.width-1&&b.y<a.y+a.height-1&&a.y<b.y+b.height-1)
+                fail('overlap '+i+' '+prev+'/'+text);
+            }
+          });
+        }
+        for(const [t] of m.frames.entries()){
+          slider.value=t;slider.dispatchEvent(new Event('input'));checkTime(t);
+        }
+        for(const mode of ['debug','spec']){
+          q('[data-format="'+mode+'"]').click();
+          if(q('.hwTrace [aria-pressed=true]').dataset.format!==mode)fail('mode');
+          const btn=q('.hwTrace [data-time]');
+          btn.click();checkTime(+btn.dataset.time-o);
+          if(trace.scrollWidth>trace.clientWidth+1)fail('wave width');
+        }
+        for(const el of all('.part')){
+          const i=Number(el.dataset.port);
+          el.dispatchEvent(new MouseEvent('click'));
+          if(!el.classList.contains('picked')||!q('.net.linked')||+trace.dataset.port!==i)fail('probe '+i);
+          checkTime(+slider.value);
+          q('.probe button').click();
+        }
+        if(!q('.schematic').classList.contains('wide'))q('.zoom').click();
+        if(q('.schematic').scrollWidth>q('.schematic').clientWidth+1)fail('fit');
+        c.hw.go(Math.floor(m.frames.length/2));
+        q('.schematic').scrollIntoView({block:'center'});
+        return [m.frames.length,m.nodes.length];
+      })()`);
+      frames+=result[0];probes+=result[1];
+      if(process.env.SHEET_CAPTURE&&width===1320&&[2,4,7,10,13,16,19,21].includes(id)){
+        const shot=await send('Page.captureScreenshot',{format:'png'});
+        writeFileSync(new URL('../build/sheet-'+id+'.png',import.meta.url),Buffer.from(shot.data,'base64'));
+      }
+    }
+    assert.equal(probes,240);
+    console.log('Circuit sweep',width,ids.length,frames,probes);
+  }
+  await inspect("location.hash='p13-t71'");
+  await new Promise(r=>setTimeout(r,220));
+  await inspect("chapters.get(13).select('.hwControls button').click()");
+  await new Promise(r=>setTimeout(r,1660));
+  assert.ok(await inspect("chapters.get(13).select('.hwTrace').dataset.tick==='72'"));
+  await inspect("chapters.get(13).select('.hwControls button').click()");
 }

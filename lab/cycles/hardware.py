@@ -1,10 +1,11 @@
 """Chapter questions and checks for independent architecture plans."""
-from . import plans, wiring
+from . import plans, wiring, sheet_route, syntax_sheets, scheduler_sheets, pixel_sheets
 
 
 def attach_hardware(book):
     from . import datapath,frontarch,timingarch
-    layouts=plans.build()
+    layouts={**syntax_sheets.build(),**scheduler_sheets.build(),**pixel_sheets.build()}
+    assert set(layouts)==set(range(1,23))-{6,17}
     pages={**datapath.build(),**frontarch.build(),**timingarch.build()}
     assert set(pages)==set(range(1,23))
     for number,m in pages.items():
@@ -19,8 +20,10 @@ def attach_hardware(book):
         m['question']=QUESTIONS[number-1]
         if number==17:
             wiring.arbiter(m)
+        elif number==6:
+            wiring.draw(plans.build()[6],m)
         else:
-            wiring.draw(layouts[number],m)
+            sheet_route.draw(layouts[number],m)
         book[str(number)]['hardware']=m
 
 
