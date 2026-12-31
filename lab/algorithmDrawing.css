@@ -1,0 +1,26 @@
+.liveDiagram .algoStep{container-type:inline-size;min-width:0;overflow-wrap:anywhere}
+.liveDiagram .algHead{position:static;display:flex;gap:10px;align-items:center;padding:4px 0 9px;height:auto;background:none;color:#153e51;font:650 15px/1.5 system-ui;white-space:normal}
+.liveDiagram .algHead strong{border-radius:4px;background:#163d4f;color:white;padding:3px 9px;font:650 14px/1.5 monospace}
+.liveDiagram .algoStep svg{min-width:0;cursor:default}
+.liveDiagram .algoStep .algPlot{display:block;width:100%;max-width:330px;min-width:0;height:auto;background:#fff;border-radius:5px}
+.liveDiagram .algPairs,.liveDiagram .algLanes>section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.liveDiagram .algLanes{border-top:1px solid #cedfdc;padding:8px 0;margin-top:5px}
+.liveDiagram .algLanes>section>div{padding:6px 8px;background:#eff6f5;color:#164654;border-radius:4px;font:600 14px/1.6 ui-monospace,monospace}
+.liveDiagram .algLanes small{display:inline-block;color:#075f5c;padding-right:10px}
+.liveDiagram .algWide{overflow:auto}
+.liveDiagram .algWide svg{min-width:478px}
+.liveDiagram .algWords{display:flex;flex-wrap:wrap;gap:5px}
+.liveDiagram .algWords>span{display:inline-grid;grid-template-columns:repeat(4,1.65em);gap:1px}
+.liveDiagram .algWords i{padding:5px 0;text-align:center;line-height:1.6;color:#173951;font:600 15px monospace}
+.liveDiagram .algWords i[aria-current=true]{box-shadow:inset 0 -3px #a44b06}
+.liveDiagram .algSeat{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.liveDiagram .algSeat>section{flex:1 1 225px;min-width:0}
+.liveDiagram .algSeat .algPlot{max-width:290px}
+.liveDiagram .algCells{overflow:auto}
+.liveDiagram .algCells>div{min-width:var(--grid-min)}
+@container(max-width:470px){
+  .liveDiagram .algPairs,.liveDiagram .algLanes>section{grid-template-columns:1fr}
+  .liveDiagram .quadTiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .liveDiagram .fillRow{gap:5px;font-size:13px}
+  .liveDiagram .timingCells span{font-size:12px}
+}

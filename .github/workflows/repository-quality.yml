@@ -39,6 +39,13 @@ jobs:
       - name: Check links, HTML resources, CDN pins, and generated paths
         run: python scripts/check_repository.py
 
+      - name: Verify offline course and model examples
+        run: |
+          python scripts/build_lab.py --check
+          python scripts/build_atlas.py --check
+          python scripts/check_chapters.py
+          node --test --test-concurrency=1 scripts/test_*.js
+
       - name: Check Python syntax
         run: python -m compileall -q -x '(^|/)(\.git|\.venv|venv)/' .
 
