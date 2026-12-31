@@ -7,9 +7,9 @@
 <template id="lessonTemplate">
 <div id="eyebrow"></div><h1></h1>
 <div id="summary"></div><p id="intro"></p>
-<div class="anchors"><a href="#reader">开始推导 ↓</a><a href="#special" id="jumpSpecial">专项动画</a><a href="#hardware">内部架构</a><a href="#scene">概览与时序</a><a href="#worked">算例与约束</a><a href="#legacy">查阅原件</a></div>
+<div class="anchors"><a href="#reader">开始推导 ↓</a><a href="#special" id="jumpSpecial">专项动画</a><a href="#hardware">原始架构</a><a href="#scene">概览与时序</a><a href="#worked">算例与约束</a><a href="#legacy">查阅原件</a></div>
 <section id="reader"><details class="contents"><summary><b id="readerTitle"></b> · <span id="readerCount"></span></summary><div id="toc"></div></details><article></article></section>
-<h2 class="endTitle">本章实现与流水线</h2><p id="engineering"></p><div id="special"></div>
+<h2 class="endTitle">本章架构参考 · 原始配置</h2><p id="engineering"></p><div id="special"></div>
 <section id="hardware" aria-label="算法与硬件逐拍演示"></section>
 <section id="scene">
 <div class="cap"><b id="kind"></b><span id="clock"></span></div>

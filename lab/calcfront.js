@@ -134,7 +134,7 @@ function calcFront(key,v){
     case '3/3':{
       const valid=[1,v,1,0,1],mv=[3,-2,5,4,0],a=[];
       valid.forEach((x,i)=>{if(x)a.push(mv[i]);put('邻居 '+i,'运动 '+mv[i]+'，帧间有效位 '+x+'，指针变为 '+a.length,x?'写入连续槽':'跳过，本拍不写',a.slice());});
-      Object.assign(data,{valid,mv});
+      Object.assign(data,{valid,mv,a});
       return show('邻居压缩','五处向量 '+mv+'，有效位 '+valid+'。','按扫描顺序保留有效项。','压缩后 '+a);
     }
     case '3/4':{

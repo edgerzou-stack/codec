@@ -11,6 +11,7 @@ global.replaySchedule=require('../lab/replayschedule.js');
 global.replayCore=require('../lab/replaycore.js');
 global.replayEntropy=require('../lab/replayentropy.js');
 global.replayFront=require('../lab/replayfront.js');
+for(const name of ['teachSyntax','teachMatrix','teachPixels','teachRate','teachOrder'])global[name]=require('../lab/'+name+'.js');
 const live=require('../lab/calculator.js');
 const book=JSON.parse(readFileSync(require.resolve('../index.html'),'utf8').split('id="corpus" type="application/json">')[1].split('</script>')[0]);
 let count=0,frames=0,durations=0;
@@ -40,6 +41,10 @@ for(const [n,{cycles}] of Object.entries(book))cycles.forEach((base,i)=>{
     assert.equal(m.trace.paint(0),first,key+' rewind');
     assert.equal(last,m.steps.length-1);
     assert.ok(view.at(view.last).some(e=>e?.[5]==='out'),key);
+  }
+  assert.notEqual(a.story.effect,b.story.effect,key+" effect");
+  for(const {story} of [a,b]){
+    for(const f of ['scene','why','effect','hardware'])assert.ok(story[f]&&!/undefined|NaN|Infinity/.test(story[f]),key+' '+f+' '+story[f]);
   }
   assert.notEqual(a.given,b.given,key);
   assert.notEqual(a.solution,b.solution,key);

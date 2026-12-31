@@ -5,7 +5,11 @@ function liveExample(key,v){
   const [calculate,replay]=[1,11,19,21].includes(n)?[calcEntropy,replayEntropy]:
     [8,9,10,20].includes(n)?[calcCore,replayCore]:[5,12,13,14,15,16,17,18].includes(n)?
       [calcSchedule,replaySchedule]:[calcFront,replayFront];
-  const calc=calculate(key,v),trace=replay(key,v,calc);
+  const calc=calculate(key,v);
+  const explain=[1,11,19,21].includes(n)?teachSyntax:[8,9,10,20].includes(n)?teachMatrix:
+    n===7?teachRate:[5,12,13,14,15,16,17,18].includes(n)?teachOrder:teachPixels;
+  const story=explain(key,v,calc);
+  const trace=replay(key,v,calc);
   const steps=[],events=[],prior=[];
   let index=-1;
   trace.ticks.forEach(({step,events:active},t)=>{
@@ -24,7 +28,7 @@ function liveExample(key,v){
       }
     }
   });
-  return {title:calc.title,question:calc.title,given:calc.input,rule:calc.rule,solution:calc.result,
+  return {story,title:calc.title,question:calc.title,given:calc.input,rule:calc.rule,solution:calc.result,
     note:trace.note,nodes:trace.lanes,steps,events,trace};
 }
 if(typeof module!=='undefined')module.exports=liveExample;

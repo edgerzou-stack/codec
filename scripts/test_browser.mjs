@@ -72,43 +72,34 @@ try{
   assert.deepEqual(errors,[]);
   for(const width of [375,1440]){
     await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:width<500});
-    const summary=await inspect(`(()=>{
-      const issues=new Set();
+    const count=await inspect(`(()=>{
       let count=0;
       for(const id of order){
         const c=chapters.get(id);
         if(!(c.$('reader').compareDocumentPosition(c.$('hardware'))&4))throw Error('order '+id);
-        c.all('.lessonText').forEach((section,i)=>{
-          const panel=section.querySelector('.tutorial'),draw=panel.querySelector('.drawing');
-          const buttons=panel.querySelectorAll('li button');
-          if(!panel.querySelector('.mapping')||!panel.querySelector('.outcome')||buttons.length<3)throw Error('lesson '+id);
-          for(const button of buttons){
-            button.click();
-            const svg=draw.querySelector('svg');
-            if(!svg||button.getAttribute('aria-current')!=='step'||!svg.clientWidth)throw Error('draw '+id+'/'+i);
-            const v=svg.viewBox.baseVal;
-            for(const el of svg.querySelectorAll('text')){
-              const b=el.getBBox();
-              if(b.x<-2||b.y<-3||b.x+b.width>v.width+2||b.y+b.height>v.height+3)
-                issues.add(id+'/'+i+' '+el.textContent);
-            }
-            count++;
-          }
-          buttons[0].click();
-        });
+        if(c.select('.tutorial,.walkControls'))throw Error('detached example '+id);
+        for(const f of c.all('.pathFigure')){
+          if(f.querySelectorAll('.calcPick').length!==1||f.querySelectorAll('input').length!==1||
+            !f.querySelector('.effect').textContent||!f.querySelector('.mapping').textContent||
+            !f.querySelector('[data-case]').clientWidth)throw Error('incomplete '+f.id);
+          const sets=f.querySelector('.pixelGroups');
+          if(sets&&sets.scrollWidth>sets.clientWidth+1)throw Error('matrix width '+f.id);
+          count++;
+        }
       }
-      return {count,issues:[...issues]};
+      return count;
     })()`);
-    console.log('Teaching',width,JSON.stringify(summary));
-    assert.equal(summary.count,434);
-    assert.deepEqual(summary.issues,[]);
+    assert.equal(count,181);
+    console.log('Unified',width,count);
     await inspect("location.hash='p6-s1';chapters.get(6).$('lesson-1').scrollIntoView()");
     await new Promise(r=>setTimeout(r,150));
-    await inspect("chapters.get(6).select('.walkControls button').click()");
-    await new Promise(r=>setTimeout(r,3400));
-    assert.ok(await inspect("chapters.get(6).select('.walkControls output').textContent==='2 / 3'"));
-    await inspect("chapters.get(6).select('.walkControls button').click()");
+    await inspect("chapters.get(6).select('.cycleControls button').click()");
+    await new Promise(r=>setTimeout(r,1350));
+    assert.ok(await inspect("Number(chapters.get(6).select('.pathFigure').dataset.tick)>1"));
+    await inspect("chapters.get(6).select('.cycleControls button').click()");
+    assert.ok(await inspect("(()=>{const m=chapters.get(6).select('.pixelGroups');return m&&m.scrollWidth<=m.clientWidth+1})()"));
     if(process.env.TEACH_CAPTURE){
+      await inspect("chapters.get(6).select('.stepRail').scrollIntoView()");
       const shot=await send('Page.captureScreenshot',{format:'png'});
       writeFileSync(new URL('../build/lesson-'+width+'.png',import.meta.url),Buffer.from(shot.data,'base64'));
     }
@@ -195,7 +186,6 @@ try{
         if(all('article iframe,article img').length)throw Error('imported legacy material');
         for(const block of all('.lessonText')){
           const practice=block.querySelector('.practice');
-          practice.open=true;
           if(!practice.querySelector('.pathFigure'))throw Error('missing route '+id);
         }
         all('.pathFigure').forEach((f,i)=>{
@@ -257,6 +247,18 @@ try{
         for(const [i,m] of chapter.cycles.entries()){
           const fid='p'+id+'-e'+i;
           const f=$(fid);
+          function checkLesson(f,model,variant){
+            const story=storyFor(id+'/'+i,variant,model);
+            for(const [css,value] of [['.effect',story.effect],['.mapping',story.hardware],['.motivation',story.why],
+              ['.scenario',story.scene],['.premises dd',model.given],['.premises dd:last-child',model.rule],['.derivation',model.solution]]){
+              if(f.querySelector(css).textContent!==value)throw Error('stale '+css+' '+fid);
+            }
+            const t=+f.dataset.tick,step=model.steps.findLastIndex(a=>a[0]<=t);
+            if(+f.querySelector('.stepRail [aria-current=step]').dataset.jump!==model.steps[step][0]||
+              f.querySelector('.reason b + div').textContent!==model.steps[step][2]||
+              f.querySelector('.stripe button.here').textContent!=='T'+t||
+              !f.querySelector('.timeBar b').textContent.startsWith('T'+t+' ·'))throw Error('clock '+fid);
+          }
           if(m.runs){
             const slider=f.querySelector('.demo input');
             slider.value=slider.max;
@@ -264,6 +266,7 @@ try{
             for(const [variant,scene] of [[1,m.alternate],[0,m]]){
               $(fid).querySelectorAll('.calcPick button')[variant].click();
               const changed=$(fid);
+              checkLesson(changed,scene,variant);
               if(changed.querySelector('.derivation').textContent!==scene.solution ||
                  changed.querySelector('.demo input').value!==slider.max)throw Error('scene '+fid);
               const s=changed.querySelector('.rdScore');
@@ -288,6 +291,7 @@ try{
                 scene.querySelector('.derivation').textContent!==expected.solution)throw Error('switch '+fid);
               for(const t of [0,Math.floor(+slider.max/2),+slider.max,0]){
                 slider.value=t;slider.dispatchEvent(new Event('input'));
+                checkLesson(scene,expected,variant);
                 const frame=expected.trace.ticks[t],area=demo.querySelector('.liveDiagram');
                 const mirror=document.createElement('div');mirror.innerHTML=expected.trace.paint(t);
                 if(+area.dataset.tick!==t||area.innerHTML!==mirror.innerHTML||
@@ -296,6 +300,15 @@ try{
                   !frame.events.every(e=>demo.querySelector('.explain').textContent.includes(e[2])))
                   throw Error('stale frame '+fid+' T'+t);
               }
+              const jump=demo.querySelector('.stepRail button:last-child'),at=+jump.dataset.jump;
+              jump.click();
+              if(+slider.value!==at)throw Error('step jump '+fid);
+              checkLesson(scene,expected,variant);
+              demo.querySelector('.timeBar button').click();
+              if(+slider.value!==Math.max(0,at-1))throw Error('rewind '+fid);
+              checkLesson(scene,expected,variant);
+              demo.querySelector('.stripe button').click();
+              checkLesson(scene,expected,variant);
               report.switches++;
             }
           }

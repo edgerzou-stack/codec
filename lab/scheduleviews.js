@@ -41,8 +41,13 @@ function scheduleViews(container,key,model,view,playerAt){
     const row=(name,val)=>'<div><b>'+name+'</b> '+esc(val)+'</div>';
     const pill=(a,label)=>'<button data-at="'+a+'">'+label+'</button>';
     let selected=groups[0],pinned=false;
-    const matrix=Array.from({length:256},(_,i)=>{
-      const x=i%16,y=i>>4,v=52+2*x+y+(3*x+5*y)%7+68*Number((runs[0].v?y:x)>=7);
+    const pixels=new Array(256);
+    for(const {g,r} of groups){
+      if(r.mode!==labels[0])continue;
+      g.src.forEach((v,j)=>{pixels[16*(g.y+(j>>2))+g.x+j%4]=v});
+    }
+    const matrix=pixels.map((v,i)=>{
+      const x=i%16,y=i>>4;
       return '<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="rgb('+v+','+v+','+v+')"/>';
     }).join('');
     function math(x,s){

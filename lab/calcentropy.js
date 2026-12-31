@@ -67,7 +67,7 @@ function calcEntropy(key,v){
     const planes=['Y','Cb','Cr'],levels=v?[0,3,-1]:[5,0,-4];
     const flags=levels.map(x=>Number(x!==0)),fifo=levels.filter(Boolean);
     let cursor=0;
-    tick('根残差','三个分量有非零项，根标志 '+Number(flags.some(Boolean)),'开启变换树读取，分量宽度为 16、8、8',flags,{flags,fifo,cursor});
+    tick('根残差','至少一个分量有非零项，根标志 '+Number(flags.some(Boolean)),'开启变换树读取，分量宽度为 16、8、8',flags,{flags,fifo,cursor});
     const out=flags.map((f,i)=>{
       if(!f){tick('跳过 '+planes[i],'CBF=0，指针保持 '+cursor,'关读使能，输出零',[0],{flags,fifo,cursor,i});return 0;}
       const q=fifo[cursor++],sign=Number(q<0),m=Math.abs(q);
@@ -395,7 +395,7 @@ function calcEntropy(key,v){
       tick('组提交','有效位 '+flags.at(-1)+'，累计 J='+sum(costs),'非零位归约后写回标志表',[flags.at(-1),sum(costs)]);
     }
     return done(groups===4?'逆序扫描四个小组':'四路等级联合判决','基块 ['+src+']，组号 i='+ (groups-1)+' 至 0，组内原值均加 i，预测 100。',
-      rules+' 缩小为每组四项，不另计组标志费。','组标志 '+flags.join('')+'，块有效 '+Number(flags.some(Boolean))+'，总 J='+sum(costs));
+      rules+' 缩小为每组四项，不另计组标志费。','按扫描顺序的组标志 '+flags.join('')+'，块有效 '+Number(flags.some(Boolean))+'，总 J='+sum(costs));
   }
   if(key==='19/14'){
     const source=v?[90,97,104,110]:[99,101,102,100];

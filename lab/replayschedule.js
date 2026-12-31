@@ -29,7 +29,7 @@ function replaySchedule(key,v,calc){
     const end=id?unlock+1:parent;
     for(let t=0;t<end;t++){
       const doneKids=Math.min(4,Math.floor((t+1)/area));
-      const events=[ev(0,t<parent||t===unlock?'#'+(1+Math.floor(t/area)):'空',t<parent?'子块内位置 '+t%area:t===unlock?'区域解除，读下一组':'等待父通道释放',t===unlock?'out':t<parent?'work':'bubble'),
+      const events=[ev(0,t===unlock?'#5':t<parent?'#'+(1+Math.floor(t/area)):'空',t<parent?'子块内位置 '+t%area:t===unlock?'区域解除，读下一组':'等待父通道释放',t===unlock?'out':t<parent?'work':'bubble'),
         ev(1,((1<<doneKids)-1).toString(2).padStart(4,'0'),'拍末已有 '+doneKids+' 项，启动门限为 2',doneKids===4?'out':'work'),
         t<trigger?ev(2,'等 '+(trigger-t),'第二个完成位下一拍才可用','hold'):ev(2,count(t,trigger,unlock),'父通道共需 '+parent+' 拍',t+1>=unlock?'out':'work')];
       put(Math.min(id?4:3,Math.floor(t/area)),events);
@@ -88,7 +88,6 @@ function replaySchedule(key,v,calc){
     const end=Math.max(...streams.map(a=>a.at(-1).end));
     if(id){
       steps.unshift(['并行起读','每拍 '+w+' 点，三路分别累计地址。','独立通道']);
-      if(id===2)steps.push(['末组齐备','最晚写完边界 T'+end,'同时检查三路']);
     }
     const boundaries=new Set([0]);
     if(id){

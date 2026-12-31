@@ -69,6 +69,7 @@ function pathFigure(route,number,base,key,variant=0,position=null){
   const names=model.nodes,edges=model.trace?[]:route.filter((x,i)=>i%2);
   const view=cycleView(model.events,names.length);
   const {steps}=model;
+  const story=storyFor(key,variant,model);
   const stops=[...new Set([...view.boundaries,...steps.map(row=>row[0])])].sort((a,b)=>a-b);
   const important=[...steps.map(s=>s[0]),...view.waits,...view.outputs].sort((a,b)=>a-b);
   const proof=steps.map(([t,title,detail])=>
@@ -76,17 +77,27 @@ function pathFigure(route,number,base,key,variant=0,position=null){
   const states={work:'运算',hold:'等待',bubble:'气泡',out:'输出'};
   figure.innerHTML='<figcaption><b>例 '+number+'　'+esc(model.trace?'输入 '+(variant?'B':'A'):base.title)+'</b><a class="exampleLink" href="#'+caseID+'">定位此例</a></figcaption>'+
     '<h3>'+esc(model.question)+'</h3>'+
+    '<p class="scenario">'+esc(story.scene)+'</p><p class="motivation">'+esc(story.why)+'</p>'+
     '<dl class="premises"><dt>给定输入</dt><dd>'+esc(model.given)+'</dd><dt>规则与假设</dt><dd>'+esc(model.rule)+'</dd></dl>'+
-    '<details class="demo" open><summary>逐拍推演　·　'+esc(model.trace?'计算与硬件数据流':model.title)+'</summary><p>'+
-    (model.trace?'教学时序':chapter.time?'图示时序与推导':'教学算例 · 局部时钟')+'　'+esc(model.note)+'</p>'+
-    '<div class="cycleControls"></div><div class="marks"></div><div class="workArea" data-case="'+key+'"></div>'+
+    '<details class="demo" open><summary>算法推导　·　'+esc(model.trace?'点击步骤定位到对应拍':model.title)+'</summary>'+
+    '<div class="stepRail"></div><div class="workArea" data-case="'+key+'"></div>'+
     (!model.trace&&key==='19/1'?'<small>横向为 x，纵向为 y，蓝色为当前访问，绿色为已处理。格内标访问拍，非零点判决后改显输入与输出等级。</small>':'')+
     '<div class="reason"><button aria-label="上一步推导">‹</button><div><b></b><div></div></div><button aria-label="下一步推导">›</button></div>'+
-    '<details class="proof"><summary>展开 '+steps.length+' 步计算与结论</summary><ol>'+proof+'</ol><p class="derivation">'+esc(model.solution)+'</p></details>'+
-    '<span class="stageLabel">本拍硬件动作</span><div class="explain" aria-live="polite"></div><details class="samples"><summary>查看相邻时钟与接口</summary><div class="stripe"></div></details></details>';
+    '<div class="cycleControls"></div><div class="marks"></div>'+
+    '<details class="proof"><summary>查看完整推导 · '+steps.length+' 步</summary><ol>'+proof+'</ol></details>'+
+    '<div class="outcome"><b>计算结果</b><p class="derivation">'+esc(model.solution)+'</p><b>效果对比</b><p class="effect">'+esc(story.effect)+'</p></div>'+
+    '<div class="implementation"><b>硬件数据流</b><p class="mapping">'+esc(story.hardware)+'</p><small>'+esc(model.note)+'</small></div>'+
+    '<div class="timeBar"><b></b><button>上一拍</button><button>下一拍</button><button>返回算法图 ↑</button></div>'+
+    '<div class="explain" aria-live="polite"></div><details class="samples" open><summary>流水线 · 点击拍号回看</summary><div class="stripe"></div></details></details>';
   const demo=figure.querySelector('.demo');
   const reason=demo.querySelector('.reason'),back=reason.firstElementChild,forward=reason.lastElementChild;
   const items=Array.from(demo.querySelectorAll('.proof li'));
+  const rail=demo.querySelector('.stepRail');
+  const timeBar=demo.querySelector('.timeBar');
+  const [priorBeat,nextBeat,up]=timeBar.querySelectorAll('button');
+  priorBeat.onclick=()=>player.go(player.time-1);
+  nextBeat.onclick=()=>player.go(player.time+1);
+  up.onclick=()=>rail.scrollIntoView({block:'start'});
   let stage=-1;
   const area=figure.querySelector('.workArea');
   if(model.trace)area.classList.add('liveDiagram');
@@ -107,6 +118,8 @@ function pathFigure(route,number,base,key,variant=0,position=null){
         '<span data-state="'+(f[i]?.[5]||'idle')+'" class="'+(ticks[j]===t?'here':'')+'">'+esc(f[i]?.[3]??'·')+'</span>').join('')+'</div>').join('');
     draw(t);
     figure.dataset.tick=t;
+    timeBar.querySelector('b').textContent='T'+t+' · '+(now.some(e=>e?.[5]==='hold')?'有等待':now.some(e=>e?.[5]==='bubble')?'有气泡':'当前拍');
+    priorBeat.disabled=t===0;nextBeat.disabled=t===view.last;
     const current=stepIndex(steps,t);
     if(stage!==current){
       if(stage>=0)items[stage].removeAttribute('aria-current');
@@ -115,6 +128,13 @@ function pathFigure(route,number,base,key,variant=0,position=null){
       reason.querySelector('b').textContent='推导 '+(stage+1)+' / '+steps.length+'　T'+start+' · '+title;
       reason.querySelector('b + div').textContent=detail;
       items[stage].setAttribute('aria-current','step');
+      const begin=Math.max(0,Math.min(stage-2,steps.length-5));
+      rail.innerHTML=steps.slice(begin,begin+5).map(([t,name],j)=>
+        '<button data-jump="'+t+'" aria-current="'+(begin+j===stage?'step':'false')+'">'+(begin+j+1)+' · '+esc(name)+'</button>').join('');
+      const active=rail.querySelector('[aria-current=step]');
+      requestAnimationFrame(()=>{
+        if(active.isConnected)rail.scrollLeft=active.offsetLeft-(rail.clientWidth-active.offsetWidth)/2;
+      });
       back.disabled=stage===0;
       forward.disabled=stage===steps.length-1;
     }
@@ -131,7 +151,7 @@ function pathFigure(route,number,base,key,variant=0,position=null){
   });
   back.onclick=()=>player.go(steps[stage-1][0]);
   forward.onclick=()=>player.go(steps[stage+1][0]);
-  demo.querySelector('.proof').onclick=ev=>{
+  rail.onclick=demo.querySelector('.proof').onclick=ev=>{
     if(ev.target.dataset.jump!==undefined)player.go(Number(ev.target.dataset.jump));
   };
   stripe.onclick=ev=>{if(ev.target.dataset.time)player.go(+ev.target.dataset.time)};
@@ -150,7 +170,11 @@ function pathFigure(route,number,base,key,variant=0,position=null){
     player.halt();
     if(i===variant){player.go(t);return}
     const replacement=pathFigure(route,number,base,key,i,t);
+    replacement.querySelector('.samples').open=demo.querySelector('.samples').open;
+    replacement.querySelector('.proof').open=demo.querySelector('.proof').open;
+    const restoreFocus=figure.contains(figure.getRootNode().activeElement);
     figure.replaceWith(replacement);
+    if(restoreFocus)replacement.querySelector('.calcPick [aria-pressed=true]').focus({preventScroll:true});
   }
   figure.seekScene=(scene,t)=>switchTo(base.runs?Number(scene==='horizontal'):scene==='a'?0:scene==='b'?1:2,t);
   {
@@ -166,7 +190,7 @@ function pathFigure(route,number,base,key,variant=0,position=null){
       };
       chooser.append(b);
     });
-    figure.querySelector('h3').after(chooser);
+    figure.querySelector('figcaption').after(chooser);
     if(model.runs)figure.querySelector('.premises').insertAdjacentHTML('afterend',
       '<details class="codeRule"><summary>像素、蝶形与码字怎么算</summary>'+
       '<p>坐标 (x,y) 从左上开始。直流取上、左 32 点的舍入均值 '+model.runs[0].dc+'，双向预测逐点取 (上+左+1) 右移一位。小块按先行后列的顺序读取，每组两行，每行四点。每段读齐后，每拍将一组送入流水。</p>'+
@@ -185,23 +209,23 @@ function chapterBody(){
     const section=document.createElement('section');
     section.className='lessonText';
     section.id='lesson-'+(index+1);
-    const m=lessonFor(page,index);
-    textIndex[page]+=' '+[course[page].join(' '),m.title,m.scene,m.why,...m.steps.flat(),m.effect,m.hardware].join(' ').toLowerCase();
-    section.innerHTML='<small>第 '+two(index+1)+' 节　 /　 算法推演</small><h2>'+esc(m.title)+'</h2>';
-    section.append(teachPanel(m));
-    const practice=document.createElement('details');
+    const title=sectionTopic(page,index,name);
+    section.innerHTML='<small>第 '+two(index+1)+' 节　 /　 算法推演</small><h2>'+esc(title)+'</h2>';
+    const practice=document.createElement('div');
     practice.className='practice';
-    practice.innerHTML='<summary>换输入复算与逐拍回放 · '+paths.length+' 例</summary><p>下面的实验有各自的给定输入。切换场景可同步查看计算、数据流和流水线。</p>';
-    practice.ontoggle=()=>{if(!practice.open)localStop()};
-    paths.forEach((path,i)=>practice.append(pathFigure(path,(index+1)+'–'+(i+1),chapter.cycles[routeIndex],page+'/'+routeIndex++)));
+    paths.forEach((path,i)=>{
+      const f=pathFigure(path,(index+1)+'–'+(i+1),chapter.cycles[routeIndex],page+'/'+routeIndex++);
+      textIndex[page]+=' '+[...course[page],title,...Array.from(f.querySelectorAll('h3,.scenario,.motivation,.effect,.mapping'),el=>el.textContent)].join(' ').toLowerCase();
+      practice.append(f);
+    });
     const content=document.createElement('details');
     content.className='engineering';
-    content.innerHTML='<summary>实现细节 · '+esc(name)+'</summary><small>原资料定位　'+esc(ref)+'</small>'+html;
+    content.innerHTML='<summary>原资料注解（固定参数） · '+esc(name)+'</summary><small>原资料定位　'+esc(ref)+'</small>'+html;
     section.append(practice,content);
     article.append(section);
     const a=document.createElement('a');
     a.href='#p'+page+'-s'+(index+1);
-    a.textContent=two(index+1)+'　'+m.title;
+    a.textContent=two(index+1)+'　'+title;
     $('toc').append(a);
   });
   $('readerTitle').textContent='本章目录　·　'+chapter.sections.length+' 节';

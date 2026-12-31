@@ -121,11 +121,11 @@ function replayCore(key,v,calc){
         available=a.at(-1);
         single(k,1,available+' 拍',bar('基线与已预留',w-available,w)+bar('剩余预算',available,w-b)+status('严格比较',m.admit===undefined?formula:formula+'，'+(m.admit?'准入':'旁路')+'（单次 '+c+' 拍）'));
       }else if(label==='串行服务'){
-        const count=a[0];
+        const count=a[0],reservedBalance=available;
         for(let j=1;j<=count;j++){
           const ev=[event(1,'余 '+(count-j),'候选 '+m.k+' 正在增强服务',j===count?'out':'work')];
           if(j<count)ev.push(event(8,'禁止比较','服务未完成，不能更新最低值','hold'));
-          add(k,ev,()=>bar('候选 '+m.k+' 增强服务',j,count)+status('预留后余额',available+' 拍'));
+          add(k,ev,()=>bar('候选 '+m.k+' 增强服务',j,count)+status('预留后余额',reservedBalance+' 拍'));
         }
       }else if(label==='共享口'){
         for(let j=0;j<48;j++){

@@ -139,25 +139,6 @@ function replayFront(key,v,calc){
   const num=(x,y,z)=>text(x,y,fmt(z),rust,22);
   function draw(t,i){
     const [name,expr,action,values]=s[i];
-    if(d.scores){
-      const g=d.scores.find(x=>i>=x.start&&i<x.start+7);
-      if(g){
-        const j=i-g.start;
-        const grid=(x,y,label,a,ready,live)=>text(x+74,y,label)+cells(x,y+7,74,ready?a:['·','·','·','·'],2,()=>live?hot:ready?ok:cold,29);
-        return grid(28,23,'原块',g.a,true,false)+grid(226,23,'预测',g.p,true,j===0)+
-          grid(424,23,['残差','蝶形系数','量化等级'][Math.min(j,2)],[g.r,g.t,g.l][Math.min(j,2)],true,j<=2)+
-          text(200,64,'−')+text(399,64,'→')+line(499,91,499,113)+
-          grid(424,133,'重建',g.rec,j>=3,j===3)+grid(226,133,'各等级码长',g.cb,j>=4,j===5)+
-          text(94,129,j>=4?'D = '+g.d:'失真待定',j===4?rust:ink)+text(94,157,j>=5?'R = '+g.rate:'码率待定',j===5?rust:ink)+
-          text(94,189,j===6?'J = '+g.j:'等同号合并',teal,20)+text(202,163,'←');
-      }
-      if(i<d.scores[0].start)return text(300,27,'原块与候选参考')+cells(28,65,60,d.src,2)+
-        d.preds.map((p,k)=>cells(167+k*139,65,64,p,2)+text(229+k*139,160,d.labels[k])).join('')+text(300,196,name,teal);
-      if(name==='派生色度')return cells(90,61,75,d.src,2)+text(300,103,'÷2 + 60')+cells(366,61,75,values,2,()=>ok);
-      const scores=d.scores.filter(x=>x.start+6<=i&&x.tag.startsWith('色度')===(name==='色度提交'));
-      const js=scores.map(x=>x.j);
-      return text(300,22,'J = D + 3R　·　候选表')+bars(js,choose(js),scores.map(x=>x.tag));
-    }
     switch(key){
       case '2/0':{
         const count=Math.max(0,i-2);
@@ -259,7 +240,7 @@ function replayFront(key,v,calc){
         const cap=id===0?320:id===12?1500:100;
         return series(water.length,k=>{
           const x=50+k*530/water.length,h=145*water[k]/cap;
-          return box(x,21,130,145,cold)+box(x,166-h,130,h,ok)+num(x+65,108,water[k])+text(x+65,193,id===0?['发送','接收'][k]:['初始','扣减','补充后'][k]);
+          return box(x,21,130,145,cold)+box(x,166-h,130,h,ok)+num(x+65,108,water[k])+text(x+65,193,id===0?['发送','接收'][k]:(id===1?['初始','首轮','反馈后']:id===2?['初始','下轮']:['初始','扣减','补充后'])[k]);
         })+text(530,101,id===0?'kbit':id===12?'bit':'%',teal);
       }
       case '7/3':return bars([80000,...(i?[-d.d]:[]),...(i===2?[-30000,80000-d.d-30000]:[])],i,['目标','超支','积压','预算']);
@@ -307,9 +288,33 @@ function replayFront(key,v,calc){
       default:throw Error('Missing diagram '+key);
     }
   }
+  // Keep the original and the selected candidate together even on narrow screens.
+  function scoreView(i){
+    const [name,,,values]=s[i];
+    const matrix=(label,a,state='')=>'<div class="pixelSet '+state+'"><b>'+esc(label)+'</b><div>'+
+      a.map(x=>'<span>'+esc(x)+'</span>').join('')+'</div></div>';
+    const group=body=>'<div class="pixelGroups">'+body+'</div>';
+    const g=d.scores.find(x=>i>=x.start&&i<x.start+7);
+    if(g){
+      const j=i-g.start,accent=n=>n===j?'updating':'';
+      const tile=(label,a,n)=>matrix(label,j<n?['·','·','·','·']:a,j<n?'pending':accent(n));
+      return '<b>'+esc(g.tag)+' · 2×2</b>'+group(matrix('原块',g.a)+tile('预测',g.p,0)+tile('残差',g.r,0)+
+        tile('蝶形系数',g.t,1)+tile('量化等级',g.l,2)+tile('重建',g.rec,3)+
+        tile('误差平方',g.rec.map((x,k)=>(g.a[k]-x)**2),4)+tile('等级码长',g.cb,4))+
+        '<div class="pixelCost"><b>D = '+(j>=4?g.d:'待重建')+'</b><b>R = '+(j>=5?g.rate+' bit':'待汇总')+
+        '</b><b>J = '+(j>=6?g.d+' + 3×'+g.rate+' = '+g.j:'待合并')+'</b></div>';
+    }
+    if(i<d.scores[0].start)return group(matrix('原块',d.src)+d.preds.map((p,k)=>matrix(d.labels[k],p)).join(''));
+    if(name==='派生色度')return group(matrix('原亮度',d.src)+matrix('色度',values,'updating'));
+    const scores=d.scores.filter(x=>x.start+6<=i&&x.tag.startsWith('色度')===(name==='色度提交'));
+    const winner=choose(scores.map(x=>x.j));
+    return '<b>比较 J = D + 3R</b>'+scores.map((x,j)=>'<div class="costOption"><b>'+esc(x.tag)+'</b>　'+
+      x.d+' + 3×'+x.rate+' = '+x.j+(winner===j?'　✓ 最小':'')+
+      '<progress value="'+x.j+'" max="'+Math.max(1,...scores.map(y=>y.j))+'"></progress></div>').join('');
+  }
   function paint(t){
     const {step,events}=ticks[t];
-    return '<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+esc(calc.title)+'" viewBox="0 0 600 220" style="display:block;width:100%;max-width:740px;margin:auto;background:#fff;border-radius:10px">'+draw(t,step)+'</svg>'+
+    return (d.scores?scoreView(step):'<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+esc(calc.title)+'" viewBox="0 0 600 220" style="display:block;width:100%;max-width:740px;margin:auto;background:#fff;border-radius:10px">'+draw(t,step)+'</svg>')+
       '<div style="display:flex;gap:5px;flex-wrap:wrap;padding:6px 0">'+events.map(([index,value,,state])=>'<span style="padding:4px 8px;border-radius:4px;color:'+ink+';background:'+(state==='hold'?hot:state==='out'?ok:cold)+'">'+esc(lanes[index])+' · '+esc(value)+'</span>').join('')+'</div>';
   }
   return {lanes,ticks,paint,note};

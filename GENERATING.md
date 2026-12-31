@@ -97,3 +97,9 @@ node scripts/test_entropy.js --reference
 用 scripts/test_browser.mjs 离线核对帧值、活动线、锚点与播放。原甘特图表示完整区间，教学窗口只展开其中选定的连续周期。局部算例可独立使用不同输入。
 
 分节问题和解法保存在 lab/cycles/alg_examples.py 与 other_examples.py，按对应章的 cycles 顺序绑定。lab/worked.js 的专用视图使用源文件编号和从零开始的算例序号定位。改变顺序时请同步检查问题、图和时序。专用动态图由 lab/worked.js 分派至原有场景和 coreviews.js、frontviews.js、entropyviews.js、scheduleviews.js。缺少场景会报错。scripts/test_visuals.js 逐拍验证新增场景的渲染与复位。浏览器测试同时覆盖原有例题。链接 #p13-e1-t71 定位第 13 个源文件中的第二个算例，局部时钟 T71。
+
+### 从同一份输入贯通算法和硬件
+
+每个分节算例只有一个播放器。普通算例在 lab/calculator.js 中调用对应的 calc 函数一次。teach 系列函数从此次计算的中间量提取比较项，replay 系列函数将同一批操作映射到各拍。部分调度模型会按实际握手边界重建步骤，先取效果说明再生成时序。修改输入或算法时请同时检查操作数、单位、舍入、评价基准和等待条件。
+
+分段 RD 算例按当前边界方向读取 runs，按模式累计各段的 D、R 和 J。参考资料保持原参数，旧链接与带后缀的复算链接分别定位原题和指定输入。新增算例需要在 scripts/test_teaching.js、scripts/test_replay.js 和 scripts/test_browser.mjs 中验证结果、切换、逐拍跳转与回退。

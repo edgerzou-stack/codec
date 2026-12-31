@@ -59,10 +59,9 @@ function locate(){
   const ex=suffix.match(/^e(\d+)(?:-t(\d+))?(?:-(a|b|horizontal|ref))?$/);
   if(ex){
     const fid='p'+id+'-e'+ex[1];
-    const more=c.$(fid)?.closest('.practice');
-    if(more)more.open=true;
     if(ex[2]!=null)c.$(fid)?.seekScene(ex[3],+ex[2]);
     target=c.$(fid);
+    if(target)target.querySelector('.demo').open=true;
   }
   target?.scrollIntoView();
 }

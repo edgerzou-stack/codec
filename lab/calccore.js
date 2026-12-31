@@ -240,7 +240,7 @@ function calcCore(key,v){
     add('写末列','T3 末有效点 15+1=16','行 0 就绪，T4 可读');
     add('重叠','读一行需 16÷4='+read+' 拍。列写到 T'+(3+col-1)+' 末','行读与末列续写使用独立端口');
     const overlap=Math.min(read,col-1);
-    add('核对并行','重叠 min('+read+','+(col-1)+')='+overlap+' 拍','行 0 读至 T'+(first+read-1)+' 末');
+    add('核对并行','重叠 min('+read+','+(col-1)+')='+overlap+' 拍','行 0 读至 T'+(first+read-1)+' 末',[overlap]);
     return finish('行就绪与整列完成','16×32，末列每拍 '+ppc+' 点，行口每拍 4 点','首批 T3 写完，下一拍能读。','列写 '+col+' 批，行列并行 '+overlap+' 拍');
   }
   if(id===7){

@@ -23,50 +23,55 @@ const course={
   22:['怎样用少量偏移修正成片误差','重建画面中，同一亮度带可能普遍偏暗。按亮度或边缘形状分组，统计误差，再比较修正带来的失真下降是否抵得过参数开销。'],
   7:['有限码率怎样分给每一帧','镜头从静止墙面切到人群，传输速度没有跟着变。先算缓冲还能承受多少比特，再把帧预算换成量化强度，最后用实际消耗修正下一帧。']
 };
-function lessonFor(page,i){
-  const build=[2,3,4,6,22].includes(page)?teachPixels:[1,11,19,21].includes(page)?teachSyntax:
-    [8,9,10,20].includes(page)?teachMatrix:page===7?teachRate:teachOrder;
-  return build(page,i);
-}
-function teachPanel(m){
-  const panel=document.createElement('div');
-  panel.className='tutorial';
-  panel.innerHTML='<p>'+esc(m.scene)+'</p><p>'+esc(m.why)+'</p>'+
-    '<div class="walk"><div class="sketch"><div class="drawing"></div>'+
-    '<div class="walkControls"><button>▶ 演示</button><button aria-label="算法上一步">←</button><output></output><button aria-label="算法下一步">→</button></div></div>'+
-    '<ol>'+m.steps.map(([title,body],i)=>'<li><button><b>'+String(i+1).padStart(2,'0')+'　'+esc(title)+'</b><span>'+esc(body)+'</span></button></li>').join('')+'</ol></div>'+
-    '<p class="outcome"><b>结果解读</b>　'+esc(m.effect)+'</p>'+
-    '<p class="mapping"><b>硬件实现</b>　'+esc(m.hardware)+'</p>';
-  const [play,back,next]=panel.querySelectorAll('.walkControls button');
-  const buttons=[...panel.querySelectorAll('li button')],last=buttons.length-1;
-  const drawing=panel.querySelector('.drawing');
-  let k=0,timer;
-  function halt(){
-    clearInterval(timer);timer=null;
-    play.textContent=k===last?'↺ 重播':'▶ 演示';
+// The live calculator owns the inputs. The three split-RD cases already contain
+// a trace per orientation, so reduce its committed segments, never a second model.
+function explainRD(key,model){
+  const totals=new Map();
+  for(const run of model.runs){
+    const row=totals.get(run.mode)??{mode:run.mode,d:0,r:0,j:0};
+    for(const field of ['d','r','j'])row[field]+=run[field];
+    totals.set(run.mode,row);
   }
-  function show(step){
-    k=step;
-    drawing.innerHTML=m.draw(k);
-    panel.querySelector('output').textContent=(k+1)+' / '+buttons.length;
-    buttons.forEach((b,i)=>b.setAttribute('aria-current',i===k?'step':'false'));
-    back.disabled=k===0;next.disabled=k===last;
-    if(k===last)halt();
-    else if(!timer)play.textContent='▶ 演示';
+  const [best,next]=[...totals.values()].sort((a,b)=>a.j-b.j);
+  const [head,middle,tail]=model.runs;
+  const orientation=head.v?'水平':'竖直';
+  if(!next){
+    const finish=middle.first+middle.groups.length;
+    return {
+      scene:orientation+'边界上，跟踪双向均值候选的首、中、尾三段。中段的第一组已经回来，能提交这一段的代价吗？',
+      why:'每组都贡献重建失真和等级码长。部分和只覆盖已返回的像素，末组到达才能把整段计入候选。',
+      effect:'前两段合计 '+head.j+'+'+middle.j+'='+(head.j+middle.j)+'。尾段再加 '+tail.j+' 得 '+best.j+'。少等最后一段就会低估 '+tail.j+'。',
+      hardware:'中段从 T'+middle.first+' 起连续返回 '+middle.groups.length+' 组，T'+finish+' 才能发尾段。换边界会改变系数和码长，组数与发射规则保持不变。'
+    };
   }
-  function seek(i){pause();halt();show(i)}
-  buttons.forEach((b,i)=>b.onclick=()=>seek(i));
-  back.onclick=()=>seek(k-1);
-  next.onclick=()=>seek(k+1);
-  play.onclick=()=>{
-    if(timer)return halt();
-    claimClock(halt);
-    if(k===last)show(0);
-    play.textContent='Ⅱ 暂停';
-    timer=setInterval(()=>show(k+1),3200);
+  return {
+    scene:orientation+'明暗边界穿过当前块。'+(key==='15/1'?'交替算两个方向，哪个更省？':'四个预测候选复用一套变换核，谁能用更低的代价保住边缘？'),
+    why:'对相同原像素逐组做预测、残差、变换量化和重建。每个模式头只付一次，每一段都要累计平方误差 D 和比特数 R。将 1 bit 换成 2 点失真后再比较。',
+    effect:best.mode+' 胜过次优的 '+next.mode+'。两者差额为 ('+next.d+'−'+best.d+') + 2×('+next.r+'−'+best.r+') = '+(next.j-best.j)+'。比较的是三段合计，不能只挑开头误差最小的一组。',
+    hardware:'以候选和段号索引部分和。点击在途组可追踪同一批八个像素，段末回写后才参与整块决选。'
   };
-  show(0);
-  return panel;
 }
+function storyFor(key,v,model){
+  if(model.runs)return explainRD(key,model);
+  if(model.trace)return model.story;
+  // Archived links select their original trace, including its own assumptions.
+  return {scene:'按原资料的给定条件复核这条路径。',why:model.note,
+    effect:'从「'+model.steps[0][1]+'」到「'+model.steps.at(-1)[1]+'」，'+model.steps.at(-1)[2],
+    hardware:model.nodes.join('、')+' 的活动和等待见下方逐拍记录。'};
+}
+if(typeof module!=='undefined')module.exports={course,storyFor};
 
-if(typeof module!=='undefined')module.exports={course,lessonFor};
+// Keep headings independent of the selected operands and the clock frequency.
+function sectionTopic(page,index,name){
+  const topics={
+    '7/3':'帧内超支和缓冲偏差怎样改变本帧预算？',
+    '7/6':'墙面和草地为什么需要不同的量化强度？',
+    '7/9':'怎样把一组图像的比特分给参考帧和非参考帧？',
+    '13/1':'第五项能紧跟第四项发出吗？',
+    '15/0':'从预测相减到直流重建需要几拍？',
+    '15/2':'把输入冻结和末块排空分开计算',
+    '16/2':'末项同时开始写，为什么结束拍不同？',
+    '17/1':'中段已经读完，尾段为什么还要等？'
+  };
+  return topics[page+'/'+index]||name;
+}
