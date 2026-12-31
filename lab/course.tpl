@@ -2,9 +2,11 @@
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Codec Lab · 视频编码架构实验室</title>
 <style><!--style.css--></style>
-<header><b>▥　CODEC LAB</b><a href="#library">旧版资料 ↓</a></header>
+<header><a href="#basics"><b>▥　CODEC LAB</b></a><a href="#library">旧版资料 ↗</a></header>
+<div class="shell"><aside><small>视频编码架构实验室</small><nav aria-label="实验目录"></nav></aside>
 <main>
-<small>实验 01　 /　 率失真优化　 ·　 RDOQ</small>
+<small id="position"></small>
+<section id="scalar" class="chapter">
 <h1>这个系数，值得保留吗？</h1>
 <p>量化把系数映射到有限的等级。把它舍成零能少写几个比特，却会增大重建误差。拖动 λ，观察哪一刻节省的码率足以抵消失真。</p>
 <section class="grid">
@@ -23,9 +25,15 @@
 <button id="play">播放</button> <button id="step">单步</button> <button id="reset">复位</button>　<output id="cycle"></output>
 <p id="out"></p></article>
 <p>模型边界　这是独立标量教学模型。概率固定，未模拟扫描位置、CABAC 状态反馈或标准整数变换。周期来自假定的四级流水，未做 RTL 或综合验证。</p>
-<section id="library"><small>原始资料　 /　 07 MODULES</small><h2>旧版文档库</h2>
+<p>推导与输入均列在本页。用下节块扫描实验观察独立概率假设的影响。</p></section>
+<div id="lessons"></div><section id="library" class="chapter"><small>原始资料　 /　 07 MODULES</small><h2>旧版文档库</h2>
 <input type="search" id="query" placeholder="搜索模块、标题或文件名，如 HMVP" aria-label="检索旧文档"><p id="count"></p>
 <div class="grid" id="links"><!--library--></div></section>
-<footer>Codec Lab　·　CC BY-NC 4.0　·　新版实验可离线使用，部分旧页依赖网络。</footer>
-</main><script><!--model.js-->
-<!--view.js--></script></html>
+<div id="pager"></div><footer>Codec Lab　·　CC BY-NC 4.0　·　新版实验可离线使用，部分旧页依赖网络。</footer>
+</main></div><script><!--model.js-->
+<!--view.js-->
+<!--system.js-->
+<!--predict.js-->
+<!--entropy.js-->
+<!--filter.js-->
+<!--router.js--></script></html>

@@ -59,6 +59,19 @@ git diff --stat
 修改 lab/ 下的模板、样式、模型或视图后执行 `python3 scripts/build_lab.py`，
 再用 `python3 scripts/build_lab.py --check` 比较生成结果。旧页标题按路径排序，
 更名或增减时同步核对 scripts/build_lab.py 中的映射。运行
-`node scripts/test_lab.js` 检查代价与流水。直接打开 index.html，
-搜索 HMVP 应有两项。默认播放至第七拍应输出 1、0、0、2，修改 λ 到 12
+`node scripts/test_lab.js` 检查代价与流水。打开 index.html 的“RDOQ 单系数”，
+在旧版文档库搜索 HMVP 应有两项。回到单系数页，默认播放至第七拍应输出 1、0、0、2，修改 λ 到 12
 应回到第零拍且最优等级变为零。
+
+### 全套课程验收
+
+在仓库根目录运行以下命令。浏览器测试使用 Node 22 或更新版本，并通过 CHROME 环境变量指定 Chrome 可执行文件，默认调用 chromium。浏览器配置保存在忽略的 build 目录下。在线对照仅通过已配置的 gh 读取固定版本的公开表。
+
+```sh
+python3 scripts/build_lab.py --check
+node --test --test-concurrency=1 scripts/test_*.js
+node scripts/test_browser.mjs
+node scripts/test_entropy.js --reference
+```
+
+前两项可离线运行。浏览器检查在禁网条件下切换章节，检查本地链接、参数上下界、布局、检索和键盘。最后一项需要联网。原始页面无需重新生成。

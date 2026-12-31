@@ -1,4 +1,12 @@
-# Video Codec Core Architecture Dashboards
+# Codec Lab · 视频编码架构实验室
+
+打开 [实验首页](index.html)，从预测残差一路走到整机预算。下载后直接用浏览器打开，无需服务器。14 个新版实验的模型、样例与样式都在首页内，旧版资料库保留七个模块的 22 个入口。参考代码和部分旧页图表需要联网。
+
+- **算法**　改变可用参考样本、搜索窗口和量化参数，检查像素与系数。
+- **微架构**　单步执行 RDOQ，观察上下文回写、流水停顿与跨块依赖。
+- **系统**　对照两档分辨率，改变存储步距、并行度和队列深度。
+
+课程内的周期和资源量是基于明示假设的推导。各章附有适用范围及参考依据。构建和回归见 [生成指南](GENERATING.md)。
 
 [![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](https://github.com/edgerzou-stack/codec/blob/main/LICENSE)
 
@@ -8,10 +16,6 @@
 > **开源协议声明 (License & Copyright)**
 > 本仓库包含的架构文档、设计思路及配套代码均采用 **CC BY-NC 4.0 (知识共享-署名-非商业性使用)** 协议发布。
 > 允许个人学习、学术研究及开源技术交流。**严格禁止任何企业或个人将其直接或间接用于任何商业目的**（包括但不限于商业芯片研发、企业内部培训、闭源软件开发等）。如需商业使用，请与作者联系获取单独授权。
-
-Welcome to the **Video Codec Ultimate Dashboard Monorepo**. This unified knowledge base consolidates the detailed hardware architectures, algorithm derivations, and system specifications for the core video codec modules.
-
-All documentation is generated and hosted statically via GitHub Pages, ensuring an interactive, highly readable, and zero-drag "Geek Dashboard" experience.
 
 ---
 

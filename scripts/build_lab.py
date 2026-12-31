@@ -35,7 +35,7 @@ for path, title in zip(paths, titles):
     group = path.parts[1]
     links.append(f'<a href="{path.as_posix()}"><small>{names[group]} / {group.upper()}</small>{title} ↗</a>')
 page = (root / 'lab/course.tpl').read_text().replace('<!--library-->', '\n'.join(links))
-for name in ('style.css', 'model.js', 'view.js'):
+for name in ('style.css', 'model.js', 'view.js', 'system.js', 'predict.js', 'entropy.js', 'filter.js', 'router.js'):
     page = page.replace(f'<!--{name}-->', (root / 'lab' / name).read_text())
 target = root / 'index.html'
 if '--check' in sys.argv:

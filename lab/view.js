@@ -71,3 +71,40 @@ el('query').oninput = ()=>{
 };
 el('query').oninput();
 resetLab();
+
+function gridTable(headers,rows){
+  const cells = (row,tag)=>row.map(s=>'<'+tag+'>'+s+'</'+tag+'>').join('');
+  const wide=headers.length>5;
+  return '<table class="'+(wide?'wide':'')+'"><thead><tr>'+cells(headers,'th')+'</tr></thead><tbody>'+
+    rows.map(row=>'<tr>'+row.map((value,i)=>'<td><span class="key">'+headers[i]+'</span>'+value+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+}
+function lesson(id,title,intro,fields,compute,source){
+  const section=document.createElement('section');
+  section.className='chapter';
+  section.id=id;
+  section.hidden=true;
+  section.innerHTML='<h1>'+title+'</h1><div class="intro">'+intro+'</div>'+
+    '<article><div class="params"></div><div class="answer"></div></article>'+
+    '<div class="source"><small>依据与适用范围</small>'+source+'</div>';
+  el('lessons').append(section);
+  const inputs=fields.map(([label,min,max,value,step])=>{
+    const node=document.createElement('label');
+    node.innerHTML=label+' <output></output><input type="range">';
+    const input=node.querySelector('input');
+    Object.assign(input,{min,max,step,value,oninput:update});
+    section.querySelector('.params').append(node);
+    return input;
+  });
+  function update(){
+    const params=inputs.map(input=>{
+      input.previousElementSibling.value=input.value;
+      return Number(input.value);
+    });
+    section.querySelector('.answer').innerHTML=compute(...params);
+  }
+  const defaults=document.createElement('button');
+  defaults.textContent='恢复算例';
+  defaults.onclick=()=>{inputs.forEach((v,i)=>v.value=fields[i][3]);update()};
+  section.querySelector('.params').append(defaults);
+  update();
+}
