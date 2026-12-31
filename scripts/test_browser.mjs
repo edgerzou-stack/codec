@@ -844,6 +844,36 @@ async function checkReading(send,inspect){
   await inspect(`(()=>{const box=$('find');box.value='缓冲';box.oninput();
     if(!select('nav [href="#p7"]'))throw Error('directory search');
     box.value='';box.oninput()})()`);
+  const capture=async name=>{
+    if(!process.env.SIGNAL_CAPTURE)return;
+    const shot=await send('Page.captureScreenshot',{format:'png'});
+    writeFileSync(new URL('../build/'+name+'.png',import.meta.url),Buffer.from(shot.data,'base64'));
+  };
+  for(const mode of ['spec','debug']){
+    await navigate('p10-e1-t2-b-'+mode);
+    const values=await inspect(`(()=>{
+      const f=chapters.get(10).$('p10-e1'),svg=f.querySelector('.timingSvg svg');
+      svg.scrollIntoView({block:'center'});
+      const pins=Object.fromEntries(Array.from(svg.querySelectorAll('[data-signal]'),g=>[g.dataset.signal,g.dataset.value]));
+      if('行列蝶形' in pins||'码长' in pins||'有输出' in pins)throw Error('unrelated lane');
+      return [f.dataset.tick,f.querySelector('.stallPanel').dataset.mode,pins.余额Q,pins.比较使能,pins.准入,pins.旁路,pins.余额写使能,pins.判定有效];
+    })()`);
+    assert.deepEqual(values,['2',mode,'7','1','0','1','0','1']);
+    await capture('wf8-'+mode);
+    await inspect("chapters.get(10).$('p10-e1').querySelector('.stripe [data-input=\"0\"]').click()");
+    assert.deepEqual(await inspect(`(()=>{
+      const f=chapters.get(10).$('p10-e1');
+      const get=n=>f.querySelector('[data-signal="'+n+'"]').dataset.value;
+      return [f.dataset.tick,get('余额Q'),get('准入'),get('旁路')];
+    })()`),['2','67','1','0']);
+  }
+  await navigate('p6-t5');
+  assert.ok(await inspect(`(()=>{
+    const pane=chapters.get(6).select('.schematic.intra');
+    pane.scrollIntoView({block:'center'});
+    return pane.scrollWidth<=pane.clientWidth+1&&pane.querySelector('[data-math=gate]').textContent.endsWith('EN=1');
+  })()`));
+  await capture('dm-t5');
   await navigate('p15-e2-t16-a-debug');
   assert.equal(await inspect("chapters.get(15).$('p15-e2').querySelector('.stallPanel').dataset.mode"),'debug');
   await navigate('p17-e0-t23-groups');

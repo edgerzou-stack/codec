@@ -319,6 +319,278 @@ function replayFront(key,v,calc){
     return visual.frame(t,s[step][0],(d.scores?scoreView(step):'<section class="algWide"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+esc(calc.title)+'" viewBox="0 0 600 220" style="display:block;width:100%;max-width:740px;margin:auto;background:#fff;border-radius:10px">'+draw(t,step)+'</svg></section>')+
       '<div style="display:flex;gap:5px;flex-wrap:wrap;padding:6px 0">'+events.map(([index,value,,state])=>'<span style="padding:4px 8px;border-radius:4px;color:'+ink+';background:'+(state==='hold'?hot:state==='out'?ok:cold)+'">'+esc(lanes[index])+' · '+esc(value)+'</span>').join('')+'</div>');
   }
-  return {lanes,ticks,paint,note};
+  return {lanes,ticks,paint,note,signals:frontSignals(key,calc,ticks),
+    covered:lanes.map((_,i)=>i),
+    signalNote:'按本例运算次序建模。组合输入和使能在采样沿前有效，Q 为沿后值，无写入则保持。灰色表示该数据尚无有效值。'};
 }
 if(typeof module!=='undefined')module.exports=replayFront;
+
+// The replay schedule supplies the edge index. Data values come from the
+// calculator, never the abbreviated strings drawn in the operation cards.
+function frontSignals(key,{data:d,steps},ticks){
+  const rows=new Map(),last=steps.length-1;
+  const sum=a=>a.reduce((v,x)=>v+x,0);
+  const minIndex=a=>a.indexOf(Math.min(...a));
+  const approx=x=>+x.toFixed(4);
+  function write(name,type,phase,t,x){
+    if(!rows.has(name))rows.set(name,{name,type,phase,initial:type==='bit'?0:null,values:Array(ticks.length).fill(type==='bit'?0:null)});
+    if(x==null||typeof x==='number'&&!Number.isFinite(x))throw Error('bad operand '+key+' '+name+' T'+t);
+    rows.get(name).values[t]=Array.isArray(x)?x.join(','):x;
+  }
+  const hist=[0,0,0,0,0];
+  ticks.forEach(({step:i},t)=>{
+    const [label,,,values]=steps[i];
+    const pin=(name,value)=>write(name,'bus','in',t,value);
+    const bit=(name,on)=>write(name,'bit','in',t,+!!on);
+    const q=(name,value)=>write(name+' Q','bus','q',t,value);
+    const latch=(name,on,x)=>{bit(name+'写',on);if(on)q(name,x)};
+    if(d.scores){
+      const g=d.scores.find(r=>r.start<=i&&i<r.start+7);
+      if(g){
+        const j=i-g.start;
+        bit('块锁存',j===0);
+        if(j===0){pin('原块',g.a);pin('预测',g.p);q('标签',g.tag);q('残差',g.r)}
+        if(j===1)q('蝶形',g.t);
+        if(j===2)q('等级',g.l);
+        if(j===3){q('重建',g.rec);q('码长表',g.cb)}
+        bit('失真写',j===4);
+        if(j===4){pin('误差平方',g.a.map((x,k)=>(x-g.rec[k])**2));q('D',g.d)}
+        bit('等码率',j===5);
+        if(j===5){pin('头比特',g.header);q('R',g.rate)}
+        bit('代价写',j===6);
+        if(j===6){pin('三倍码率',3*g.rate);q('J',g.j)}
+      }else if(label==='粗选')q('粗选SAD',d.rough);
+      else if(label==='暂存')q('暂存MV',1);
+      else if(label==='语法分流')q('头长度',d.meta);
+      else if(label==='派生色度'){bit(key==='6/0'?'派生使能':'独立搜索',true);q('色度块',values)}
+      else if(label==='写回')q('差分',6-[1,4][minIndex(d.ids)]);
+      else if(label==='实发')q('实发位',8*Math.ceil(d.scores[minIndex(d.ids)].rate/8));
+      else if(label==='决选'||label==='色度提交'){
+        pin('可比代价',values);
+        bit('优胜写',true);
+        const options=d.scores.filter(r=>r.tag.startsWith('色度')===(label==='色度提交'));
+        q('胜者',options[minIndex(values)].tag);q('最小J',Math.min(...values));
+      }
+      return;
+    }
+    switch(key){
+      case '2/0':
+        if(!i)q('首列',64*d.k);
+        if(i===1)q('有效宽',d.n);
+        bit('左占口',i===2);bit('中心写',i>=3);
+        if(i>=3){pin('列地址',64*d.k+4*(i-3));pin('四路掩码',values.join(''));q('累计点',Math.min(d.n,4*(i-2)))}
+        break;
+      case '2/1':
+        if(!i)q('槽号',d.i);
+        bit('竖写',i===1);bit('横写',i===2);
+        if(i){pin('地址',d.i+256*(i-1));pin('边强度',i===1?d.bs:2);q('边强度',i===1?d.bs:2)}
+        break;
+      case '2/2':case '2/3':
+        if(!i){pin('旧P',d.p);pin('旧Q',d.q);q('梯度',d.d)}
+        if(i===1)q('改量',d.u);
+        bit('主限幅',i===2&&(key==='2/3'||d.d<24)&&Math.abs(d.u)<30);
+        if(i===2)q('主差',d.delta);
+        if(key==='2/3')latch('次差',i===3,d.extra);
+        latch('PQ',i===last,d.result);
+        break;
+      case '2/4':
+        if(!i){q('旧P',d.p);q('旧Q',d.q)}
+        latch('P侧',i===1,d.a);latch('Q侧',i===2,d.b);break;
+      case '2/5':
+        if(!i){pin('旧PQ',[d.p,d.q]);q('改量',d.u)}
+        if(i===1)pin('限幅值',d.a);
+        latch('双路',i===1,d.out);latch('带号',i===2,d.out.map(x=>x>>3));break;
+      case '3/1':
+        pin('原MV',d.x);bit('移位使能',i!==0);pin('清位数',2*i);pin('移位值',(d.x>>(2*i))<<(2*i));q('坐标',d.res[i]);break;
+      case '3/2':
+        pin('步距',d.s);bit('缺行',t<3);bit('阵列使能',t>=3);
+        if(t>=3){pin('行号',t-3);pin('并行数',d.x);q('累计数',(t-2)*d.x)}
+        break;
+      case '3/3':
+        pin('运动',d.mv[i]);bit('邻居有效',d.valid[i]);
+        if(d.valid[i])pin('槽号',values.length-1);
+        latch('压紧表',d.valid[i],values);q('指针',values.length);break;
+      case '3/4':
+        if(!i)q('时间差',d.d);
+        if(i)pin('分量',i===1?12:-8);
+        latch('横MV',i===1,d.a[0]);latch('纵MV',i===2,d.a[1]);break;
+      case '3/5':{
+        const req=t>=d.t&&t<=d.start,busy=t>=3&&t<5;
+        bit('表写忙',busy);bit('读请求',req);bit('同址阻塞',req&&busy);
+        if(busy)pin('写数据',d.a);
+        latch('表项',t===4,d.a);latch('左邻',req&&!busy,d.a);latch('差分',i===3,9-d.a);
+        break;
+      }
+      case '3/7':{
+        const k=minIndex(d.cost.slice(0,i+1));
+        pin('序号',i);pin('蝶形',values);pin('代价',d.cost[i]);
+        latch('最优',k===i,k);if(k===i)q('最低J',d.cost[i]);break;
+      }
+      case '3/8':
+        bit('缓存写',t<d.k);bit('待授权',t===d.k);bit('重建忙',t>d.k);
+        if(t<d.k){pin('字节址',32*t);q('已写B',32*(t+1))}
+        else if(t>d.k)q('重建拍',t-d.k);
+        break;
+      case '3/9':
+        pin('分区',i);pin('加数',i?d.a.slice(2*(i-1),2*i):d.a);pin('除数',i?2:4);
+        q('均值',d.out[i]);bit('半块写',i>0);break;
+      case '4/0':
+        pin('原点',d.a);
+        if(i<2){pin('参考',i?d.t:d.l);q(i?'上差':'左差',d.a-(i?d.t:d.l))}
+        latch('最小差',i===2,Math.min(Math.abs(d.a-d.l),Math.abs(d.a-d.t)));break;
+      case '4/1':
+        bit('缺行',i===0);latch('窗口',i===1,d.a);latch('乘积',i===2,d.m);
+        if(i===2)pin('权重',d.w);
+        if(i===3){pin('树和',sum(d.m));q('归一值',(sum(d.m)+32)>>6)}
+        break;
+      case '4/2':
+        pin('点地址',8*(t%d.a));bit('A使能',t<d.a);bit('B等核',t<d.a);bit('B使能',t>=d.a);
+        q(t<d.a?'A计数':'B计数',1+t%d.a);break;
+      case '4/3':{
+        const r=i>>1;pin('字节址',2*r);
+        if(!(i%2))pin('两点',d.rows[r]);
+        latch('行缓存',!(i%2),Math.round(sum(d.rows[r])/2));latch('前递',i%2,d.out[r]);break;
+      }
+      case '4/4':
+        pin('到达脉冲',d.t.map(x=>+(x===t)).reverse().join(''));
+        q('已到位',values.slice().reverse().join(''));
+        bit('等待',!values.every(Boolean));bit('拼接使能',values.every(Boolean));break;
+      case '6/2':
+        if(!i)pin('左和上',[d.left,d.top]);
+        bit('固定读',i===1);bit('扩展算',i===2);q('模式表',values);break;
+      case '6/3':case '6/4':
+        if(key==='6/4'){latch('重建',i===0,d.a);latch('均值',i===1,d.y)}
+        latch('斜率',i===last-2,d.s);latch('截距',i===last-1,d.b);
+        if(i===last){pin('亮度',d.y);q('色度',d.c);q('色度差',106-d.c)}
+        break;
+      case '6/5':case '6/8':
+        if(!i){pin('首点',d.y[0]);q('等级',d.l)}
+        latch('重建边',t===1,d.p);bit('旁路忙',t===2);
+        if(i===2)pin('续点',d.y.slice(1));
+        latch('残差',i===2,d.r);latch('和差',i===3,d.t);break;
+      case '6/6':
+        if(!i)q('字节偏移',12);
+        bit('读请求',t===1||t===2);if(t===1||t===2)pin('地址',d.a[t-1]);
+        latch('返回址',t>=2,d.a[t-2]);break;
+      case '6/7':
+        if(i<2){pin('预测',d.p[i]);pin('绝对差',values);q(i?'垂直和':'水平和',d.sad[i])}
+        latch('胜者',i===2,minIndex(d.sad)?'垂直':'水平');break;
+      case '6/9':
+        if(!i){pin('原值',d.y);q('残差',d.y-d.p)}
+        latch('等级',i===1,d.l);latch('重建',i===2,d.a);if(i===2)q('平方差',(d.y-d.a)**2);break;
+      case '6/11':
+        pin('宽度',d.w);pin('行数',[16,32,16][i]);q('段点数',d.n[i]);q('双向点',2*d.n[i]);bit('末段',i===2);q('累计点次',2*sum(d.n.slice(0,i+1)));break;
+      case '7/0':
+        bit('传输',i===1);
+        pin('流量',i===1?80:d.x);
+        if(i<2)q('发送量',i===0?200+d.x:d.send);
+        q('接收量',[120,200,d.dec][i]);break;
+      case '7/1':
+        if(!i){pin('抽取',d.b);q('水位',d.h)}
+        bit('低水位',i===1&&d.h<45);latch('QP',i===1,d.q);
+        if(i===2){pin('抽取',approx(d.d));q('水位',approx(d.h+5-d.d))}
+        break;
+      case '7/2':
+        if(!i)q('目标位',38000);
+        bit('计数使能',i===1||i===2);
+        if(i===1||i===2){pin('块号',t-1);pin('字节数',d.bytes[t-1]);q('累计位',8*sum(d.bytes.slice(0,t)))}
+        if(i===3){pin('新水位',approx(d.h+5));q('目标位',Math.floor((95-d.h)*800+10000))}
+        break;
+      case '7/3':
+        if(!i)q('目标',80000);
+        if(i===1){pin('上帧',d.last);q('超支摊',d.d)}
+        if(i===2)pin('积压摊',30000);
+        latch('预算',i===2,Math.max(10000,80000-d.d-30000));break;
+      case '7/4':
+        pin('系数',d.c);pin('预算',d.b[i]);pin('映射值',approx(12+6*Math.log2(d.c/d.b[i])));
+        bit('限幅触发',Math.round(12+6*Math.log2(d.c/d.b[i]))!==d.q[i]);q('QP',d.q[i]);break;
+      case '7/5':case '7/6':{
+        const start=+(key==='7/6'),j=i-start;
+        if(j<0){q('参考',d.ref);break}
+        const n=Math.floor(j/3),k=t-start-18*n+1,[x,y]=d.a[n];
+        bit('清后累加',k===1);bit('统计使能',k<=16);bit('等统计',k<=16);
+        if(k<=16){
+          pin('像素对',[x,y]);pin('列号',k-1);
+          q('总和',8*k*(x+y));q('平方和',8*k*(x*x+y*y));
+        }
+        latch('方差',k===17,(x-y)**2/4);latch('QP',k===18,d.q[n]);break;
+      }
+      case '7/8':
+        if(!i){pin('系数',d.a);pin('步长',d.q);q('等级',d.l)}
+        if(i===1){pin('各码长',d.r);q('位数',sum(d.r))}
+        bit('待对齐',t===2);latch('字节',t===3,Math.ceil(sum(d.r)/8));break;
+      case '7/9':
+        if(!i){pin('实发',[d.a,d.b]);q('加权QP',approx(d.q))}
+        latch('标度',i===1,d.s);latch('系数',i===2,d.k);break;
+      case '7/10':
+        if(!i){pin('权重',d.w);q('分母',sum(d.w))}
+        if(i===1)pin('预算',d.b);
+        latch('分配',i===1,d.a);latch('结余',i===2,d.b-sum(d.a));break;
+      case '7/11':
+        if(!i){pin('残差',d.r);pin('蝶形',d.t);q('SATD',d.d)}
+        latch('平滑',i===1,d.f);
+        if(i===2)pin('标度',approx(d.s));
+        latch('QP',i===2,Math.round(12+6*Math.log2(d.s)));break;
+      case '7/12':
+        if(!i){pin('余额',d.b);q('差额',d.b-800)}
+        bit('允许发射',i===1&&d.b>=800);bit('跳帧',i===1&&d.b<800);
+        if(i===1)q('实际花费',d.s);
+        latch('新余额',i===2,d.b-d.s+500);break;
+      case '22/0':case '22/4':{
+        if(!i){pin('重建',d.x);q('带号',d.x[0]>>3)}
+        if(i===1){pin('原图差',d.errors);q('误差和',sum(d.errors))}
+        if(i>=2&&i<last){
+          const k=i-2,win=minIndex(d.a.scores.slice(0,k+1))===k;
+          pin('偏移',d.choices[k]);pin('净代价',d.a.scores[k]);
+          latch('优选',win,d.choices[k]);if(win)q('最低值',d.a.scores[k]);
+        }
+        latch('补偿',i===last,values);break;
+      }
+      case '22/1':
+        latch('旧边',t===0,d.p);bit('待邻域',t===1||t===2);bit('读允许',t===3);
+        if(t===3)q('邻域',[d.p,d.c,d.r]);latch('分类',t===4,d.a);break;
+      case '22/2':{
+        const x=d.a[i],band=x>>3,k=band<28?0:d.w[band-28];
+        pin('输入',x);pin('带号',band);bit('表读',band>=28);pin('偏移',k);bit('饱和',x+k>255);q('裁剪',d.b[i]);break;
+      }
+      case '22/3':{
+        const same=d.ix[0]===d.ix[1];
+        if(!i){pin('重建',d.a);q('桶号',d.ix)}
+        if(i===1)q('差分',d.e);
+        bit('同桶合并',i===2&&same);bit('双写',i===2&&!same);
+        latch('增量',i===2,same?sum(d.e):d.e);break;
+      }
+      case '22/5':
+        if(i<6){pin('带号',16+i);pin('各代价',values);q('带最优',d.j[i])}
+        if(i>6){pin('移出',d.j[i-7]);pin('移入',d.j[i-3])}
+        latch('窗和',i>=6,d.w[i-6]);break;
+      case '22/6':case '22/7':
+        bit('归并使能',i<last);
+        if(i<last){
+          const bins=d.classes?[d.classes[i]]:values;
+          pin('窗口',d.classes?d.rows[0].slice(i,i+3):d.rows[i]);pin('类别',bins);
+          bins.forEach(k=>hist[k]++);q('直方图',hist);
+        }
+        latch('总数',i===last,sum(hist));break;
+      case '22/8':case '22/9':
+        if(!i)q('类别',d.c);
+        if(i===1)q('误差',d.e);
+        if(i>=2&&i<6){
+          const a=d.e.filter((_,j)=>d.c[j]===i-1);
+          pin('类号',i-1);pin('点数',a.length);pin('差和',sum(a));q('偏移',d.off[i-1]);
+        }
+        latch('EO',i===6,d.ej);
+        if(key==='22/9'){
+          if(i===7)pin('带偏移',d.b);
+          latch('BO',i===7,d.bj);
+          if(i===8){pin('五路J',d.js);q('胜者',['关','左','上','BO','EO'][minIndex(d.js)])}
+        }
+        break;
+      default:throw Error('Missing front timing '+key);
+    }
+  });
+  for(const row of rows.values()){
+    if(row.phase==='q')for(let t=1;t<ticks.length;t++)row.values[t]??=row.values[t-1];
+  }
+  return [...rows.values()];
+}

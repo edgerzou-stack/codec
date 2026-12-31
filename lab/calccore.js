@@ -169,8 +169,9 @@ function calcCore(key,v){
           if(admit)add('串行服务','第 '+used+' 次预约，服务累计 '+(used-1)*cost+'+'+cost+'='+used*cost+' 拍','增强单元服务完整 '+cost+' 拍后再比较',[cost],{k});
           const label=k<0?'原寄存器':'候选 '+k;
           const j=score(label,pixels,refs[k<0?3:k]);
-          if(j<best){winner=k;best=j;}
-          add('写回最低值',label+' 得 '+j+'，当前最低 '+best,'保留 '+(winner<0?'原寄存器':'候选 '+winner),[j,best],{winner});
+          const update=j<best;
+          if(update){winner=k;best=j;}
+          add('写回最低值',label+' 得 '+j+'，当前最低 '+best,'保留 '+(winner<0?'原寄存器':'候选 '+winner),[j,best],{winner,update});
         }
       }
       outputs.push(name+' 准入 '+used+' 项，余 '+left+' 拍'+(id>=4?'，最低 J='+best+'（'+(winner<0?'原项':'候选 '+winner)+'）':''));

@@ -1,13 +1,13 @@
 'use strict';
 // Sampled inputs are stable across the rising edge. Outputs change after it.
 // Offsets are illustrative, not measured setup or clock-to-Q delays.
-function timingSvg({rows,first=0,tick,width=850,mode='spec',intervals=[],title='同步时序'}){
+function timingSvg({rows,decode=v=>v,first=0,tick,width=850,mode='spec',intervals=[],title='同步时序'}){
   const debug=mode==='debug',length=rows[0]?.values.length;
   if(!['spec','debug'].includes(mode)||!Number.isSafeInteger(first)||!Number.isSafeInteger(tick)||
     !length||tick<first||tick>=first+length||!Number.isFinite(width)||width<224)throw RangeError('Invalid timing window');
   const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
   const ink=debug?'#e0edf6':'#18384a',grid=debug?'#46617a':'#b2c1cb',accent=debug?'#ffd171':'#ad4707';
-  const left=debug?132:96,right=width-9;
+  const left=debug?141:98,right=width-9;
   const count=Math.max(1,Math.min(length,13,Math.floor((right-left)/52)));
   const focus=intervals.find(([a,b])=>a<=tick&&tick<=b&&b-a+3<=count);
   const mid=focus?Math.floor((focus[0]+focus[1])/2):tick;
@@ -30,7 +30,7 @@ function timingSvg({rows,first=0,tick,width=850,mode='spec',intervals=[],title='
   // Half-open trace: the right edge is not an additional sample.
   if(last===length){
     body+=line('M'+right+' 25V'+(H-2),accent,1.5)+
-      text(right,20,'T'+(first+length),accent,'end',12);
+      text(right,pitch<('T'+(first+length)).length*12?38:20,'T'+(first+length),accent,'end',12);
   }
   for(const [lo,hi,name] of intervals){
     if(lo>=hi||lo<first+start||hi>=first+last)continue;
@@ -41,7 +41,10 @@ function timingSvg({rows,first=0,tick,width=850,mode='spec',intervals=[],title='
   rows.forEach(({name,type,values,phase='in',initial,mark},j)=>{
     if(!['bit','bus'].includes(type)||!['in','q'].includes(phase)||values.length!==length)throw TypeError('Invalid signal '+name);
     const y=106+j*42,c=debug?(type==='bit'?'#65eab2':'#9ddaff'):ink;
-    body+='<g data-signal="'+esc(name)+'" data-value="'+esc(values[tick-first]??'—')+'">'+label(name,y,values[tick-first]);
+    const read=values[tick-first],q=phase==='q';
+    body+='<g data-signal="'+esc(name)+'" data-value="'+esc(decode(read)??'—')+'" data-phase="'+phase+'">'+
+      '<title>'+esc(name+' · '+(q?'沿后':'沿前')+' '+(decode(read)??'无记录'))+'</title>'+
+      (q?rect(1,y-13,3,26,debug?'#d7b0ff':'#7454a2'):'')+label(name,y,read);
     const change=i=>edge(i)+(phase==='q'?0.12:-0.18)*pitch;
     let v=phase==='q'?(start?values[start-1]:initial):values[start],x=left;
     const level=b=>{if(![0,1,false,true].includes(b))throw TypeError('Expected bit');return y+(b?-12:12)};
@@ -53,8 +56,11 @@ function timingSvg({rows,first=0,tick,width=850,mode='spec',intervals=[],title='
         const level=y+11*sign;
         body+=line('M'+a+' '+(dx?y:level)+'L'+(a+dx)+' '+level+'H'+(b-dy)+'L'+b+' '+(dy?y:level),c,1.5);
       }
-      if(value!=null&&b-a>=String(value).length*8+7){
-        const mid=(a+b)/2,space=(String(value).length*8+9)/2;
+      const expanded=String(decode(value));
+      const widthOf=s=>Array.from(s).reduce((w,c)=>w+(c.charCodeAt(0)>127?13:8),0);
+      if(value!=null&&b-a>=widthOf(expanded)+12)value=expanded;
+      if(value!=null&&b-a>=widthOf(String(value))+7){
+        const mid=(a+b)/2,space=(widthOf(String(value))+9)/2;
         const fit=Math.abs(mid-cursor)<space&&b-cursor>2*space?cursor+space:mid;
         body+=text(fit,y+5,value,c);
       }

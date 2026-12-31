@@ -52,7 +52,7 @@ def build():
                      'algorithmDrawing','replaycore','replayfront','replayentropy','replayschedule','calculator','timingSvg','stallTiming','eventTiming',
                      'rdDecision','rdPixels','rdTimeline','circuitSvg','signalWave','rdSchematic','rdWave','rdControl','pipelineSvg','rdPipeline','rdDatapath','scheduleviews','coreviews','frontviews','entropyviews','worked'),
              'function mountChapter(root,page){',
-             sources('reader','observations','hardware','atlas'),'}',
+             sources('reader','observations','architecture','hardware','atlas'),'}',
              'function mountLabs(root){',
              sources('model','view','system','predict','entropy','filter').replace(
                  'const el = id => document.getElementById(id);','const el = id => root.getElementById(id);'),

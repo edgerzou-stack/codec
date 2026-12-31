@@ -25,6 +25,7 @@ function stallTiming(model,view){
   add('in_group','bus',s=>s.fire?s.accepted:null);
   add('accept_cnt','bus',s=>s.accepted,'q');
   add('stall_cnt','bus',s=>s.frozen,'q');
+  add('drain_wait','bit',(s,t)=>+(t>=end&&t<write));
   add('qt_wr_en','bit',s=>+s.we,'in',true);
   add('qt_wr_cnt','bus',s=>s.written,'q');
   const intervals=[...gaps.map(([a,b])=>[a,b,'冻结 '+(b-a)+' 拍']),[end,write,'排空等待 '+(write-end)+' 拍']];
@@ -48,7 +49,7 @@ function stallTiming(model,view){
     const key=(at,label)=>'<button data-time="'+at+'">'+label+'</button>';
     const choice=(id,name)=>'<button data-style="'+id+'" aria-pressed="'+(mode===id)+'">'+name+'</button>';
     return '<section class="stallPanel" data-mode="'+mode+'"><section class="stOps">'+
-      choice('spec','Spec 时序图')+choice('debug','调试波形')+
+      choice('spec','Spec 时序图')+choice('debug','Verdi 风格波形')+
       '<strong>'+ppc+' 点 / 拍</strong>'+key(Math.max(0,t-1),'−1')+key(Math.min(t+1,finish-1),'+1')+'</section>'+
       '<section class="stSteps">'+gaps.map(([a],i)=>key(a,'冻结 '+(i+1)+' · T'+a)).join('')+
       key(hi,'恢复 T'+hi)+key(end,'排空 T'+end)+key(write,'首写 T'+write)+key(finish-1,'末写 T'+(finish-1))+'</section>'+

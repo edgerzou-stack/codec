@@ -18,9 +18,8 @@ function replayCore(key,v,calc){
   };
   const single=(k,i,x,fig,state,extra=[])=>add(k,[event(i,x,steps[k][2],state),...extra],fig);
   const finish=(lanes,note)=>{
-    const end=ticks.at(-1).events;
-    if(!end.some(e=>e[3]==='out'))end[0][3]='out';
-    return {lanes,ticks,note,paint:t=>{
+    const signals=coreSignals(p,id,steps,trace,ticks,lanes);
+    return {lanes,ticks,note,...signals,paint:t=>{
       const fig=drawings[t],k=ticks[t].step;
       return visual.frame(t,steps[k][0],typeof fig==='function'?fig():fig);
     }};
@@ -40,7 +39,7 @@ function replayCore(key,v,calc){
         single(k,3,before.at(-1),side(grid('读寄存器',[before.at(-1)],1),grid('旁路',[q.at(-1)],1,()=>true))+'工作表'+slots(q),'out',[event(2,q.at(-1),'转发工作表最新值')]);
       }else{
         single(k,stack?4:z?0:3,stack?'深度 '+stack.length:z?'z'+z:q.at(-1),
-          (z?status('父区快照','z = '+z):'')+'当前版本'+slots(q)+stackView+(reverse?'试选顺序'+line([...reverse],i=>!i):''));
+          (z?status('父区快照','z = '+z):'')+'当前版本'+slots(q)+stackView+(reverse?'试选顺序'+line([...reverse],i=>!i):''),reverse||steps[k][0]==='查询'||steps[k][0]==='恢复入口'?'out':'work');
       }
     }
     return finish(['索引 / 请求','命中向量','压紧写表','队尾读口','快照栈'],'每次入队先查重，下一拍压紧并追加。快照与旁路读取各用一拍。');
@@ -51,7 +50,7 @@ function replayCore(key,v,calc){
       single(k,0,join(diff),side(grid('目标 MV',target,2),grid('减预测',pred,2),grid('MVD',diff,2,()=>true)));
       single(k+1,1,values(k+1)[0],line(diff.map(Math.abs))+status('绝对值相加',steps[k+1][1]));
     }
-    single(last,2,Math.min(...values(last)),grid('两个预测器的费用',values(last),2,i=>i===values(last).indexOf(Math.min(...values(last)))));
+    single(last,2,Math.min(...values(last)),grid('两个预测器的费用',values(last),2,i=>i===values(last).indexOf(Math.min(...values(last)))),'out');
     return finish(['双路减法器','幅值加法器','最小值寄存器'],'两个预测器分时复用同一对减法器，费用齐备才比较。');
   }
   if(p===8&&[2,3].includes(id)){
@@ -62,7 +61,7 @@ function replayCore(key,v,calc){
       single(k+1,1,join(data),bank+grid('缓存读出',data,2));
       single(k+2,2,sum(diff),side(grid('源',src,2),grid('参考',data,2),grid('绝对差',diff,2,()=>true))+status('SAD',sum(diff)),'out');
     }
-    if(id===3)single(last,3,values(last)[1]-values(last)[0],grid('旧表 / 新表 SAD',values(last),2)+status('差值',steps[last][1]));
+    if(id===3)single(last,3,values(last)[1]-values(last)[0],grid('旧表 / 新表 SAD',values(last),2)+status('差值',steps[last][1]),'out');
     return finish(['地址加法','参考缓存','绝对差树','版本比较'],'地址发出后一拍缓存返回，再经一拍双路绝对差归并。');
   }
   if(key==='8/6'){
@@ -120,7 +119,7 @@ function replayCore(key,v,calc){
       }else if(label==='初始余额'||m.k!==undefined&&label!=='串行服务'){
         const {window:w,base:b,cost:c}=profile;
         available=a.at(-1);
-        single(k,1,available+' 拍',bar('基线与已预留',w-available,w)+bar('剩余预算',available,w-b)+status('严格比较',m.admit===undefined?formula:formula+'，'+(m.admit?'准入':'旁路')+'（单次 '+c+' 拍）'));
+        single(k,1,available+' 拍',bar('基线与已预留',w-available,w)+bar('剩余预算',available,w-b)+status('严格比较',m.admit===undefined?formula:formula+'，'+(m.admit?'准入':'旁路')+'（单次 '+c+' 拍）'),m.admit===undefined?'work':'out');
       }else if(label==='串行服务'){
         const count=a[0],reservedBalance=available;
         for(let j=1;j<=count;j++){
@@ -143,7 +142,7 @@ function replayCore(key,v,calc){
         single(k,9,join(a),grid(label,a,a.length,i=>i===win&&label.includes('决选'))+status('写寄存器',formula),'out');
       }
     }
-    return finish(names,'代表块分时计分，正变换分行、列两拍，码长与重建并行。'+(p===10?'服务拍数单独累计，档位窗口不含教学计分步骤。':key==='8/0'?'后端保留到 T39 写表。':''));
+    return finish(names,p===10&&id<4?'读取档位后扣除基线，逐项判定准入。各分量预算独立，未进入像素计分。':'代表块分时计分，正变换分行、列两拍，码长与重建并行。'+(p===10?'服务拍数单独累计，档位窗口不含教学计分步骤。':key==='8/0'?'后端保留到 T39 写表。':''));
   }
 
   if(id===6){
@@ -153,7 +152,7 @@ function replayCore(key,v,calc){
       const w=Math.max(0,Math.min(t-2,col)),read=Math.max(0,Math.min(t-3,len));
       const ev=[event(0,ppc+' 点/拍','末列共 '+col+' 批')];
       if(t<4)ev.push(event(2,'等行 0','缺少末点，读取禁止','hold'));
-      if(t>=3&&t<3+col)ev.push(event(1,'批 '+w,'列写第 '+(w-1)*ppc+'～'+(w*ppc-1)+' 行'));
+      if(t>=3&&t<3+col)ev.push(event(1,'批 '+w,'列写第 '+(w-1)*ppc+'～'+(w*ppc-1)+' 行',w===col?'out':'work'));
       if(t>=4&&t<4+len)ev.push(event(2,'组 '+read,'读取行 0 的列 '+(read-1)*4+'～'+(4*read-1),'out'));
       add(k,ev,side(grid('行 0 · 四路读',n(16,i=>i===15&&!w?'空':i),4,i=>read>0&&i<4*read),grid('末列 · 写入批次',n(col,i=>i<w?'已写':'待写'),2,i=>i===w-1))+bar('行列实际重叠拍',Math.max(0,Math.min(read,w-1)),len));
     }
@@ -245,7 +244,7 @@ function replayCore(key,v,calc){
       const active=trace[k].width?k:k-1,w=trace[active].width;
       const shape='<div style="display:flex;gap:3px;margin:8px 0">'+pieces.map(m=>'<div style="padding:30px 0;text-align:center;flex:'+(m.i===1?2:1)+';background:'+(m.i===trace[active].i?'#ffda9f':'#d9eee9')+'">'+w*(m.i===1?2:1)/4+'×32</div>').join('')+'</div>';
       const pos=values(active);
-      single(k,k===active?0:1,k===active?'H'+pos[2]:join(a),shape+status(label,formula)+(k===active?'':grid('端点 '+pos[0]+' / '+pos[1],a,2,()=>true)));
+      single(k,k===active?0:1,k===active?'H'+pos[2]:join(a),shape+status(label,formula)+(k===active?'':grid('端点 '+pos[0]+' / '+pos[1],a,2,()=>true)),id===2||k!==active?'out':'work');
     }
     return finish(['核长地址','双端写回'],'分段从左到右送入，逆算时同拍写两个镜像端点。');
   }
@@ -330,10 +329,229 @@ function replayCore(key,v,calc){
     for(const [k,[label,formula,action,a]] of steps.entries()){
       const i=Math.min(k-k%2,2),m=trace[i];
       const fig=grid('镜像地址',n(8,j=>j===m.j?m.x:'·'),8,j=>j===m.j)+grid('乘积地址 / 余数 / 折回 / 索引 / 权重',values(i),5,j=>j===4);
-      single(k,k===4?2:k%2,join(a),fig+status(label,formula));
+      single(k,k===4?2:k%2,k===4?sum(a):join(a),fig+status(label,formula),k===4?'out':'work');
     }
     return finish(['折叠查表','乘法','求和'],'每组先取常数再相乘，末拍合并两项。');
   }
   throw Error('缺少硬件路径 '+key);
 }
 if(typeof module!=='undefined')module.exports=replayCore;
+
+// Synchronous teaching datapaths. Decode the operation which actually ran,
+// then commit only enabled registers. No token is inferred from the last tick.
+function coreSignals(page,id,steps,trace,ticks,lanes){
+  const signals=[],covered=[],frames=ticks.map(({step:k,events},t)=>({
+    k,t,m:trace[k],a:steps[k][3]||[],label:steps[k][0],
+    on:i=>events.some(e=>e[0]===i&&e[3]!=='hold'&&e[3]!=='bubble'),
+    at:i=>events.find(e=>e[0]===i)?.[1]
+  }));
+  const bus=(name,fn,phase='in',initial=null)=>{
+    const values=frames.map(f=>fn(f)??null);
+    if(values.some(v=>v!=null))signals.push({name,type:'bus',phase,initial,values});
+  };
+  const bit=(name,fn,phase='in')=>signals.push({name,type:'bit',phase,initial:0,values:frames.map(f=>Number(!!fn(f)))});
+  const reg=(name,read,initial=null)=>{
+    let q=initial;
+    bus(name,f=>q=read(f)??q,'q',initial);
+  };
+  const vec=a=>a?.join(',');
+  const sum=a=>a.reduce((x,y)=>x+y,0);
+  let signalNote='写使能按沿前操作译出，Q 在沿后更新，未写时保持。';
+  const rd=trace.some(m=>m.rd);
+  if(page===10){
+    let profile,balance=null;
+    for(const f of frames){
+      if(f.m.window)profile=f.m;
+      f.profile=profile;
+      f.init=f.label==='初始余额';
+      f.cmp=f.m.admit!==undefined;
+      f.pre=balance;
+      f.pass=f.cmp&&balance>profile.cost;
+      if(f.init)balance=profile.window-profile.base;
+      if(f.pass)balance-=profile.cost;
+      if(f.cmp&&(f.pass!==f.m.admit||balance!==f.a[1]))throw Error('预算与计算不符 T'+f.t);
+      f.post=balance;
+    }
+    covered.push(0,1);
+    bit('档位载入',f=>f.m.window);
+    for(const [name,key] of [['窗口','window'],['基线','base'],['单项开销','cost']])bus(name,f=>f.profile[key]);
+    bit('初始化',f=>f.init);
+    bit('比较使能',f=>f.cmp);
+    bus('申请编号',f=>f.cmp?f.m.k:null);
+    bus('比较左值',f=>f.cmp?f.pre:null);
+    bit('准入',f=>f.pass);
+    bit('旁路',f=>f.cmp&&!f.pass);
+    bit('余额写使能',f=>f.init||f.pass);
+    bus('余额Q',f=>f.post,'q');
+    bit('判定有效',f=>f.cmp,'q');
+    signalNote+=' 余额先取窗口减基线，申请时严格大于单项开销才扣费。判定有效只表示本次比较已完成。';
+    if(id===3)bus('当前分量',f=>f.profile.name.split(' ').at(-1));
+    if(rd){
+      bit('服务占用',f=>f.label==='串行服务');
+      bus('服务剩余',f=>f.label==='串行服务'?f.at(1).slice(2):null,'q');
+      bit('最优更新',f=>f.m.update);
+      reg('最优J寄存',f=>f.m.update?f.a[1]:null);
+      reg('胜者寄存',f=>f.m.update?f.m.winner:null);
+    }
+  }
+  if(rd){
+    const stage=s=>f=>f.m.stage===s;
+    const row=f=>f.m.stage===1&&f.k===frames[f.t+1]?.k;
+    const col=f=>f.m.stage===1&&!row(f);
+    bit('块取样',stage(0));
+    bus('原块',f=>stage(0)(f)?vec(f.m.rd.src):null);
+    bus('预测块',f=>stage(0)(f)?vec(f.m.rd.pred):null);
+    bit('转置写',row);
+    reg('转置Q',f=>row(f)?vec(f.m.rd.h):null);
+    bit('列核启用',col);
+    bit('等级写',stage(2));
+    bit('码长写',stage(3));
+    reg('码长Q',f=>stage(3)(f)?f.m.rd.r:null);
+    bit('失真写',stage(4));
+    reg('失真Q',f=>stage(4)(f)?f.m.rd.d:null);
+    bit('代价写',stage(5));
+    reg('代价Q',f=>stage(5)(f)?f.m.rd.j:null);
+    covered.push(6,7);
+    if(page===8&&id===0){
+      const {request,write,read,mv,win}=trace.at(-1);
+      bit('查询待决',f=>f.t>=request&&f.t<read);
+      bit('历史写',f=>f.t===write);
+      reg('队尾Q',f=>f.t===write?mv[win]:null);
+      bit('查询采样',f=>f.t===read);
+    }else if(page===8){
+      bit('副本写',f=>f.label==='本地提交');
+      reg('局部和Q',f=>f.label==='本地提交'?f.a[0]:null);
+      bus('发布方向',f=>f.label==='分支决选'?(f.a[0]<=f.a[1]?'横':'竖'):null,'q');
+    }else if(page===20){
+      bit('色度写',f=>f.label==='缓存色度');
+      reg('色度Q',f=>f.label==='缓存色度'?f.a[0]:null);
+      bit('合并使能',f=>f.label.startsWith('合并 '));
+      reg('亮色和Q',f=>f.label.startsWith('合并 ')?f.a[2]:null);
+      if(id===10)bit('等色度',f=>f.label==='等色度');
+      if([3,14].includes(id))bit('共享口读',f=>f.label==='共享口');
+    }
+    signalNote+=' 每块按行、列两次复用蝶形。码长与重建并行，失真就绪后写 J。';
+  }else if(page===9){
+    const lookup=f=>f.m.x&&f.on(0);
+    const write=f=>f.m.x&&f.on(2);
+    const restore=f=>f.label.startsWith('父区')||f.label==='恢复入口'||f.label==='撤销 NS';
+    bit('查重使能',lookup);
+    bus('五槽命中',f=>lookup(f)?Array.from({length:5},(_,i)=>+(f.m.before[i]===f.m.x)).join(''):null);
+    bit('淘汰队首',f=>write(f)&&f.m.before.length===5&&!f.m.before.includes(f.m.x));
+    bit('工作表写',f=>write(f)||restore(f));
+    reg('工作表Q',f=>write(f)||restore(f)?f.m.q:null,trace[0].before??trace[0].q);
+    if(id===1)bit('快照读取',f=>f.label==='查询');
+    if(id===2){
+      bit('快照压栈',f=>f.label==='压栈');
+      bit('快照弹栈',restore);
+      reg('栈深Q',f=>f.m.stack?.length,1);
+    }
+    if(id===3)bit('转发选择',f=>f.label==='旁路');
+    if(id===4)bit('根恢复',restore);
+    covered.push(1);
+    signalNote+=' 五位命中从左到右对应旧表槽 0～4。';
+  }else if(page===8){
+    if(id===1){
+      bit('差分使能',f=>f.on(0));
+      bus('目标向量',f=>vec(f.m.target));
+      bus('预测向量',f=>vec(f.m.p));
+      reg('费用Q',f=>f.on(1)?f.a[0]:null);
+      bit('决选写',f=>f.on(2));
+      bus('胜者索引',f=>f.on(2)?f.a.indexOf(Math.min(...f.a)):null,'q');
+    }else if(id===6){
+      bit('查询使能',f=>f.on(1));
+      bit('历史写',f=>f.on(3));
+      reg('历史Q',f=>f.at(3),trace[0].base);
+    }else{
+      bit('缓存读',f=>f.on(0));
+      bit('返回有效',f=>f.on(1));
+      bus('源像素',f=>vec(f.m.src));
+      bit('归并写',f=>f.on(2));
+      reg('SAD寄存',f=>f.on(2)?sum(f.a):null);
+      if(id===3)bit('换表比较',f=>f.on(3));
+    }
+  }else if(page===20){
+    if(id===15){
+      const valid=f=>f.t>=3;
+      const ready=f=>valid(f)&&f.a[1];
+      const fire=f=>valid(f)&&ready(f);
+      bit('valid',valid);
+      bus('标签D',f=>valid(f)?f.a[0]:null);
+      bit('ready',ready);
+      bit('fire',fire);
+      bit('反压',f=>valid(f)&&!ready(f));
+      bit('换入使能',f=>f.t===2||fire(f)&&f.m.queue.length);
+      bit('占用Q',f=>f.t===2||valid(f)&&f.m.queue.length,'q');
+      bus('标签Q',f=>f.t===2?f.a[0]:f.m.queue?.[0],'q');
+      covered.push(1,2);
+      signalNote='T2 末装载。仅在 valid 为 1 时采样 ready，之前示意为低。fire = valid ∧ ready，反压时保持，交付可与换入同拍。';
+    }else if(id===6){
+      bit('末列写',f=>f.on(1));
+      bit('行就绪Q',f=>f.t>=3,'q');
+      bit('行读使能',f=>f.on(2));
+      bit('并行读写',f=>f.on(1)&&f.on(2));
+    }else if(id===11||id===12){
+      bit('传输有效',f=>f.on(1));
+      bit('轨道空档',f=>f.k===2);
+      reg('累计点Q',f=>f.on(1)?4*(f.t-steps[0][3][0]+1-(f.k===3?steps[0][3][2]:0)):null,0);
+    }else if(id===13){
+      bit('行写使能',f=>f.on(0));
+      bit('列读使能',f=>f.on(1));
+      bit('量化写',f=>f.on(2));
+      reg('写出点Q',f=>f.on(2)?4*(f.t-steps[0][3][1]-3):null,0);
+    }else if(id===18){
+      bit('反馈写',f=>f.on(1));
+      bit('等待归并',f=>f.at(2)!=null);
+      reg('首项Q',f=>f.on(1)?f.a[0]:null);
+    }else{
+      for(const [i,lane] of lanes.entries()){
+        if(!frames.some(f=>f.on(i)))continue;
+        if(!frames.every(f=>f.on(i)))bit(lane.replaceAll(' ','').slice(0,4)+'使能',f=>f.on(i));
+      }
+      const output=(name,select,read)=>reg(name,f=>select(f)?read(f):null);
+      const lane=i=>f=>f.on(i);
+      const end=lane(lanes.length-1);
+      const first=f=>f.a[0],last=f=>f.a.at(-1);
+      if(id===0)output('等级Q',end,first);
+      if(id===1)output('误差Q',end,first);
+      if(id===2||id===25){
+        bit('核长写',lane(0));
+        output('核长Q',lane(0),last);
+        bus('首列',f=>f.on(0)?f.a[0]:null);
+        bus('末列',f=>f.on(0)?f.a[1]:null);
+        if(id===25)output('端点Q',end,first);
+      }
+      if(id===7)output('逆量化Q',end,last);
+      if(id===8){
+        bus('首项',first);
+        output('逆行首点Q',end,first);
+      }
+      if(id===9){
+        bus('写基址',f=>end(f)?8*Math.floor(f.k/3)+4*(f.k%3-1):null);
+        output('直流Q',lane(0),last);
+      }
+      if(id===16)output('奇频Q',lane(1),last);
+      if(id===17){
+        bit('和差写',f=>f.on(1)&&f.on(2));
+        bus('首端',f=>f.m.a[f.k]);
+        bus('镜像端',f=>f.m.a[31-f.k]);
+        bus('和差Q',f=>vec(f.a),'q');
+      }
+      if(id===19)output('点积Q',end,last);
+      if(id===20){
+        bus('行基址',f=>f.k<4?4*f.k:null);
+        bus('列地址',f=>f.k>=4?vec([0,4,8,12].map(a=>a+f.k-4)):null);
+        output('列和Q',end,f=>sum(f.a));
+      }
+      if(id===21)output('双等级Q',end,f=>vec(f.a));
+      if(id===22||id===24)bus('双口地址',f=>f.k===2?'0,3':f.k===3?'1,2':null);
+      if(id===23){
+        bit('双端写',f=>f.on(1)&&f.on(2));
+        bus('双端Q',f=>vec(f.a),'q');
+      }
+      if(id===26)reg('标签Q',f=>f.m.t);
+      if(id===27)output('点积和Q',end,f=>sum(f.a));
+    }
+  }
+  return {signals,covered,signalNote};
+}

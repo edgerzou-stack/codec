@@ -140,3 +140,9 @@ node scripts/test_entropy.js --reference
 正文、目录、检索索引和算例锚点在初次加载时生成。lab/volume.js 用 IntersectionObserver 提前 640 像素加载算例、章末参考区和配套实验。lab/reader.js 的 caseSlot 只保存复算选项和拍号等值，离屏时停止播放器、断开观察器并保留实测高度。新增控件时同步检查 snapshot、恢复逻辑与 dispose，不要让保存的对象继续引用播放器、SVG 或逐拍数组。第 17 章的控制图与算例共享时钟，控制图在屏内时仍需保留源算例。
 
 整书验收使用不带章节过滤的 scripts/test_browser.mjs。先通过原生滚动、链接和回访检查按需加载，再依次检查各算例的完整数据。首屏和滚动记录中的 JS 堆只计脚本内存，进程树峰值另计。滚动采样只代表测试路径。
+
+### 算例信号自检
+
+[信号核对表](SIGNAL_AUDIT.md)逐例列出控制行与采样范围。使用 `node scripts/test_event_timing.js --inventory` 从当前教材重新生成。先在各组 replay 中按运算和调度定义 signals、covered 和 signalNote。in 表示采样沿前稳定的输入或组合条件，q 表示采样沿后的状态。寄存器未写时保留上一值，未初始化数据用 null。禁止把最后一个教学事件推断为接口握手。只有提供了两端条件才分别展示 valid、ready 并校验 fire。原题只有操作区间时，如实标明事件来源。
+
+在 lab/architecture.js 中按信号索引维护组合运算链。新增专用拓扑时同步核对连线两端、控制许可、寄存器反馈和下一拍的可见性。用 scripts/test_architecture.js 检查全部章节，用 SIGNAL_CAPTURE=1 运行浏览器验收可保存 WF8 两种视图和 DM 放行帧。波形时间偏移用于区分沿前、沿后，不表示物理延时。

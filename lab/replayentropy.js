@@ -202,6 +202,122 @@ function replayEntropy(key,v,calc){
       ticks.at(-1).events.push(result('结果锁存','有效',calc.result,'out'));
     }
   });
-  return {lanes,ticks,note,paint:t=>visual.frame(t,steps[ticks[t].step][0],frames[t])};
+  return {...entropySignals(key,lanes,ticks,calc),lanes,ticks,note,paint:t=>visual.frame(t,steps[ticks[t].step][0],frames[t])};
 }
 if(typeof module!=='undefined')module.exports=replayEntropy;
+
+// The recorder stores operands at the operation which consumes them. A write
+// captures that operation's result, not every subsequent copy of the label.
+function entropySignals(key,lanes,ticks,calc){
+  const signals=[],covered=[],notes=[];
+  const edge=ticks.map(({step,events})=>({
+    op:calc.steps[step][0],data:calc.steps[step][3],r:calc.trace[step],
+    ports:new Map(events.map(([i,value,,state])=>[lanes[i],{value,state}]))
+  }));
+  const bit=(name,get,phase='in',initial=0)=>signals.push({name,type:'bit',phase,initial,values:edge.map((x,t)=>+!!get(x,t))});
+  const bus=(name,get,phase='in',initial=null)=>signals.push({name,type:'bus',phase,initial,values:edge.map(get)});
+  const has=unit=>x=>x.ports.has(unit)&&['work','out'].includes(x.ports.get(unit).state);
+  const hide=unit=>covered.push(lanes.indexOf(unit));
+  hide('结果锁存');
+  function capture(unit,name,enable=has(unit),initial=null){
+    if(!lanes.includes(unit))return;
+    hide(unit);
+    bit(name+'写',enable);
+    let q=initial;
+    bus(name+'Q',(x,t)=>enable(x,t)?q=x.ports.get(unit).value:q,'q',initial);
+  }
+  function gate(unit,name){
+    if(lanes.includes(unit))bit(name,has(unit));
+  }
+  if(key==='21/0'){
+    const initial=edge[0].data[0];
+    bus('拍初水位',x=>x.data[0]);
+    bit('并写使能',x=>x.data[1]>0);
+    bus('写入项数',x=>x.data[1]);
+    bit('读许可',x=>x.data[2]);
+    let peak=initial;
+    bus('水位Q',x=>x.data[0]+x.data[1]-x.data[2],'q',initial);
+    bus('峰值Q',x=>peak=Math.max(peak,x.data[3]),'q',initial);
+    ['并写口','读指针','水位寄存器'].forEach(hide);
+    notes.push('水位沿后值 = 拍初水位 + 写入项数 − 读许可。');
+  }else if(lanes.includes('Low')){
+    const initial=edge[0].r.width;
+    const we=x=>x.op==='选段'||x.op==='归一化';
+    bit('区间写',we);
+    bit('左移',x=>x.op==='归一化');
+    bus('输入位',x=>x.r.b??null);
+    bus('LPS宽',x=>x.r.lps??null);
+    let low=0,range=initial;
+    bus('Low Q',x=>we(x)?low=x.data[0]:low,'q',0);
+    bus('Range Q',x=>we(x)?range=x.data[1]:range,'q',initial);
+    hide('Low');hide('Range');
+    gate('输出字节','字节写');
+    notes.push('选段后若宽度不足 256，下一拍下界和宽度同步左移。');
+  }else if(lanes.includes('码值寄存器')){
+    const we=x=>x.op==='重置相对量'||x.op==='补位';
+    bit('比较使能',x=>x.r.cut!=null);
+    bus('分割点',x=>x.r.cut??null);
+    bit('补位使能',x=>x.op==='补位');
+    for(const [i,name] of ['码值寄存器','范围寄存器'].entries())capture(name,i?'范围':'码值',we,edge[0].data[i]);
+  }else if(lanes.includes('象限栈')){
+    bit('压栈',x=>x.op.startsWith('定位')&&has('象限栈')(x));
+    if(lanes.includes('路径栈'))bit('退栈',x=>x.ports.has('路径栈'));
+    gate('叶请求 FIFO','发叶请求');
+    capture('坐标加法器','坐标');
+  }else if(lanes.includes('扫描 RAM')){
+    gate('扫描 RAM','扫描读');
+    gate('符号移位','符号移入');
+    gate('余量写口','余量写');
+    bus('扫描索引',x=>x.r.i);
+  }else if(lanes.includes('参考窗有效位')){
+    gate('DMA 写口','DMA写');
+    bit('整窗有效',x=>x.ports.get('参考窗有效位').value==='1','q');
+    hide('参考窗有效位');
+  }else if(lanes.includes('连续 1 计数器')){
+    gate('模型口','模型读');gate('旁路口','旁路读');gate('预测 RAM','预测读');
+    capture('连续 1 计数器','前缀',x=>has('连续 1 计数器')(x)&&!has('预测 RAM')(x),0);
+  }else if(lanes.includes('分量标志')){
+    gate('符号恢复','非零读取');hide('读指针');bus('读指针Q',x=>x.r.cursor,'q',0);
+    bus('分量号',x=>x.r.i??null);
+  }else if(lanes.includes('阶数计数')){
+    gate('旁路移位','移位使能');gate('基数加法器','基数加');
+    bus('位索引',x=>x.r.pos??null);
+    gate('阶数计数','前缀处理');bus('前缀长',x=>x.r.n);
+  }else if(lanes.includes('状态转移')){
+    gate('上下文读口','上下文读');gate('旁送 MUX','旁送');
+    capture('状态转移','新状态');
+  }else if(lanes.includes('进位线')){
+    gate('进位线','拆分使能');
+    bit('提交字节',x=>x.op==='向前修正');
+    capture('低位通路','低位');
+  }else if(lanes.includes('状态 RAM')){
+    gate('状态 RAM','状态写');
+    gate('乘移限幅','限幅使能');
+    bus('初值字节',x=>x.r.z??null);
+  }else if(lanes.includes('掩码枚举')){
+    gate('掩码枚举','试算使能');
+    capture('最小代价','最优');
+    capture('总代价','组累计');
+  }else if(lanes.includes('行蝶形')){
+    gate('行蝶形','转置写');gate('列蝶形','转置读');gate('量化阵列','量化使能');
+    gate('码长器','估码使能');capture('代价寄存器','代价');
+  }else if(lanes.includes('候选 J')){
+    gate('右邻写回','邻居写');gate('模板寻址','模板读');
+    capture('候选 J','代价');
+  }else if(lanes.includes('地址 XOR')||lanes.includes('旁路打包')){
+    gate('费用 ROM','费用读');
+    gate('旁路打包','旁路使能');
+    if(lanes.includes('费用 ROM')){
+      bus('状态',x=>x.r.lookup?x.data[0]:null);
+      bus('输入位',x=>x.r.lookup?x.data[1]:null);
+    }
+    capture('费用累计','费用');
+    capture('位数统计','字段长');
+  }else{
+    gate('Skip 解码','叶入口');gate('位移加法器','帧间使能');capture('方向寄存器','方向');
+    gate('局部增量表','增量查表');capture('上下文地址加法器','地址');
+    gate('有效位检测','空槽检测');capture('带符号乘移','缩放');
+    gate('去重器','去重使能');capture('平方误差阵列','误差');
+  }
+  return {signals,covered,signalNote:notes.join('')};
+}

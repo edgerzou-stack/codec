@@ -10,7 +10,7 @@ function replaySchedule(key,v,calc){
   const strip=(label,value,max)=>'<div class="fillRow"><b>'+label+'</b><progress value="'+value+'" max="'+max+'"></progress> '+value+' / '+max+'</div>';
   const ev=(i,value,detail,state='work')=>[i,String(value),detail,state];
   const put=(step,events)=>ticks.push({step,events});
-  const done=(lanes,paint,note)=>({ticks,lanes,paint:t=>visual.frame(t,steps[ticks[t].step][0],paint(t)),note});
+  const done=(lanes,paint,note)=>({...scheduleSignals(key,data,steps,ticks,lanes),ticks,lanes,paint:t=>visual.frame(t,steps[ticks[t].step][0],paint(t)),note});
   if(page===5){
     const {size,area,parent,trigger,unlock}=data;
     if(id===2){
@@ -186,6 +186,87 @@ function portReplay(key,calc,visual){
         '<div>首写比较　'+summary+'</div><div>写口 '+name(write)+'　'+(write?(t-write.a+1)+' / '+write.d+' 组':'无返回')+'　拍末未决 '+pending+' 项</div>'+masks+'</section></section></div>';
     }).join('');
   }
-  return {ticks,lanes,paint:t=>visual.frame(t,steps[ticks[t].step][0],paint(t)),note:'粉色为冻结的队首，蓝色为在途项，黄色为写回项，绿色为已完成项。区间右端不计入。'};
+  const ports=labels.map((p,k)=>states.map((row,t)=>{
+    const {task,write}=row[k];
+    return {head:task?task.k+1:null,free:task?.o??null,probe:task?t+task.l:null,
+      group:write?t-write.a+1:null};
+  }));
+  return {ports,ticks,lanes,paint:t=>visual.frame(t,steps[ticks[t].step][0],paint(t)),note:'粉色为冻结的队首，蓝色为在途项，黄色为写回项，绿色为已完成项。区间右端不计入。'};
 }
 if(typeof module!=='undefined')module.exports=replaySchedule;
+
+// Control and datapath sampled from the same addressing schedule as the animation.
+function scheduleSignals(key,data,steps,ticks,lanes){
+  const signals=[],covered=lanes.map((_,i)=>i);
+  const add=(name,type,get,phase='in',initial=null)=>signals.push({name,type,phase,initial,
+    values:ticks.map(({events},t)=>get(t,events))});
+  const bit=(name,get)=>add(name,'bit',(t,e)=>+!!get(t,e));
+  const bus=(name,get)=>add(name,'bus',get);
+  const q=(name,get,initial=0)=>add(name,'bus',get,'q',initial);
+  let signalNote;
+  if(key==='5/2'){
+    for(const [label,,,[blocks,d]] of steps.slice(0,4)){
+      const id='边'+Math.sqrt(d);
+      bus(id+'块号',t=>1+Math.floor(t/d));
+      bit(id+'完成',t=>(t+1)%d===0);
+      q(id+'已交',t=>Math.min(blocks,Math.floor((t+1)/d)));
+    }
+    signalNote='每路完成脉冲由块内末地址产生，累计值在该沿之后加一。块号从 1 起。';
+  }else if(key.startsWith('5/')){
+    const {area,parent,trigger,unlock}=data;
+    bit('子读',t=>t<parent||t===unlock);
+    bus('子内地址',t=>t<parent?t%area:t===unlock?0:null);
+    bit('完成位置位',t=>t<parent&&(t+1)%area===0);
+    q('完成位Q',t=>((1<<Math.min(4,Math.floor((t+1)/area)))-1).toString(2).padStart(4,'0'),'0000');
+    bit('父等待',t=>t<trigger);
+    bit('父启动',t=>t===trigger);
+    bit('父读',t=>t>=trigger&&t<unlock);
+    bus('父地址',t=>t>=trigger&&t<unlock?t-trigger:null);
+    if(key==='5/1'){
+      bit('第五块等',t=>t>=parent&&t<unlock);
+      bit('区域释放',t=>t===unlock);
+    }
+    signalNote='父级看沿前完成位。子块 2 结束的沿后位图变为 0011，下一拍父地址从 0 开始。';
+  }else if(key==='15/0'){
+    const {pred,source,e,row,q:level,r}=data;
+    bit('减法使能',t=>t<8);
+    bus('行地址',t=>t<8?t:null);
+    bus('原点0',t=>t<8?source[0]:null);
+    bus('预测0',t=>t<8?pred[0]:null);
+    q('残差0 Q',()=>e[0],null);
+    bit('行写使能',t=>t>=1&&t<=8);
+    bus('行和D',t=>t>=1&&t<=8?row:null);
+    q('直流Q',t=>t?Math.min(t,8)*row:0);
+    bit('量化使能',t=>t===9);
+    q('等级Q',t=>t>=9?level:null,null);
+    q('恢复量Q',t=>t>=9?r:null,null);
+    bit('重建写',t=>t===10);
+    bus('重建D',t=>t===10?pred[0]+r:null);
+    signalNote='八路同时做减法，图示首点。下一拍起行和逐笔加到直流寄存器，写满八行后量化。';
+  }else if(key.startsWith('16/')){
+    const streams=key==='16/0'?data.answers.slice(0,1):data.answers;
+    streams.forEach((a,i)=>{
+      const p=['TT','BT','QT'][i],w=data.width;
+      const writes=ticks.map((_,t)=>a.find(j=>j.first<=t&&t<j.end));
+      bit(p+'读使能',(_,e)=>e.some(r=>r[0]===2*i));
+      bus(p+'读地址',(_,e)=>e.find(r=>r[0]===2*i)?.[1]??null);
+      bit(p+'待写',t=>!writes[t]&&t<a.at(-1).end);
+      bit(p+'写使能',t=>writes[t]);
+      bus(p+'写块',t=>writes[t]?1+a.indexOf(writes[t]):null);
+      bus(p+'写地址',t=>writes[t]?writes[t].addr+(t-writes[t].first)*w:null);
+      let used=0;
+      q(p+'写计数',t=>used+=Number(!!writes[t]));
+    });
+    signalNote='按各分段首写拍和结束边界产生写使能，地址为段首地址加组内偏移。读写可以重叠。';
+  }else{
+    bit('接收事件',(_,e)=>e[0][1]==='读');
+    bit('入口冻结',(_,e)=>e[0][1]==='停');
+    q('接收Q',(_,e)=>e[1][1]);
+    q('冻结Q',(_,e)=>e[2][1]);
+    bit('排空等待',(_,e)=>e[3]?.[3]==='hold');
+    bit('QT写',(_,e)=>e[3]?.[3]==='out');
+    q('QT组数Q',(_,e)=>e[3]?.[1]??0);
+    signalNote='接收事件表示 valid 和 ready 同时成立。冻结只累加停顿数，末块按写使能计数。';
+  }
+  return {signals,covered,signalNote};
+}
